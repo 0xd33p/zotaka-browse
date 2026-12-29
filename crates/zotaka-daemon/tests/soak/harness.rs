@@ -159,10 +159,7 @@ pub fn child_pids(parent_pid: i32) -> Vec<i32> {
                 .map(|value| value.trim().parse::<i32>().ok())
                 .unwrap_or(None)
         });
-        let zombie = status
-            .lines()
-            .any(|line| line.starts_with("State:") && line.contains('Z'));
-        if ppid == Some(parent_pid) && !zombie {
+        if ppid == Some(parent_pid) {
             children.push(pid);
         }
     }

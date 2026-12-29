@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -14,9 +13,11 @@ use zotaka_protocol::socket::{RUNTIME_DIR_NAME, SOCKET_FILE_NAME};
 mod server;
 
 pub use server::FixtureServer;
+mod client;
 mod proc;
+pub use client::*;
 pub use proc::*;
-use zotaka_protocol::{ActResult, ProtocolError, Request, Response, SnapshotResult, verbs};
+use zotaka_protocol::{Request, Response, verbs};
 
 pub struct DaemonProcess {
     child: Child,
@@ -166,86 +167,4 @@ pub fn start_daemon_with_state(args: &[&str]) -> (TempDir, DaemonProcess, PathBu
     let refs = full_args.iter().map(String::as_str).collect::<Vec<_>>();
     let daemon = DaemonProcess::start_with_args(&socket_path, &refs);
     (dir, daemon, state_dir)
-}
-
-pub fn result_value(daemon: &DaemonProcess, request: Request) -> Value {
-    daemon
-        .request(&request)
-        .into_result::<Value>()
-        .expect("result value")
-}
-
-pub fn daemon_status(daemon: &DaemonProcess) -> Value {
-    result_value(daemon, Request::bare(verbs::DAEMON_STATUS))
-}
-
-pub fn session_status(daemon: &DaemonProcess, session: &str) -> Value {
-    result_value(
-        daemon,
-        Request::new(verbs::SESSION_STATUS, Some(session.to_owned()), Value::Null),
-    )
-}
-
-pub fn close_session(daemon: &DaemonProcess, session: &str) -> Response {
-    daemon.request(&Request::new(
-        verbs::SESSION_CLOSE,
-        Some(session.to_owned()),
-        Value::Null,
-    ))
-}
-
-pub fn page_open(daemon: &DaemonProcess, session: &str) -> Response {
-    daemon.request(&Request::new(
-        verbs::PAGE_OPEN,
-        Some(session.to_owned()),
-        Value::Null,
-    ))
-}
-
-pub fn open(daemon: &DaemonProcess, url: &str) -> ActResult {
-    navigate(daemon, None, url)
-        .into_result::<ActResult>()
-        .expect("act result")
-}
-
-pub fn navigate(daemon: &DaemonProcess, session: Option<&str>, url: &str) -> Response {
-    let params = serde_json::json!({
-        "ops": [ { "op": "navigate", "args": { "url": url } } ]
-    });
-    daemon.request(&Request::new(
-        verbs::ACT,
-        session.map(str::to_owned),
-        params,
-    ))
-}
-
-pub fn snapshot_request(session: &str) -> Request {
-    Request::new(verbs::SNAPSHOT, Some(session.to_owned()), Value::Null)
-}
-
-pub fn snapshot(daemon: &DaemonProcess, session: &str) -> SnapshotResult {
-    daemon
-        .request(&snapshot_request(session))
-        .into_result::<SnapshotResult>()
-        .expect("snapshot result")
-}
-
-pub fn error_of(response: Response) -> ProtocolError {
-    assert!(!response.ok, "expected an error response: {response:?}");
-    response.error.expect("error envelope")
-}
-
-pub fn refs_in(snapshot: &str) -> HashSet<u64> {
-    let mut refs = HashSet::new();
-    let mut rest = snapshot;
-    while let Some(start) = rest.find("[ref=e") {
-        let after = &rest[start + 6..];
-        let digits: String = after
-            .chars()
-            .take_while(|character| character.is_ascii_digit())
-            .collect();
-        refs.insert(digits.parse().expect("ref number"));
-        rest = after;
-    }
-    refs
 }

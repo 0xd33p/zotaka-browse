@@ -129,6 +129,8 @@ class ZotakaEngine:
             snapshot_text = snapshot_result.get("snapshot") or ""
             if not snapshot_text:
                 raise ZotakaProtocolError("snapshot answer was empty")
+            sampler_result = sampler.stop()
+            sampler = None
             daemon_status = request(
                 socket_path,
                 {"verb": "daemon.status", "params": None},
@@ -138,8 +140,6 @@ class ZotakaEngine:
                 socket_path,
                 {"verb": "session.status", "session": session_id, "params": None},
             )
-            sampler_result = sampler.stop()
-            sampler = None
             return {
                 "cold_start_ms": round(cold_start_ms, 3),
                 "snapshot_ms": round(snapshot_ms, 3),
@@ -158,10 +158,7 @@ class ZotakaEngine:
                 except RuntimeError:
                     pass
             if process is not None:
-                try:
-                    request(socket_path, {"verb": "daemon.stop", "params": None}, timeout=2.0)
-                except Exception:
-                    pass
+                stop_daemon(socket_path, process)
                 kill_process_group(process.pid, signal.SIGKILL)
                 try:
                     process.wait(timeout=2.0)
@@ -254,13 +251,25 @@ class ZotakaEngine:
             }
         finally:
             if process is not None:
-                try:
-                    request(socket_path, {"verb": "daemon.stop", "params": None}, timeout=2.0)
-                except Exception:
-                    pass
-                kill_process_group(process.pid, signal.SIGKILL)
+                stop_daemon(socket_path, process)
+                if process.poll() is None:
+                    kill_process_group(process.pid, signal.SIGKILL)
                 try:
                     process.wait(timeout=2.0)
                 except Exception:
                     pass
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def stop_daemon(socket_path: Path, daemon_process: subprocess.Popen | None) -> None:
+    try:
+        request(socket_path, {"verb": "daemon.stop", "params": None}, timeout=2.0)
+    except Exception:
+        pass
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        if not socket_path.exists():
+            return
+        time.sleep(0.01)
+    if daemon_process is not None and daemon_process.poll() is None:
+        kill_process_group(daemon_process.pid, signal.SIGKILL)

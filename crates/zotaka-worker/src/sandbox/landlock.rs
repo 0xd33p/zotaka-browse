@@ -2,6 +2,7 @@ const LANDLOCK_CREATE_RULESET_VERSION: u32 = 1;
 const ACCESS_FS_ABI1: u64 = 0x1fff;
 const ACCESS_FS_REFER: u64 = 1 << 13;
 const ACCESS_FS_TRUNCATE: u64 = 1 << 14;
+const ACCESS_FS_IOCTL_DEV: u64 = 1 << 15;
 
 #[repr(C)]
 struct RulesetAttr {
@@ -54,6 +55,9 @@ fn mask_for(abi: u32) -> u64 {
     }
     if abi >= 3 {
         mask |= ACCESS_FS_TRUNCATE;
+    }
+    if abi >= 5 {
+        mask |= ACCESS_FS_IOCTL_DEV;
     }
     mask
 }

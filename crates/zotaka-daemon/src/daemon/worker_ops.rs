@@ -118,10 +118,7 @@ impl Daemon {
     }
 
     pub(crate) fn state_dir(&self) -> PathBuf {
-        self.config
-            .state_dir
-            .clone()
-            .unwrap_or_else(|| self.config.resolved_state_dir(&self.socket_path))
+        self.config.state_dir.clone().unwrap_or_default()
     }
 
     pub(crate) fn reap_idle(&self) {

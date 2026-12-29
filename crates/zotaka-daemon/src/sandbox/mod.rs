@@ -127,14 +127,21 @@ fn finish_parent_setup(
         terminate_child(pid, None);
         return Err(error);
     }
-    let cgroup = cgroup_root.and_then(|root| {
-        root.create_leaf(
+    let cgroup = match cgroup_root {
+        Some(root) => match root.create_leaf(
             std::process::id() as i32,
             pid,
             config.memory_max_bytes,
             config.pids_max,
-        )
-    });
+        ) {
+            Some(leaf) => Some(leaf),
+            None => {
+                terminate_child(pid, None);
+                return Err("failed to create worker cgroup".to_owned());
+            }
+        },
+        None => None,
+    };
     let go = [1u8; 1];
     let written = unsafe {
         libc::write(
