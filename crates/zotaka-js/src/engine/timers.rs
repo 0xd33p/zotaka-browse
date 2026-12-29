@@ -70,6 +70,10 @@ impl PageRuntime {
                 self.handle_termination(terminated);
                 return;
             }
+            self.flush_lifecycle();
+            if self.isolate.is_none() {
+                return;
+            }
             if Instant::now() >= deadline {
                 return;
             }

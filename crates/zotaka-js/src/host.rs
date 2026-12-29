@@ -1,6 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
+use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{ConsoleLevel, ConsoleMessage, PageError, PageErrorKind};
@@ -17,6 +18,7 @@ pub struct Host {
     pub console: RefCell<Vec<ConsoleMessage>>,
     pub signal: Arc<AtomicU8>,
     pub snapshot_loaded: Cell<bool>,
+    origin: Instant,
 }
 
 impl Host {
@@ -27,7 +29,12 @@ impl Host {
             console: RefCell::new(Vec::new()),
             signal: Arc::new(AtomicU8::new(SIGNAL_NONE)),
             snapshot_loaded: Cell::new(false),
+            origin: Instant::now(),
         }
+    }
+
+    pub fn now_ms(&self) -> f64 {
+        self.origin.elapsed().as_secs_f64() * 1000.0
     }
 
     pub fn record_error(&self, error: PageError) {

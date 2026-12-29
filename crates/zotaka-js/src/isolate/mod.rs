@@ -63,6 +63,12 @@ pub struct TimerRun {
     pub terminated: Option<u8>,
 }
 
+pub struct LifecycleRun {
+    pub progress: bool,
+    pub error: Option<PageError>,
+    pub terminated: Option<u8>,
+}
+
 impl IsolateState {
     pub fn create(host: &Host, heap_max_bytes: u64) -> Result<Self, String> {
         let limit = heap_max_bytes.max(1024 * 1024) as usize;

@@ -8,6 +8,7 @@ use crate::host::Host;
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
+mod lifecycle;
 mod scripts;
 mod timers;
 
@@ -15,6 +16,7 @@ pub const MAX_EXTERNAL_SCRIPTS: usize = 16;
 pub const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_TIMER_FIRINGS: usize = 256;
 pub const TIMER_BUDGET_MS: u64 = 500;
+pub const MAX_LIFECYCLE_PASSES: usize = 8;
 pub const DEFAULT_TIMEOUT_MS: u32 = 1000;
 pub const DEFAULT_HEAP_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -92,6 +94,7 @@ impl PageRuntime {
         &mut self,
         options: &SnapshotOptions,
     ) -> Result<SnapshotOutcome, ProtocolError> {
+        self.flush_lifecycle();
         let snapshot = self.host.page.borrow_mut().snapshot(options)?;
         Ok(SnapshotOutcome {
             url: snapshot.url,
