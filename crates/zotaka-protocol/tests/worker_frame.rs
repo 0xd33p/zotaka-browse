@@ -48,7 +48,10 @@ fn worker_messages_round_trip_through_frames() {
         WorkerRequest::Read {
             extract: zotaka_protocol::ReadExtract::Markdown,
         },
-        WorkerRequest::Screenshot { annotate: true },
+        WorkerRequest::Screenshot {
+            annotate: true,
+            highlight_ref: Some("e1".to_owned()),
+        },
         WorkerRequest::SessionResult {
             request_id: 8,
             reply: zotaka_protocol::SessionReply::Text(Some("sid=1".to_owned())),
@@ -108,6 +111,10 @@ fn worker_messages_round_trip_through_frames() {
             navigation: Some("http://example.test/next".to_owned()),
             reload: false,
             page_errors: Vec::new(),
+            target: Some(zotaka_protocol::ActionTarget {
+                role: "button".to_owned(),
+                name: "Go".to_owned(),
+            }),
         },
         WorkerResponse::PageOpened {
             tabs: 2,
@@ -154,6 +161,12 @@ fn worker_messages_round_trip_through_frames() {
                     height: 30.0,
                 },
             }],
+            highlight_box: Some(zotaka_protocol::ScreenshotBox {
+                x: 10.0,
+                y: 20.0,
+                width: 80.0,
+                height: 30.0,
+            }),
             next_ref: 1,
         },
         WorkerResponse::Session {

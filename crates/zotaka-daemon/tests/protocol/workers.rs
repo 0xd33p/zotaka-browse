@@ -130,6 +130,12 @@ fn warm_spare_absorbs_new_session_and_warm_cold_are_reported_separately() {
     assert_eq!(after["metrics"]["cold_starts"], 0);
     assert!(after["metrics"]["warm_start_ms"].is_number());
     assert_eq!(after["sessions"][0]["worker_pid"], spare_pid);
+    assert_eq!(after["sessions"][0]["session"], opened.session);
+    assert_eq!(after["sessions"][0]["url"], server.url("/fixture.html"));
+    assert_eq!(after["sessions"][0]["title"], "Zotaka Fixture");
+    assert_eq!(after["sessions"][0]["generation"], 1);
+    assert_eq!(after["sessions"][0]["revision"], opened.revision);
+    assert!(after["sessions"][0]["revision"].as_u64().unwrap() >= 1);
     assert!(
         crate::support::wait_until(Duration::from_secs(3), || {
             let status = daemon_status(&daemon);

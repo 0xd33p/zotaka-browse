@@ -1,4 +1,4 @@
-use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
+use zotaka_protocol::{ActionTarget, ErrorCode, ProtocolError, ScreenshotBox, SnapshotOptions};
 
 use crate::actionability;
 use crate::css::{self, StyleMap};
@@ -108,6 +108,28 @@ impl Page {
         actionability::resolve_ref(&self.dom, &self.refs, reference, self.generation)
     }
 
+    pub fn describe_node(&self, id: NodeId) -> Option<ActionTarget> {
+        snapshot::describe_node(&self.dom, id)
+    }
+
+    pub fn describe_ref(&self, reference: &str) -> Option<ActionTarget> {
+        let node = self.resolve_ref(reference).ok()?;
+        self.describe_node(node)
+    }
+
+    pub fn ref_box(&mut self, reference: &str) -> Option<ScreenshotBox> {
+        let node = self.resolve_ref(reference).ok()?;
+        self.ensure_render();
+        let cache = self.render.as_ref()?;
+        let box_ = cache.layout.boxes.get(&node)?;
+        (box_.width > 0.0 && box_.height > 0.0).then_some(ScreenshotBox {
+            x: box_.x,
+            y: box_.y,
+            width: box_.width,
+            height: box_.height,
+        })
+    }
+
     pub fn effective_disabled(&self, id: NodeId) -> bool {
         actionability::effective_disabled(&self.dom, id)
     }
@@ -172,8 +194,10 @@ impl Page {
     pub fn screenshot(
         &mut self,
         annotate: bool,
+        highlight_ref: Option<&str>,
         fetch_image: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>,
     ) -> Result<crate::RenderOutput, ProtocolError> {
+        let highlight_box = highlight_ref.and_then(|reference| self.ref_box(reference));
         self.ensure_render();
         let Page {
             url,
@@ -185,7 +209,7 @@ impl Page {
         } = self;
         let cache = render.as_ref().expect("render cache");
         let engine = text_engine.get_or_insert_with(TextEngine::new);
-        crate::render::render_page(
+        let mut rendered = crate::render::render_page(
             dom,
             &cache.styles,
             &cache.layout,
@@ -194,7 +218,9 @@ impl Page {
             url.as_str(),
             annotate,
             fetch_image,
-        )
+        )?;
+        rendered.highlight_box = highlight_box;
+        Ok(rendered)
     }
 
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {

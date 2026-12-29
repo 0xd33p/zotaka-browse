@@ -7,6 +7,7 @@ impl PageRuntime {
     pub fn screenshot<F>(
         &mut self,
         annotate: bool,
+        highlight_ref: Option<&str>,
         fetch: &mut F,
     ) -> Result<ScreenshotOutcome, ProtocolError>
     where
@@ -28,7 +29,7 @@ impl PageRuntime {
             }
         };
         let mut page = self.host.page.borrow_mut();
-        let rendered = page.screenshot(annotate, &mut fetch_image)?;
+        let rendered = page.screenshot(annotate, highlight_ref, &mut fetch_image)?;
         let url = page.url().to_owned();
         let title = page.title();
         let generation = page.generation();
@@ -42,6 +43,7 @@ impl PageRuntime {
             height: rendered.height,
             png: rendered.png,
             annotations: rendered.annotations,
+            highlight_box: rendered.highlight_box,
             next_ref,
         })
     }

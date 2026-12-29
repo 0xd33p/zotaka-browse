@@ -39,6 +39,7 @@ impl Daemon {
         let generation_before = session.generation;
         let worker_request = WorkerRequest::Screenshot {
             annotate: params.annotate,
+            highlight_ref: params.highlight_ref,
         };
         let response = self.worker_call(&session_id, &mut session, &worker_request);
         match response {
@@ -50,6 +51,7 @@ impl Daemon {
                 height,
                 png,
                 annotations,
+                highlight_box,
                 next_ref,
             }) => {
                 session.url = url.clone();
@@ -70,6 +72,7 @@ impl Daemon {
                     format: "png".to_owned(),
                     image_base64,
                     annotations,
+                    highlight_box,
                 })
             }
             Ok(other) => Response::failure(

@@ -157,19 +157,31 @@ fn format_event(event: &SessionEvent) -> String {
             revision,
             op,
             reference,
+            role,
+            name,
+            url,
             ok,
+            status,
             error,
+            duration_ms,
+            ..
         } => {
             let target = reference
                 .as_ref()
                 .map(|reference| format!(" {reference}"))
                 .unwrap_or_default();
+            let label = match (role.is_empty(), name.is_empty()) {
+                (true, true) => String::new(),
+                (false, true) => format!(" {role}"),
+                (true, false) => format!(" \"{name}\""),
+                (false, false) => format!(" {role} \"{name}\""),
+            };
             let outcome = if *ok {
-                "ok".to_owned()
+                status.clone()
             } else {
                 format!("error {}", error.clone().unwrap_or_default())
             };
-            format!("[{revision}] action {op}{target}: {outcome}")
+            format!("[{revision}] action {op}{target}{label} -> {url}: {outcome} ({duration_ms}ms)")
         }
         SessionEvent::Navigation {
             revision,

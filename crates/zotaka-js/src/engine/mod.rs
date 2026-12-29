@@ -3,8 +3,8 @@ use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{
-    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, ScreenshotAnnotation,
-    SessionOp, SessionReply, SnapshotOptions,
+    ActionTarget, ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError,
+    ScreenshotAnnotation, ScreenshotBox, SessionOp, SessionReply, SnapshotOptions,
 };
 
 use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge};
@@ -68,6 +68,7 @@ pub struct ActOutcome {
     pub navigation: Option<String>,
     pub reload: bool,
     pub page_errors: Vec<PageError>,
+    pub target: Option<ActionTarget>,
 }
 
 pub struct WaitStepOutcome {
@@ -95,6 +96,7 @@ pub struct ScreenshotOutcome {
     pub height: u32,
     pub png: Vec<u8>,
     pub annotations: Vec<ScreenshotAnnotation>,
+    pub highlight_box: Option<ScreenshotBox>,
     pub next_ref: u64,
 }
 
