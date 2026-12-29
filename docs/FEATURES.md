@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -37,7 +37,7 @@ Code: `zotaka-core`, `zotaka-protocol`, `zotaka-cli`
 | ❌ | `wait` conditions | Wait for a selector, a text, a text to disappear, and network quiet | Each resolves or times out with a typed `timeout` error and the pending requests listed |
 | ❌ | `observe` delta | `observe --since <revision>` after an action | Delta lists actions, navigations, console and network events since the revision |
 | ❌ | `read` | `zotaka read` on an article page | Markdown or visible text without refs; no snapshot overhead |
-| ❌ | Session state | Set a cookie, `localStorage`, and `history.pushState`, then reload via `zotaka open` | Cookie, storage, and URL state persist in the session; `zotaka cookies` and `zotaka storage` show them; a fresh session has none |
+| ✅ | Session state | Open a fixture that sets cookies via headers and `document.cookie`, `localStorage`/`sessionStorage`, and `history.pushState`, then reload via `location.reload()` or `zotaka open` with the same session; run `zotaka cookies --json` and `zotaka storage --json`; open a fresh session | Cookies (attributes included; HttpOnly hidden from `document.cookie`), storage, and URL/history state persist across reload and worker respawn; a fresh session shares none of it; SameSite distinguishes same-site from cross-site subresource and top-level requests; `popstate` fires on history traversal; both JSON commands print the typed session state |
 | ❌ | Diagnostics | `zotaka console`, `zotaka network`, `zotaka download` | Typed JSON with request ID, status, timings; retention limits documented and enforced |
 
 ## Sessions and isolation
@@ -118,7 +118,7 @@ Code: repository root
 - [ ] Refs from an earlier generation fail with `stale_ref`; a fresh snapshot's refs act correctly.
 - [ ] An `act` batch fills a form and submits; the result carries delta, URL, title, settle, and pending requests.
 - [ ] `wait`, `observe`, and `read` behave as specified against the fixtures.
-- [ ] Cookie, storage, and history persist in a session and are absent from a fresh one.
+- [x] Cookie, storage, and history persist in a session and are absent from a fresh one.
 - [ ] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable.
 - [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action.
 - [ ] Packaging installs and launches from the desktop menu on Ubuntu 24.04.
