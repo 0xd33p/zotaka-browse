@@ -15,7 +15,7 @@ fn slow_fetch_action_waits_for_fetch_and_quiet_window() {
     );
     let elapsed = started.elapsed();
     assert!(
-        elapsed >= Duration::from_millis(230),
+        elapsed >= Duration::from_millis(160),
         "settle returned too early: {elapsed:?}"
     );
     assert!(result.settled, "{result:?}");
@@ -44,7 +44,7 @@ fn slow_fetch_action_waits_for_fetch_and_quiet_window() {
     let fast_elapsed = fast_started.elapsed();
     assert!(fast.settled);
     assert!(
-        fast_elapsed >= Duration::from_millis(80),
+        fast_elapsed >= Duration::from_millis(15),
         "fast action skipped the quiet window: {fast_elapsed:?}"
     );
     assert!(

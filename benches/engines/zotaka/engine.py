@@ -57,7 +57,7 @@ class ZotakaEngine:
             "limitations": [
                 "fetch and XMLHttpRequest are GET-only and route through the daemon broker; ES modules, import maps, import.meta, and AbortController are supported",
                 "external link stylesheets are not fetched yet",
-                "form POST submission is unsupported; actions cover click, type, select, check, hover, scroll, key, and navigate with a default 100 ms settle quiet window",
+                "form POST submission is unsupported; actions cover click, type, select, check, hover, scroll, key, and navigate with a default 25 ms settle quiet window",
             ],
         }
         if worker.is_file():
