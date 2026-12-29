@@ -2,36 +2,13 @@ use std::io::BufReader;
 use std::os::unix::net::UnixStream;
 
 use zotaka_protocol::worker_frame::{FrameError, read_frame, write_frame};
-use zotaka_protocol::{
-    ErrorCode, SessionOp, SessionReply, WorkerReady, WorkerRequest, WorkerResponse,
-};
+use zotaka_protocol::{ErrorCode, SessionReply, WorkerReady, WorkerRequest, WorkerResponse};
 
+use super::bridge::{BridgeCall, BridgeCallback, BridgeReply};
+use super::lifecycle::describe_status;
 use crate::cgroup::{CgroupLeaf, CgroupRoot};
 use crate::config::DaemonConfig;
 use crate::sandbox::{RawSpawn, reap_child, spawn_worker};
-
-pub struct FetchedSubresource {
-    pub url: String,
-    pub status: u16,
-    pub status_text: String,
-    pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
-}
-
-pub enum BridgeCall {
-    Fetch {
-        url: String,
-        headers: Vec<(String, String)>,
-    },
-    Session(SessionOp),
-}
-
-pub enum BridgeReply {
-    Fetch(Result<FetchedSubresource, String>),
-    Session(SessionReply),
-}
-
-pub type BridgeCallback<'a> = dyn FnMut(BridgeCall) -> BridgeReply + 'a;
 
 pub enum WorkerCallError {
     Crashed { oom: bool, detail: String },
@@ -40,12 +17,12 @@ pub enum WorkerCallError {
 }
 
 pub struct WorkerHandle {
-    pid: i32,
+    pub(super) pid: i32,
     writer: UnixStream,
     reader: BufReader<UnixStream>,
     ready: WorkerReady,
-    cgroup: Option<CgroupLeaf>,
-    finished: bool,
+    pub(super) cgroup: Option<CgroupLeaf>,
+    pub(super) finished: bool,
 }
 
 impl WorkerHandle {
@@ -180,36 +157,6 @@ impl WorkerHandle {
         }
     }
 
-    pub fn is_alive(&mut self) -> bool {
-        if self.finished {
-            return false;
-        }
-        let mut status = 0;
-        let waited = unsafe { libc::waitpid(self.pid, &mut status, libc::WNOHANG) };
-        if waited == 0 {
-            return true;
-        }
-        self.finished = true;
-        if let Some(leaf) = self.cgroup.take() {
-            leaf.remove();
-        }
-        false
-    }
-
-    pub fn terminate(&mut self) {
-        if self.finished {
-            return;
-        }
-        unsafe {
-            libc::kill(self.pid, libc::SIGKILL);
-        }
-        reap_child(self.pid);
-        if let Some(leaf) = self.cgroup.take() {
-            leaf.remove();
-        }
-        self.finished = true;
-    }
-
     fn finish_crash(&mut self) -> CrashDetail {
         if self.finished {
             return CrashDetail {
@@ -243,24 +190,7 @@ impl WorkerHandle {
     }
 }
 
-impl Drop for WorkerHandle {
-    fn drop(&mut self) {
-        self.terminate();
-    }
-}
-
 struct CrashDetail {
     oom: bool,
     summary: String,
-}
-
-fn describe_status(status: i32) -> String {
-    if libc::WIFSIGNALED(status) {
-        let signal = libc::WTERMSIG(status);
-        format!("worker killed by signal {signal}")
-    } else if libc::WIFEXITED(status) {
-        format!("worker exited with code {}", libc::WEXITSTATUS(status))
-    } else {
-        "worker ended unexpectedly".to_owned()
-    }
 }
