@@ -1,0 +1,17 @@
+[package]
+name = "zotaka-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "zotaka"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+zotaka-protocol.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

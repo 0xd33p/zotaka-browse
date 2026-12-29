@@ -1,0 +1,10 @@
+[package]
+name = "zotaka-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "zotaka-app"
+path = "src/main.rs"

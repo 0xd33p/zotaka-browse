@@ -1,0 +1,109 @@
+use std::os::unix::net::UnixStream;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use zotaka_protocol::socket::resolve_socket_path;
+use zotaka_protocol::verbs;
+use zotaka_protocol::{ActResult, ErrorCode, ProtocolError, Request, SnapshotResult};
+
+use crate::args::{Command, Invocation};
+use crate::client::Client;
+use crate::daemon::{ensure_daemon, read_last_session, write_last_session};
+
+pub struct CommandOutput {
+    pub json: Value,
+    pub human: String,
+}
+
+pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
+    let socket_path = resolve_socket_path(invocation.options.socket);
+    match invocation.command {
+        Command::Open { url, session } => open(&socket_path, &url, session),
+        Command::Snapshot { session } => snapshot(&socket_path, session),
+        Command::DaemonStop => stop(&socket_path),
+    }
+}
+
+fn open(
+    socket_path: &Path,
+    url: &str,
+    session: Option<String>,
+) -> Result<CommandOutput, ProtocolError> {
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    let params = json!({
+        "ops": [
+            { "op": "navigate", "args": { "url": url } }
+        ]
+    });
+    let response = client.send(&Request::new(verbs::ACT, session, params))?;
+    let act: ActResult = response.into_result()?;
+    write_last_session(socket_path, &act.session);
+    snapshot_with_client(&client, act.session)
+}
+
+fn snapshot(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
+    ensure_daemon(socket_path)?;
+    let session_id = match session {
+        Some(session) => session,
+        None => read_last_session(socket_path).ok_or_else(|| {
+            ProtocolError::new(
+                ErrorCode::NotFound,
+                "no session found; run zotaka open <url> first",
+            )
+        })?,
+    };
+    let client = Client::new(socket_path.to_path_buf());
+    snapshot_with_client(&client, session_id)
+}
+
+fn snapshot_with_client(
+    client: &Client,
+    session_id: String,
+) -> Result<CommandOutput, ProtocolError> {
+    let request = Request::new(verbs::SNAPSHOT, Some(session_id), Value::Null);
+    let response = client.send(&request)?;
+    let snapshot: SnapshotResult = response.into_result()?;
+    let json = serde_json::to_value(&snapshot).map_err(|error| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            format!("failed to encode snapshot: {error}"),
+        )
+    })?;
+    Ok(CommandOutput {
+        json,
+        human: snapshot.snapshot,
+    })
+}
+
+fn stop(socket_path: &Path) -> Result<CommandOutput, ProtocolError> {
+    if UnixStream::connect(socket_path).is_err() {
+        return Ok(CommandOutput {
+            json: json!({ "stopped": false }),
+            human: "daemon is not running".to_owned(),
+        });
+    }
+    let client = Client::new(socket_path.to_path_buf());
+    let response = client.send(&Request::bare(verbs::DAEMON_STOP))?;
+    let result: Value = response.into_result()?;
+    wait_for_shutdown(socket_path)?;
+    Ok(CommandOutput {
+        json: result,
+        human: "daemon stopped".to_owned(),
+    })
+}
+
+fn wait_for_shutdown(socket_path: &Path) -> Result<(), ProtocolError> {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        if !socket_path.exists() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Err(ProtocolError::new(
+        ErrorCode::DaemonUnavailable,
+        "daemon did not stop in time",
+    ))
+}
