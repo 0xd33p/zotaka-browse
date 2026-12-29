@@ -49,9 +49,7 @@ pub fn child_pids(parent_pid: i32) -> Vec<i32> {
         let Ok(pid) = name.parse::<i32>() else {
             continue;
         };
-        if status_field(pid, "PPid").is_some_and(|value| value == parent_pid.to_string())
-            && process_alive(pid)
-        {
+        if status_field(pid, "PPid").is_some_and(|value| value == parent_pid.to_string()) {
             children.push(pid);
         }
     }

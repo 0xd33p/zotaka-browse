@@ -108,17 +108,13 @@ impl WorkerPool {
     }
 
     fn spawn_one(&self) -> Result<WorkerHandle, String> {
-        match WorkerHandle::spawn(
+        let worker = WorkerHandle::spawn(
             &self.inner.config,
             self.inner.cgroup_root.as_ref(),
             self.inner.namespaces,
-        ) {
-            Ok(worker) => {
-                self.inner.metrics.record_spawn();
-                Ok(worker)
-            }
-            Err(error) => Err(error),
-        }
+        )?;
+        self.inner.metrics.record_spawn();
+        Ok(worker)
     }
 
     fn schedule_replenish(&self) {

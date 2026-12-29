@@ -1,12 +1,15 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::time::Duration;
 
 use tempfile::tempdir;
 use zotaka_protocol::verbs;
+use zotaka_protocol::worker_frame::write_frame;
+use zotaka_protocol::{WorkerReady, WorkerResponse};
 
 use crate::support::{
     DaemonProcess, FixtureServer, close_session, daemon_status, error_of, namespace_inode, open,
-    session_status, start_daemon, status_field,
+    process_alive, session_status, start_daemon, status_field, wait_until,
 };
 
 #[test]
@@ -85,6 +88,65 @@ fn daemon_reports_typed_error_when_worker_binary_cannot_start() {
     assert_eq!(error.code, zotaka_protocol::ErrorCode::WorkerCrashed);
     assert!(error.message.contains("failed to start worker"));
     assert!(daemon_status(&daemon)["posture"].is_object());
+}
+
+#[test]
+fn daemon_returns_typed_error_on_malformed_worker_frame_mid_request() {
+    let server = FixtureServer::start();
+    let dir = tempdir().expect("tempdir");
+    let mut ready_bytes = Vec::new();
+    let ready = WorkerResponse::Ready(WorkerReady {
+        protocol_version: 1,
+        threads: 1,
+        isolate_slots: 1,
+        landlock_abi: Some(8),
+        landlock_open_denied: true,
+        seccomp_mode: 2,
+        fork_denied: true,
+        socket_denied: true,
+        exec_denied: true,
+    });
+    write_frame(&mut ready_bytes, &ready).expect("encode ready frame");
+    let ready_path = dir.path().join("ready.bin");
+    let bad_path = dir.path().join("bad.bin");
+    fs::write(&ready_path, &ready_bytes).expect("write ready frame");
+    fs::write(&bad_path, [0u8, 0, 0, 2, 255, 255]).expect("write bad frame");
+    let script_path = dir.path().join("fake-worker");
+    let script = format!(
+        "#!/bin/sh\ncat '{}' >&3\ncat '{}' >&3\nsleep 3\n",
+        ready_path.display(),
+        bad_path.display()
+    );
+    fs::write(&script_path, script).expect("write script");
+    fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).expect("chmod script");
+    let socket = dir.path().join("zotakad.sock");
+    let script_arg = script_path.to_string_lossy().into_owned();
+    let daemon = DaemonProcess::start_with_config(
+        &socket,
+        &["--pids-max", "0"],
+        &[("ZOTAKA_WORKER_BIN", script_arg.as_str())],
+    );
+    let before = daemon_status(&daemon);
+    let spare_pid = before["pool"]["pids"][0].as_i64().expect("spare pid") as i32;
+    let reply = daemon.request(&zotaka_protocol::Request::new(
+        verbs::ACT,
+        None,
+        serde_json::json!({ "ops": [ { "op": "navigate", "args": { "url": server.url("/fixture.html") } } ] }),
+    ));
+    let error = error_of(reply);
+    assert_eq!(error.code, zotaka_protocol::ErrorCode::WorkerCrashed);
+    assert!(error.retryable);
+    assert!(
+        error.message.contains("worker protocol failure"),
+        "message: {}",
+        error.message
+    );
+    assert!(wait_until(Duration::from_secs(2), || {
+        !process_alive(spare_pid)
+    }));
+    let status = daemon_status(&daemon);
+    assert_eq!(status["metrics"]["worker_crashes"], 1);
+    assert!(status["posture"].is_object());
 }
 
 #[test]
