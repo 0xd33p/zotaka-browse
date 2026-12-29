@@ -55,7 +55,7 @@ class ZotakaEngine:
             "daemon_binary": binary_info(self.daemon_binary),
             "capabilities": config.ENGINE_CAPABILITY_NOTES[self.name],
             "limitations": [
-                "ES modules, import maps, and fetch are not implemented yet (SPA fixture skipped)",
+                "classic inline and external scripts run in V8; ES modules, import maps, and fetch are not implemented yet (SPA fixture skipped, so bench js capability stays false)",
                 "external link stylesheets are not fetched yet",
                 "actions limited to navigate",
                 "layout APIs are not implemented yet",

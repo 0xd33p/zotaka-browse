@@ -78,7 +78,6 @@ ENGINE_CAPABILITY_NOTES = {
     },
     "zotaka": {
         "js": False,
-        "js_runtime": True,
         "fetch": False,
         "css_layout": True,
         "forms": False,
