@@ -41,6 +41,8 @@ impl Daemon {
                 title,
                 generation,
                 text,
+                page_errors,
+                console,
             }) => {
                 session.url = url.clone();
                 session.title = title.clone();
@@ -51,6 +53,8 @@ impl Daemon {
                     title,
                     generation,
                     snapshot: text,
+                    page_errors,
+                    console,
                 }
             }
             Ok(other) => {
@@ -98,12 +102,16 @@ impl Daemon {
         }
         let response = self.worker_call(&session_id, &mut session, &WorkerRequest::OpenPage);
         match response {
-            Ok(WorkerResponse::PageOpened { tabs }) => {
+            Ok(WorkerResponse::PageOpened {
+                tabs,
+                page_create_us,
+            }) => {
                 session.tabs = tabs;
                 Response::success(&json!({
                     "session": session_id,
                     "tabs": tabs,
                     "page": tabs.saturating_sub(1),
+                    "page_create_ms": page_create_us as f64 / 1000.0,
                 }))
             }
             Ok(other) => Response::failure(
@@ -158,6 +166,9 @@ impl Daemon {
         let start = session.start.map(|kind| kind.as_str());
         let start_ms = session.start.map(|_| session.start_ms);
         let ready = session.worker.as_ref().map(|worker| worker.ready().clone());
+        let page_create_ms = ready
+            .as_ref()
+            .map(|worker| worker.page_create_us as f64 / 1000.0);
         let cgroup = session
             .worker
             .as_ref()
@@ -168,6 +179,7 @@ impl Daemon {
             "worker_pid": worker_pid,
             "start": start,
             "start_ms": start_ms,
+            "page_create_ms": page_create_ms,
             "generation": session.generation,
             "url": session.url,
             "title": session.title,

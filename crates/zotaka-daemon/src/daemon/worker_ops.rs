@@ -6,8 +6,9 @@ use std::time::Instant;
 use zotaka_protocol::{ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
 
 use super::Daemon;
+use crate::fetch;
 use crate::session::{Session, StartKind};
-use crate::worker::{WorkerCallError, WorkerHandle};
+use crate::worker::{FetchedSubresource, WorkerCallError, WorkerHandle};
 
 impl Daemon {
     pub(crate) fn ensure_worker(&self, session: &mut Session) -> Result<(), ProtocolError> {
@@ -67,11 +68,41 @@ impl Daemon {
         let generation_before = session.generation;
         self.ensure_worker(session)
             .map_err(|error| error.with_context(Some(session_id), generation_before))?;
-        let Some(worker) = session.worker.as_mut() else {
-            return Err(ProtocolError::new(ErrorCode::Internal, "worker is missing")
-                .with_context(Some(session_id), generation_before));
+        let result = {
+            let Session {
+                worker: worker_slot,
+                state,
+                disk_bytes,
+                ..
+            } = &mut *session;
+            let Some(worker) = worker_slot.as_mut() else {
+                return Err(ProtocolError::new(ErrorCode::Internal, "worker is missing")
+                    .with_context(Some(session_id), generation_before));
+            };
+            let disk_max_bytes = self.config.disk_max_bytes;
+            let mut fetch_subresource = |url: &str| -> Result<FetchedSubresource, String> {
+                let fetched = fetch::fetch(url, state.cookie_header().as_deref())
+                    .map_err(|error| error.message)?;
+                let body_len = fetched.body.len() as u64;
+                if disk_max_bytes > 0 && disk_bytes.saturating_add(body_len) > disk_max_bytes {
+                    return Err(format!(
+                        "session disk quota exceeded on subresource: {} bytes over limit {}",
+                        disk_bytes.saturating_add(body_len),
+                        disk_max_bytes
+                    ));
+                }
+                *disk_bytes = disk_bytes.saturating_add(body_len);
+                for header in &fetched.set_cookies {
+                    state.apply_set_cookie(header);
+                }
+                Ok(FetchedSubresource {
+                    url: fetched.url,
+                    body: fetched.body,
+                })
+            };
+            worker.call(request, &mut fetch_subresource)
         };
-        match worker.call(request) {
+        match result {
             Ok(response) => Ok(response),
             Err(WorkerCallError::Worker { code, message }) => {
                 Err(ProtocolError::new(code, message)

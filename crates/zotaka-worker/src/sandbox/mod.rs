@@ -6,6 +6,14 @@ pub struct SandboxReport {
     pub seccomp_mode: u32,
 }
 
+pub fn confine_thread() {
+    unsafe {
+        libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    }
+    let _ = landlock::restrict();
+    seccomp::install();
+}
+
 pub fn apply() -> SandboxReport {
     unsafe {
         libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
