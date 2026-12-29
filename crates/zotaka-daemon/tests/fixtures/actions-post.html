@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Post</title>
+  </head>
+  <body>
+    <h1>Post Form</h1>
+    <p id="status">idle</p>
+    <form action="/actions-result" method="post">
+      <p>
+        <label for="note">Note</label>
+        <input id="note" name="note" type="text">
+      </p>
+      <p>
+        <button id="send" type="submit">Send</button>
+      </p>
+    </form>
+    <script>
+      (function () {
+        const form = document.querySelector("form");
+        form.addEventListener("submit", function () {
+          document.getElementById("status").textContent = "submit-event-fired";
+        });
+      })();
+    </script>
+  </body>
+</html>

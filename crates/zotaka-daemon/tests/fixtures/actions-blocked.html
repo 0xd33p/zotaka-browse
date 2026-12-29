@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Blocked</title>
+    <style>
+      body { margin: 0; }
+      p { margin: 0; }
+      button { display: block; width: 180px; height: 40px; margin: 0; }
+      .overlay { display: block; width: 180px; height: 40px; margin-top: -40px; background-color: #cccccc; }
+      fieldset { margin: 0; padding: 0; border: 0; }
+      #normal-btn { margin-top: 40px; }
+    </style>
+  </head>
+  <body>
+    <h1>Blocked</h1>
+    <p id="status">idle</p>
+    <button id="covered-btn" type="button">Covered action</button>
+    <div class="overlay" id="overlay"></div>
+    <button id="disabled-btn" type="button" disabled>Disabled action</button>
+    <button id="aria-disabled-btn" type="button" aria-disabled="true">Aria disabled</button>
+    <fieldset disabled>
+      <button id="fieldset-btn" type="button">Fieldset disabled</button>
+    </fieldset>
+    <p><input id="disabled-input" name="disabled-field" type="text" disabled placeholder="Disabled input"></p>
+    <button id="normal-btn" type="button">Normal action</button>
+    <script>
+      (function () {
+        document.getElementById("normal-btn").addEventListener("click", function () {
+          document.getElementById("status").textContent = "normal-clicked";
+        });
+      })();
+    </script>
+  </body>
+</html>

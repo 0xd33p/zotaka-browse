@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Events</title>
+  </head>
+  <body>
+    <h1>Events</h1>
+    <a id="next" href="/fixture.html">Next page</a>
+    <div id="wrap">
+      <ul id="log"></ul>
+      <p>
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text">
+      </p>
+      <p>
+        <label for="colors">Color</label>
+        <select id="colors" name="colors">
+          <option value="red">Red</option>
+          <option value="blue">Blue</option>
+        </select>
+      </p>
+      <p>
+        <label><input id="agree" name="agree" type="checkbox"> Agree</label>
+      </p>
+      <button id="hover-target" type="button">Hover me</button>
+      <p id="scroller" style="width: 100px; height: 40px; margin: 0;">scroller</p>
+      <p id="status">idle</p>
+      <form id="prevent-form" action="/actions-result" method="get">
+        <input id="q" name="q" type="text">
+        <button id="submit-prevent" type="submit">Prevent</button>
+      </form>
+      <button id="throw-btn" type="button">Throw</button>
+      <button id="reject-btn" type="button">Reject</button>
+    </div>
+    <p id="outside">outside</p>
+    <script>
+      (function () {
+        const out = document.getElementById("log");
+        function add(name) {
+          const item = document.createElement("li");
+          item.textContent = name;
+          out.appendChild(item);
+        }
+        window.addEventListener("scroll", function () {
+          add("scroll:" + window.scrollX + "x" + window.scrollY);
+        });
+        const scroller = document.getElementById("scroller");
+        scroller.addEventListener("scroll", function () {
+          add("scroller:" + scroller.scrollLeft + "x" + scroller.scrollTop);
+        });
+        const name = document.getElementById("name");
+        name.addEventListener("input", function () {
+          add("input:" + name.value);
+        });
+        name.addEventListener("change", function () {
+          add("change:" + name.value);
+        });
+        name.addEventListener("keydown", function (event) {
+          add("keydown:" + event.key);
+          if (event.key === "Escape") event.preventDefault();
+        });
+        name.addEventListener("keypress", function (event) {
+          add("keypress:" + event.key);
+        });
+        name.addEventListener("keyup", function (event) {
+          add("keyup:" + event.key);
+        });
+        const colors = document.getElementById("colors");
+        colors.addEventListener("change", function () {
+          add("select:" + colors.value);
+        });
+        const agree = document.getElementById("agree");
+        agree.addEventListener("click", function () {
+          add("agree-click");
+        });
+        agree.addEventListener("change", function () {
+          add("check:" + agree.checked);
+        });
+        const hover = document.getElementById("hover-target");
+        hover.addEventListener("mouseover", function () {
+          add("over");
+        });
+        hover.addEventListener("mouseenter", function () {
+          add("enter");
+        });
+        hover.addEventListener("mousemove", function () {
+          add("move");
+        });
+        hover.addEventListener("mouseout", function () {
+          add("out");
+        });
+        hover.addEventListener("click", function () {
+          add("clicked");
+          document.getElementById("status").textContent = "clicked";
+        });
+        document.getElementById("wrap").addEventListener("click", function (event) {
+          add("bubbled:" + event.target.id);
+        });
+        const form = document.getElementById("prevent-form");
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          add("submit-prevented");
+          document.getElementById("status").textContent = "prevented";
+        });
+        document.getElementById("throw-btn").addEventListener("click", function () {
+          throw new Error("action boom");
+        });
+        document.getElementById("reject-btn").addEventListener("click", function () {
+          Promise.reject(new Error("reject boom"));
+        });
+      })();
+    </script>
+  </body>
+</html>
