@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
+const STYLED_HTML: &str = include_str!("../fixtures/styled.html");
+const CASCADE_HTML: &str = include_str!("../fixtures/cascade.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureServer {
@@ -75,6 +77,16 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
             "200 OK",
             "text/html; charset=utf-8",
             FIXTURE_HTML.as_bytes().to_vec(),
+        ),
+        "/styled.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            STYLED_HTML.as_bytes().to_vec(),
+        ),
+        "/cascade.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            CASCADE_HTML.as_bytes().to_vec(),
         ),
         "/set-cookie" => {
             extra_headers.push_str("Set-Cookie: sid=alpha; Path=/\r\n");
