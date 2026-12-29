@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Layout APIs Fixture</title>
+    <style>
+      body { margin: 0; font-family: "DejaVu Sans", sans-serif; font-size: 16px; color: #222222; }
+      p { margin: 0; padding: 0; }
+      #box { width: 120px; height: 60px; color: #336699; background-color: #f0f0f0; font-size: 20px; }
+      #resize { width: 120px; height: 40px; color: #111111; }
+      #spacer { height: 900px; }
+      #mover { width: 100px; height: 30px; }
+      #shift { width: 100px; height: 20px; }
+    </style>
+  </head>
+  <body>
+    <p id="box">Box</p>
+    <p id="resize">Resize</p>
+    <p id="spacer">Spacer</p>
+    <p id="mover">Mover</p>
+    <p id="shift">Shift</p>
+    <p id="out-rect">pending</p>
+    <p id="out-style">pending</p>
+    <p id="out-media">pending</p>
+    <p id="out-viewport">pending</p>
+    <p id="out-resize">pending</p>
+    <p id="out-intersect">pending</p>
+    <p id="out-raf">pending</p>
+    <p id="out-relayout">pending</p>
+    <script>
+      function setText(id, value) {
+        document.getElementById(id).textContent = value;
+      }
+      const box = document.getElementById("box");
+      const rect = box.getBoundingClientRect();
+      setText("out-rect", "rect=" + [rect.x, rect.y, rect.width, rect.height].join(",") + "|offset=" + box.offsetWidth + "x" + box.offsetHeight + "|client=" + box.clientWidth + "x" + box.clientHeight + "|prop=" + getComputedStyle(box).getPropertyValue("font-size"));
+      const style = getComputedStyle(box);
+      setText("out-style", "computed=" + style.color + ";" + style.fontSize + ";" + style.display + ";" + style.backgroundColor + ";" + style.width + ";" + style.height);
+      setText("out-media", "media=" + [
+        matchMedia("(min-width: 1200px)").matches,
+        matchMedia("(min-width: 2000px)").matches,
+        matchMedia("(max-width: 1400px)").matches,
+        matchMedia("screen and (min-width: 1000px)").matches,
+        matchMedia("print, (min-width: 1000px)").matches,
+        matchMedia("(orientation: landscape)").matches,
+      ].join(","));
+      setText("out-viewport", "viewport=" + window.innerWidth + "x" + window.innerHeight + ":" + document.documentElement.clientWidth + "x" + document.documentElement.clientHeight);
+      const resizeEntries = [];
+      const resizeObserver = new ResizeObserver(function (entries) {
+        for (const entry of entries) {
+          resizeEntries.push(entry.contentRect.width + "x" + entry.contentRect.height);
+        }
+        setText("out-resize", "resize=" + resizeEntries.join(","));
+      });
+      resizeObserver.observe(document.getElementById("resize"));
+      const intersectionEntries = [];
+      const intersectionObserver = new IntersectionObserver(function (entries) {
+        for (const entry of entries) {
+          intersectionEntries.push(entry.isIntersecting ? "in" : "out");
+        }
+        setText("out-intersect", "intersect=" + intersectionEntries.join(","));
+      });
+      intersectionObserver.observe(document.getElementById("mover"));
+      requestAnimationFrame(function (timestamp) {
+        setText("out-raf", "raf=" + (typeof timestamp === "number" && timestamp >= 0 ? "fired" : "bad"));
+      });
+    </script>
+    <script>
+      const resize = document.getElementById("resize");
+      resize.style.width = "220px";
+      const spacer = document.getElementById("spacer");
+      spacer.style.height = "auto";
+      const shift = document.getElementById("shift");
+      const before = shift.getBoundingClientRect().y;
+      spacer.innerHTML = "<p>Spacer one</p><p>Spacer two</p>";
+      const after = shift.getBoundingClientRect().y;
+      const out = document.getElementById("out-relayout");
+      out.textContent = "relayout=" + before + "->" + after + "|resizeRect=" + resize.getBoundingClientRect().width;
+    </script>
+  </body>
+</html>

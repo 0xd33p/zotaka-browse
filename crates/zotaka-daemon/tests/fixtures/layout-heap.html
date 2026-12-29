@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Layout Heap Fixture</title>
+  </head>
+  <body>
+    <h1>Heap callback survives</h1>
+    <script>
+      requestAnimationFrame(function () {
+        const held = [];
+        while (true) {
+          held.push(new Array(2048).fill(1));
+        }
+      });
+    </script>
+  </body>
+</html>

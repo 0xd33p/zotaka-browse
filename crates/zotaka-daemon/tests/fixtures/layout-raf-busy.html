@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Raf Busy Fixture</title>
+  </head>
+  <body>
+    <h1>Callback survives</h1>
+    <script>
+      requestAnimationFrame(function () {
+        while (true) {}
+      });
+    </script>
+  </body>
+</html>

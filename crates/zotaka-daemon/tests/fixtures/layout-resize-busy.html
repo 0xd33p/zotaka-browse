@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Resize Busy Fixture</title>
+  </head>
+  <body>
+    <h1>Observer survives</h1>
+    <p id="target">Target</p>
+    <script>
+      const observer = new ResizeObserver(function () {
+        while (true) {}
+      });
+      observer.observe(document.getElementById("target"));
+    </script>
+  </body>
+</html>
