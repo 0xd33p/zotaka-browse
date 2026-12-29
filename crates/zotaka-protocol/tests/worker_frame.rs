@@ -11,6 +11,12 @@ fn worker_messages_round_trip_through_frames() {
             body: b"<html><title>x</title></html>".to_vec(),
             script_timeout_ms: 1000,
             heap_max_bytes: 64 * 1024 * 1024,
+            ref_floor: 0,
+        },
+        WorkerRequest::Act {
+            op: "click".to_owned(),
+            reference: Some("e1".to_owned()),
+            args: "{}".to_owned(),
         },
         WorkerRequest::Snapshot {
             options: SnapshotOptions::default(),
@@ -40,7 +46,7 @@ fn worker_messages_round_trip_through_frames() {
     }
     let responses = [
         WorkerResponse::Ready(zotaka_protocol::WorkerReady {
-            protocol_version: 4,
+            protocol_version: 5,
             threads: 3,
             isolate_slots: 1,
             landlock_abi: Some(4),
@@ -76,8 +82,15 @@ fn worker_messages_round_trip_through_frames() {
             title: "Post Script".to_owned(),
             generation: 1,
             text: "title: Post Script".to_owned(),
+            tree: "- heading \"Post Script\" [level=1] [ref=e1]".to_owned(),
+            next_ref: 1,
             page_errors: Vec::new(),
             console: Vec::new(),
+        },
+        WorkerResponse::Acted {
+            navigation: Some("http://example.test/next".to_owned()),
+            reload: false,
+            page_errors: Vec::new(),
         },
         WorkerResponse::PageOpened {
             tabs: 2,

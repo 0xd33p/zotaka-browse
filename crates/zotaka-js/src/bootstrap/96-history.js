@@ -1,56 +1,5 @@
-  const windowListenerMap = new Map();
-
-  globalThis.addEventListener = function addEventListener(type, listener) {
-    if (listener === null || listener === undefined) return;
-    const key = String(type);
-    let list = windowListenerMap.get(key);
-    if (list === undefined) {
-      list = [];
-      windowListenerMap.set(key, list);
-    }
-    if (!list.includes(listener)) list.push(listener);
-  };
-
-  globalThis.removeEventListener = function removeEventListener(type, listener) {
-    const list = windowListenerMap.get(String(type));
-    if (list === undefined) return;
-    const index = list.indexOf(listener);
-    if (index >= 0) list.splice(index, 1);
-  };
-
-  function dispatchWindowEvent(event) {
-    const list = windowListenerMap.get(event.type);
-    if (list !== undefined) {
-      for (const listener of list.slice()) {
-        try {
-          if (typeof listener === "function") listener.call(globalThis, event);
-          else if (listener && typeof listener.handleEvent === "function") {
-            listener.handleEvent(event);
-          }
-        } catch (error) {
-          native.report_callback_error(formatArg(error));
-        }
-      }
-    }
-    const handler = globalThis["on" + event.type];
-    if (typeof handler === "function") {
-      try {
-        handler.call(globalThis, event);
-      } catch (error) {
-        native.report_callback_error(formatArg(error));
-      }
-    }
-  }
-
   function popStateEvent(state) {
-    return {
-      type: "popstate",
-      state,
-      target: globalThis,
-      currentTarget: globalThis,
-      preventDefault() {},
-      stopPropagation() {},
-    };
+    return new PopStateEvent("popstate", { state });
   }
 
   globalThis.onpopstate = null;
@@ -143,7 +92,7 @@
         } catch (error) {
           state = null;
         }
-        dispatchWindowEvent(popStateEvent(state));
+        globalThis.dispatchEvent(popStateEvent(state));
       }
     }
   }

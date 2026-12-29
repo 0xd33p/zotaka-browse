@@ -19,6 +19,7 @@ impl WorkerEngine {
         body: &[u8],
         script_timeout_ms: u32,
         heap_max_bytes: u64,
+        ref_floor: u64,
         bridge: BridgeCallback,
     ) -> WorkerResponse {
         let settings = ScriptSettings {
@@ -30,6 +31,7 @@ impl WorkerEngine {
             url: url.to_owned(),
             body: body.to_vec(),
             settings,
+            ref_floor,
         };
         if !self.send_command(command) {
             return isolate_unavailable();
@@ -83,6 +85,8 @@ impl WorkerEngine {
                 title: outcome.title,
                 generation: outcome.generation,
                 text: outcome.text,
+                tree: outcome.tree,
+                next_ref: outcome.refs_next,
                 page_errors: outcome.page_errors,
                 console: outcome.console,
             },
@@ -99,6 +103,45 @@ impl WorkerEngine {
             _ => WorkerResponse::Error {
                 code: ErrorCode::Internal,
                 message: "unexpected isolate response to snapshot".to_owned(),
+            },
+        }
+    }
+
+    pub(super) fn act(
+        &mut self,
+        op: &str,
+        reference: Option<&str>,
+        args: &str,
+        bridge: BridgeCallback,
+    ) -> WorkerResponse {
+        let command = ActorCommand::Act {
+            page: self.active,
+            op: op.to_owned(),
+            reference: reference.map(str::to_owned),
+            args: args.to_owned(),
+        };
+        if !self.send_command(command) {
+            return isolate_unavailable();
+        }
+        match self.wait_event(bridge) {
+            ActorEvent::Acted {
+                result: Ok(outcome),
+            } => WorkerResponse::Acted {
+                navigation: outcome.navigation,
+                reload: outcome.reload,
+                page_errors: outcome.page_errors,
+            },
+            ActorEvent::Acted { result: Err(error) } => WorkerResponse::Error {
+                code: error.code,
+                message: error.message,
+            },
+            ActorEvent::Failed(message) => WorkerResponse::Error {
+                code: ErrorCode::Internal,
+                message,
+            },
+            _ => WorkerResponse::Error {
+                code: ErrorCode::Internal,
+                message: "unexpected isolate response to action".to_owned(),
             },
         }
     }

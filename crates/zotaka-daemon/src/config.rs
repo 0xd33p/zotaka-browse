@@ -10,6 +10,8 @@ pub const DEFAULT_PIDS_MAX: u32 = 4;
 pub const DEFAULT_RETRY_AFTER_SECONDS: u64 = 1;
 pub const DEFAULT_SCRIPT_TIMEOUT_MS: u32 = 1000;
 pub const DEFAULT_JS_HEAP_MAX_BYTES: u64 = 64 * 1024 * 1024;
+pub const DEFAULT_SETTLE_QUIET_MS: u64 = 100;
+pub const DEFAULT_SETTLE_TIMEOUT_MS: u64 = 5000;
 
 #[derive(Debug, Clone)]
 pub struct DaemonConfig {
@@ -22,6 +24,8 @@ pub struct DaemonConfig {
     pub retry_after_seconds: u64,
     pub script_timeout_ms: u32,
     pub js_heap_max_bytes: u64,
+    pub settle_quiet: Duration,
+    pub settle_timeout: Duration,
     pub state_dir: Option<PathBuf>,
     pub worker_bin: PathBuf,
 }
@@ -38,6 +42,8 @@ impl DaemonConfig {
             retry_after_seconds: DEFAULT_RETRY_AFTER_SECONDS,
             script_timeout_ms: DEFAULT_SCRIPT_TIMEOUT_MS,
             js_heap_max_bytes: DEFAULT_JS_HEAP_MAX_BYTES,
+            settle_quiet: Duration::from_millis(DEFAULT_SETTLE_QUIET_MS),
+            settle_timeout: Duration::from_millis(DEFAULT_SETTLE_TIMEOUT_MS),
             state_dir: None,
             worker_bin: resolve_worker_bin(),
         }
@@ -78,6 +84,12 @@ pub fn apply_argument(
         "--pids-max" => config.pids_max = parse_number(flag, value)?,
         "--script-timeout-ms" => config.script_timeout_ms = parse_number(flag, value)?,
         "--js-heap-max-bytes" => config.js_heap_max_bytes = parse_number(flag, value)?,
+        "--settle-quiet-ms" => {
+            config.settle_quiet = Duration::from_millis(parse_number(flag, value)?);
+        }
+        "--settle-timeout-ms" => {
+            config.settle_timeout = Duration::from_millis(parse_number(flag, value)?);
+        }
         "--state-dir" => config.state_dir = Some(PathBuf::from(require_value(flag, value)?)),
         other => return Err(ConfigError::UnknownArgument(other.to_owned())),
     }

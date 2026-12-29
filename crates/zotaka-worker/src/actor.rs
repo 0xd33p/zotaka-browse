@@ -4,7 +4,8 @@ use std::thread::{self, JoinHandle};
 
 use zotaka_core::Page;
 use zotaka_js::{
-    FetchedResource, NavigateOutcome, PageRuntime, ScriptSettings, SnapshotOutcome, Watchdog,
+    ActOutcome, FetchedResource, NavigateOutcome, PageRuntime, ScriptSettings, SnapshotOutcome,
+    Watchdog,
 };
 use zotaka_protocol::{ProtocolError, SessionOp, SessionReply, SnapshotOptions};
 
@@ -15,6 +16,13 @@ pub enum ActorCommand {
         url: String,
         body: Vec<u8>,
         settings: ScriptSettings,
+        ref_floor: u64,
+    },
+    Act {
+        page: usize,
+        op: String,
+        reference: Option<String>,
+        args: String,
     },
     Snapshot {
         page: usize,
@@ -43,6 +51,9 @@ pub enum ActorEvent {
     },
     Snapshotted {
         result: Result<SnapshotOutcome, ProtocolError>,
+    },
+    Acted {
+        result: Result<ActOutcome, ProtocolError>,
     },
     PageOpened {
         tabs: u32,
@@ -99,15 +110,17 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 url,
                 body,
                 settings,
+                ref_floor,
             } => {
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
                         let mut fetch = subresource_fetch(events.clone());
                         let mut session = session_bridge(events.clone());
-                        runtime.load_and_run_with_session(
+                        runtime.load_and_run_seeded_with_session(
                             &url,
                             &body,
                             settings,
+                            ref_floor,
                             &mut fetch,
                             &mut session,
                         )
@@ -118,6 +131,25 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                     )),
                 };
                 let _ = events.send(ActorEvent::Navigated { result });
+            }
+            ActorCommand::Act {
+                page,
+                op,
+                reference,
+                args,
+            } => {
+                let result = match pages.get_mut(page) {
+                    Some(runtime) => {
+                        let mut fetch = subresource_fetch(events.clone());
+                        let mut session = session_bridge(events.clone());
+                        runtime.act(&op, reference.as_deref(), &args, &mut fetch, &mut session)
+                    }
+                    None => Err(ProtocolError::new(
+                        zotaka_protocol::ErrorCode::Internal,
+                        format!("unknown page index: {page}"),
+                    )),
+                };
+                let _ = events.send(ActorEvent::Acted { result });
             }
             ActorCommand::Snapshot { page, options } => {
                 let result = match pages.get_mut(page) {

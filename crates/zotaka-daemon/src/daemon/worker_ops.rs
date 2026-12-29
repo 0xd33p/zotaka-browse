@@ -9,7 +9,7 @@ use zotaka_protocol::{
 
 use super::Daemon;
 use crate::fetch;
-use crate::session::{Session, StartKind};
+use crate::session::{NetworkActivity, Session, StartKind};
 use crate::state::{SessionState, same_site};
 use crate::worker::{BridgeCall, BridgeReply, FetchedSubresource, WorkerCallError, WorkerHandle};
 
@@ -77,6 +77,7 @@ impl Daemon {
                 state,
                 disk_bytes,
                 url: page_url,
+                activity,
                 ..
             } = &mut *session;
             let Some(worker) = worker_slot.as_mut() else {
@@ -90,6 +91,7 @@ impl Daemon {
                         &mut *state,
                         disk_bytes,
                         disk_max_bytes,
+                        &mut *activity,
                         &*page_url,
                         &url,
                         &headers,
@@ -193,14 +195,17 @@ fn fetch_subresource(
     state: &mut SessionState,
     disk_bytes: &mut u64,
     disk_max_bytes: u64,
+    activity: &mut NetworkActivity,
     page_url: &str,
     url: &str,
     headers: &[(String, String)],
 ) -> Result<FetchedSubresource, String> {
     let same_site = !page_url.is_empty() && same_site(page_url, url);
     let cookie_header = state.cookie_header(url, false, same_site);
-    let fetched = fetch::fetch_resource(url, cookie_header.as_deref(), headers)
-        .map_err(|error| error.message)?;
+    let request_id = activity.begin(url);
+    let fetched = fetch::fetch_resource(url, cookie_header.as_deref(), headers);
+    activity.finish(request_id);
+    let fetched = fetched.map_err(|error| error.message)?;
     let body_len = fetched.body.len() as u64;
     if disk_max_bytes > 0 && disk_bytes.saturating_add(body_len) > disk_max_bytes {
         return Err(format!(

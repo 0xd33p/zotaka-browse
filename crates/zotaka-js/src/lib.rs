@@ -6,9 +6,9 @@ mod isolate;
 mod watchdog;
 
 pub use engine::{
-    DEFAULT_HEAP_MAX_BYTES, DEFAULT_TIMEOUT_MS, MAX_EXTERNAL_SCRIPTS, MAX_LIFECYCLE_PASSES,
-    MAX_SCRIPT_BYTES, MAX_TIMER_FIRINGS, NavigateOutcome, PageRuntime, ScriptSettings,
-    SnapshotOutcome, TIMER_BUDGET_MS,
+    ActOutcome, DEFAULT_HEAP_MAX_BYTES, DEFAULT_TIMEOUT_MS, MAX_EXTERNAL_SCRIPTS,
+    MAX_LIFECYCLE_PASSES, MAX_SCRIPT_BYTES, MAX_TIMER_FIRINGS, NavigateOutcome, PageRuntime,
+    ScriptSettings, SnapshotOutcome, TIMER_BUDGET_MS,
 };
 pub use host::{
     CONSOLE_RETENTION_LIMIT, FetchedResource, MAX_FETCH_REQUESTS, MAX_MODULES, SIGNAL_HEAP,

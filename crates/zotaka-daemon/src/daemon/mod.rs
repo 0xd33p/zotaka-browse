@@ -1,3 +1,4 @@
+pub mod delta;
 mod worker_ops;
 
 use std::collections::HashMap;

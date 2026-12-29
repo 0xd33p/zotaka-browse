@@ -2,6 +2,8 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::act::ActResult;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorCode {
@@ -25,6 +27,29 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "stale_ref" => Some(Self::StaleRef),
+            "covered" => Some(Self::Covered),
+            "disabled" => Some(Self::Disabled),
+            "navigating" => Some(Self::Navigating),
+            "not_found" => Some(Self::NotFound),
+            "timeout" => Some(Self::Timeout),
+            "sandbox_denied" => Some(Self::SandboxDenied),
+            "quota_exceeded" => Some(Self::QuotaExceeded),
+            "worker_crashed" => Some(Self::WorkerCrashed),
+            "unsupported" => Some(Self::Unsupported),
+            "fetch_failed" => Some(Self::FetchFailed),
+            "parse_failed" => Some(Self::ParseFailed),
+            "malformed_json" => Some(Self::MalformedJson),
+            "malformed_request" => Some(Self::MalformedRequest),
+            "unknown_verb" => Some(Self::UnknownVerb),
+            "daemon_unavailable" => Some(Self::DaemonUnavailable),
+            "internal" => Some(Self::Internal),
+            _ => None,
+        }
+    }
+
     pub fn default_retryable(self) -> bool {
         matches!(
             self,
@@ -51,6 +76,8 @@ pub struct ProtocolError {
     pub generation: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<Box<ActResult>>,
 }
 
 impl ProtocolError {
@@ -62,6 +89,7 @@ impl ProtocolError {
             session: None,
             generation: 0,
             retry_after: None,
+            state: None,
         }
     }
 
@@ -82,6 +110,11 @@ impl ProtocolError {
 
     pub fn generation(mut self, generation: u64) -> Self {
         self.generation = generation;
+        self
+    }
+
+    pub fn state(mut self, state: ActResult) -> Self {
+        self.state = Some(Box::new(state));
         self
     }
 

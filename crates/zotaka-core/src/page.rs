@@ -1,5 +1,6 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
+use crate::actionability;
 use crate::css::{self, StyleMap};
 use crate::dom::{Dom, NodeId, parse_html};
 use crate::geometry;
@@ -12,6 +13,7 @@ pub struct Snapshot {
     pub url: String,
     pub title: String,
     pub generation: u64,
+    pub tree: String,
     pub text: String,
 }
 
@@ -49,6 +51,15 @@ impl Page {
     }
 
     pub fn load(&mut self, url: &str, body: &[u8]) -> Result<(), ProtocolError> {
+        self.load_with_ref_floor(url, body, 0)
+    }
+
+    pub fn load_with_ref_floor(
+        &mut self,
+        url: &str,
+        body: &[u8],
+        ref_floor: u64,
+    ) -> Result<(), ProtocolError> {
         let html = std::str::from_utf8(body).map_err(|error| {
             ProtocolError::new(
                 ErrorCode::ParseFailed,
@@ -60,6 +71,7 @@ impl Page {
         self.generation += 1;
         self.dom = dom;
         self.refs.clear();
+        self.refs.reseed(ref_floor);
         self.render = None;
         Ok(())
     }
@@ -86,6 +98,24 @@ impl Page {
 
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    pub fn refs_next(&self) -> u64 {
+        self.refs.next()
+    }
+
+    pub fn resolve_ref(&self, reference: &str) -> Result<NodeId, ProtocolError> {
+        actionability::resolve_ref(&self.dom, &self.refs, reference, self.generation)
+    }
+
+    pub fn effective_disabled(&self, id: NodeId) -> bool {
+        actionability::effective_disabled(&self.dom, id)
+    }
+
+    pub fn covering_element(&mut self, id: NodeId) -> Option<NodeId> {
+        self.ensure_render();
+        let cache = self.render.as_ref()?;
+        actionability::covering_element(&self.dom, &cache.styles, &cache.layout, id)
     }
 
     pub fn layout_box(&mut self, id: NodeId) -> Option<LayoutBox> {
@@ -122,6 +152,7 @@ impl Page {
             url: self.url.clone(),
             title,
             generation: self.generation,
+            tree,
             text,
         })
     }

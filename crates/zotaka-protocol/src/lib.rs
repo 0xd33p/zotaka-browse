@@ -11,7 +11,7 @@ pub mod verbs;
 pub mod worker;
 pub mod worker_frame;
 
-pub use act::{ActParams, ActResult, ActionRequest};
+pub use act::{ActParams, ActResult, ActionRequest, Delta, DeltaChange};
 pub use error::{ErrorCode, ProtocolError};
 pub use headers::sanitize_request_headers;
 pub use page::{ConsoleLevel, ConsoleMessage, PageError, PageErrorKind};

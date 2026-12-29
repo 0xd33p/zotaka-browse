@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use zotaka_protocol::{PageError, PageErrorKind};
 
 use super::errors::capture_error;
-use super::{IsolateState, LifecycleRun, RunStatus, TimerRun, termination_error};
+use super::{ActionRun, IsolateState, LifecycleRun, RunStatus, TimerRun, termination_error};
 use crate::host::{Host, HostGuard, SIGNAL_NONE, SIGNAL_TIMEOUT};
 
 impl IsolateState {
@@ -105,6 +105,45 @@ impl IsolateState {
                 terminated: Some(signal),
             },
         }
+    }
+
+    pub fn run_action(&mut self, host: &Host, op: &str, handle: i32, args_json: &str) -> ActionRun {
+        let guard = HostGuard::enter(host);
+        let result = {
+            v8::scope!(let scope, &mut self.isolate);
+            let context = v8::Local::new(scope, &self.context);
+            let scope = &mut v8::ContextScope::new(scope, context);
+            v8::tc_scope!(let tc, scope);
+            let global = context.global(tc);
+            let key = v8::String::new(tc, "__zotakaRunAction").expect("action key");
+            let function = global
+                .get(tc, key.into())
+                .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok());
+            let mut result_value = None;
+            if let Some(function) = function {
+                let op_value = v8::String::new(tc, op).expect("action op");
+                let handle_value = v8::Integer::new(tc, handle);
+                let args_value = v8::String::new(tc, args_json).expect("action args");
+                result_value = function.call(
+                    tc,
+                    global.into(),
+                    &[op_value.into(), handle_value.into(), args_value.into()],
+                );
+            }
+            if let Some(signal) = termination_signal(host, tc.has_terminated()) {
+                ActionRun::Terminated(signal)
+            } else if tc.has_caught() {
+                ActionRun::Error(capture_error!(tc, "__zotakaRunAction", true))
+            } else {
+                ActionRun::Json(
+                    result_value
+                        .map(|value| value.to_rust_string_lossy(tc))
+                        .unwrap_or_default(),
+                )
+            }
+        };
+        drop(guard);
+        result
     }
 
     pub fn fire_timer(&mut self, host: &Host, now: f64) -> TimerRun {

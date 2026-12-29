@@ -113,7 +113,7 @@ fn malformed_request_params_return_typed_error() {
     let unsupported_action = daemon.request(&Request::new(
         verbs::ACT,
         None,
-        json!({ "ops": [ { "op": "click", "ref": "e1" } ] }),
+        json!({ "ops": [ { "op": "wiggle", "ref": "e1" } ] }),
     ));
     assert_eq!(error_of(unsupported_action).code, ErrorCode::Unsupported);
     assert_eq!(snapshot(&daemon, &act.session), before);

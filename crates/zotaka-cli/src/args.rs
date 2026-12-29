@@ -3,6 +3,7 @@ use std::path::PathBuf;
 pub const USAGE: &str = "usage:
   zotaka open <url> [--json] [--session ID] [--socket PATH]
   zotaka snapshot [--json] [--session ID] [--socket PATH]
+  zotaka act '<json>' [--json] [--session ID] [--socket PATH]
   zotaka cookies [--json] [--session ID] [--socket PATH]
   zotaka storage [--json] [--session ID] [--socket PATH]
   zotaka daemon stop [--json] [--socket PATH]";
@@ -18,6 +19,10 @@ pub enum Command {
         session: Option<String>,
     },
     Snapshot {
+        session: Option<String>,
+    },
+    Act {
+        ops: String,
         session: Option<String>,
     },
     Cookies {
@@ -38,6 +43,7 @@ struct RawFlags {
     json: bool,
     session: Option<String>,
     socket: Option<PathBuf>,
+    ops: Option<String>,
     positional: Vec<String>,
 }
 
@@ -56,7 +62,7 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
     };
     match command.as_str() {
         "open" => {
-            let flags = parse_flags(args, true)?;
+            let flags = parse_flags(args, true, false)?;
             if flags.positional.len() != 1 {
                 return Err(format!("zotaka: open requires one URL\n{USAGE}"));
             }
@@ -70,7 +76,7 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             })
         }
         "snapshot" => {
-            let flags = parse_flags(args, true)?;
+            let flags = parse_flags(args, true, false)?;
             if !flags.positional.is_empty() {
                 return Err(format!(
                     "zotaka: snapshot takes no positional arguments\n{USAGE}"
@@ -84,8 +90,38 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
                 options,
             })
         }
+        "act" => {
+            let flags = parse_flags(args, true, true)?;
+            let options = flags.options();
+            let ops = match (flags.ops, flags.positional.len()) {
+                (Some(ops), 0) => ops,
+                (Some(_), _) => {
+                    return Err(format!(
+                        "zotaka: act takes either --ops or one positional JSON batch\n{USAGE}"
+                    ));
+                }
+                (None, 1) => flags.positional[0].clone(),
+                (None, 0) => {
+                    return Err(format!(
+                        "zotaka: act requires a JSON batch of operations\n{USAGE}"
+                    ));
+                }
+                (None, _) => {
+                    return Err(format!(
+                        "zotaka: act takes one JSON batch of operations\n{USAGE}"
+                    ));
+                }
+            };
+            Ok(Invocation {
+                command: Command::Act {
+                    ops,
+                    session: flags.session,
+                },
+                options,
+            })
+        }
         "cookies" => {
-            let flags = parse_flags(args, true)?;
+            let flags = parse_flags(args, true, false)?;
             if !flags.positional.is_empty() {
                 return Err(format!(
                     "zotaka: cookies takes no positional arguments\n{USAGE}"
@@ -100,7 +136,7 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             })
         }
         "storage" => {
-            let flags = parse_flags(args, true)?;
+            let flags = parse_flags(args, true, false)?;
             if !flags.positional.is_empty() {
                 return Err(format!(
                     "zotaka: storage takes no positional arguments\n{USAGE}"
@@ -121,7 +157,7 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
                     "zotaka: daemon requires the stop subcommand\n{USAGE}"
                 ));
             }
-            let flags = parse_flags(args, false)?;
+            let flags = parse_flags(args, false, false)?;
             if !flags.positional.is_empty() {
                 return Err(format!(
                     "zotaka: daemon stop takes no positional arguments\n{USAGE}"
@@ -140,11 +176,13 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
 fn parse_flags<I: Iterator<Item = String>>(
     mut args: I,
     allow_session: bool,
+    allow_ops: bool,
 ) -> Result<RawFlags, String> {
     let mut flags = RawFlags {
         json: false,
         session: None,
         socket: None,
+        ops: None,
         positional: Vec::new(),
     };
     while let Some(argument) = args.next() {
@@ -164,6 +202,13 @@ fn parse_flags<I: Iterator<Item = String>>(
             flags.session = Some(value);
         } else if allow_session && let Some(value) = argument.strip_prefix("--session=") {
             flags.session = Some(value.to_owned());
+        } else if allow_ops && argument == "--ops" {
+            let value = args
+                .next()
+                .ok_or_else(|| format!("zotaka: --ops requires JSON\n{USAGE}"))?;
+            flags.ops = Some(value);
+        } else if allow_ops && let Some(value) = argument.strip_prefix("--ops=") {
+            flags.ops = Some(value.to_owned());
         } else if argument.starts_with('-') && argument != "-" {
             return Err(format!("zotaka: unknown flag: {argument}\n{USAGE}"));
         } else {

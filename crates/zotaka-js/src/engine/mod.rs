@@ -11,6 +11,7 @@ use crate::host::{FetchBridge, FetchedResource, Host, SessionBridge};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
+mod actions;
 mod lifecycle;
 mod modules;
 mod scripts;
@@ -53,8 +54,16 @@ pub struct SnapshotOutcome {
     pub title: String,
     pub generation: u64,
     pub text: String,
+    pub tree: String,
+    pub refs_next: u64,
     pub page_errors: Vec<PageError>,
     pub console: Vec<ConsoleMessage>,
+}
+
+pub struct ActOutcome {
+    pub navigation: Option<String>,
+    pub reload: bool,
+    pub page_errors: Vec<PageError>,
 }
 
 pub struct PageRuntime {
@@ -131,11 +140,14 @@ impl PageRuntime {
         self.host.set_session(None);
         self.host.set_fetch(None);
         let snapshot = self.host.page.borrow_mut().snapshot(options)?;
+        let refs_next = self.host.page.borrow().refs_next();
         Ok(SnapshotOutcome {
             url: snapshot.url,
             title: snapshot.title,
             generation: snapshot.generation,
             text: snapshot.text,
+            tree: snapshot.tree,
+            refs_next,
             page_errors: self.host.page_errors(),
             console: self.host.console_messages(),
         })
