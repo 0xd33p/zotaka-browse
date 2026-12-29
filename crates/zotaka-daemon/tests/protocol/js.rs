@@ -215,3 +215,31 @@ fn heap_cap_exhaustion_returns_typed_error_and_worker_stays_alive() {
     assert!(process_alive(pid));
     assert_eq!(daemon_status(&daemon)["metrics"]["worker_crashes"], 0);
 }
+
+#[test]
+fn busy_loop_in_timer_microtask_is_stopped_by_watchdog() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) =
+        start_daemon_with_args(&["--script-timeout-ms", "150", "--warm-spares", "0"]);
+    let started = Instant::now();
+    let act = open(&daemon, &server.url("/js-timer-busy.html"));
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "timer microtask watchdog took too long: {elapsed:?}"
+    );
+    assert_eq!(act.title, "Timer Busy Fixture");
+    assert_eq!(act.page_errors.len(), 1, "{:?}", act.page_errors);
+    assert_eq!(act.page_errors[0].kind, PageErrorKind::Timeout);
+    let status = session_status(&daemon, &act.session);
+    let pid = status["worker_pid"].as_i64().expect("worker pid") as i32;
+    assert!(process_alive(pid));
+    let result = snapshot(&daemon, &act.session);
+    assert!(
+        result
+            .snapshot
+            .contains("- heading \"Timer page survives\"")
+    );
+    assert_eq!(result.page_errors, act.page_errors);
+    assert_eq!(daemon_status(&daemon)["metrics"]["worker_crashes"], 0);
+}

@@ -14,6 +14,7 @@ const JS_EXTERNAL_HTML: &str = include_str!("../fixtures/js-external.html");
 const EXTERNAL_SCRIPT_JS: &str = include_str!("../fixtures/external-script.js");
 const JS_BUSY_HTML: &str = include_str!("../fixtures/js-busy.html");
 const JS_HEAP_HTML: &str = include_str!("../fixtures/js-heap.html");
+const JS_TIMER_BUSY_HTML: &str = include_str!("../fixtures/js-timer-busy.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureServer {
@@ -129,6 +130,11 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
             "200 OK",
             "text/html; charset=utf-8",
             JS_HEAP_HTML.as_bytes().to_vec(),
+        ),
+        "/js-timer-busy.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_TIMER_BUSY_HTML.as_bytes().to_vec(),
         ),
         "/set-cookie" => {
             extra_headers.push_str("Set-Cookie: sid=alpha; Path=/\r\n");
