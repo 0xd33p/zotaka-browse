@@ -12,6 +12,8 @@ pub(super) struct RawFlags {
     pub(super) text_gone: Option<String>,
     pub(super) state: Option<String>,
     pub(super) network_quiet: bool,
+    pub(super) annotate: bool,
+    pub(super) out: Option<String>,
     pub(super) timeout_ms: Option<String>,
     pub(super) since: Option<String>,
     pub(super) extract: Option<String>,
@@ -55,6 +57,8 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
         text_gone: None,
         state: None,
         network_quiet: false,
+        annotate: false,
+        out: None,
         timeout_ms: None,
         since: None,
         extract: None,
@@ -89,6 +93,8 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
             flags.ops = Some(value.to_owned());
         } else if allowed.contains(&"--network-quiet") && argument == "--network-quiet" {
             flags.network_quiet = true;
+        } else if allowed.contains(&"--annotate") && argument == "--annotate" {
+            flags.annotate = true;
         } else if let Some((name, value)) = split_flag(&argument)
             && allowed.contains(&name)
         {
@@ -109,6 +115,7 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
                 "--role" => flags.role = Some(value),
                 "--max" => flags.max = Some(value),
                 "--context" => flags.context = Some(value),
+                "--out" => flags.out = Some(value),
                 _ => return Err(format!("zotaka: unknown flag: {name}\n{USAGE}")),
             }
         } else if argument.starts_with('-') && argument != "-" {

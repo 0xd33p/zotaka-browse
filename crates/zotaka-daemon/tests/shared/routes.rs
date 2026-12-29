@@ -2,6 +2,8 @@ use serde_json::json;
 
 const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
 const STYLED_HTML: &str = include_str!("../fixtures/styled.html");
+const SCREENSHOT_HTML: &str = include_str!("../fixtures/screenshot.html");
+const PIXEL_PNG: &[u8] = include_bytes!("../fixtures/pixel.png");
 const CASCADE_HTML: &str = include_str!("../fixtures/cascade.html");
 const JS_REWRITE_HTML: &str = include_str!("../fixtures/js-rewrite.html");
 const JS_ORDER_HTML: &str = include_str!("../fixtures/js-order.html");
@@ -219,6 +221,13 @@ pub fn respond(
         }),
         "/" | "/fixture.html" => html(FIXTURE_HTML),
         "/styled.html" => html(STYLED_HTML),
+        "/screenshot.html" => html(SCREENSHOT_HTML),
+        "/pixel.png" => RouteResponse::Response(FixtureResponse {
+            status: "200 OK",
+            content_type: "image/png",
+            body: PIXEL_PNG.to_vec(),
+            extra_headers: String::new(),
+        }),
         "/cascade.html" => html(CASCADE_HTML),
         "/js-rewrite.html" => html(JS_REWRITE_HTML),
         "/js-order.html" => html(JS_ORDER_HTML),

@@ -133,6 +133,19 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
                 options,
             })
         }
+        "screenshot" => {
+            let flags = parse_flags(args, true, false, &["--annotate", "--out"])?;
+            require_no_positional(&flags, "screenshot")?;
+            let options = flags.options();
+            Ok(Invocation {
+                command: Command::Screenshot {
+                    annotate: flags.annotate,
+                    out: flags.out,
+                    session: flags.session,
+                },
+                options,
+            })
+        }
         "console" | "network" | "download" | "cookies" | "storage" => {
             let flags = parse_flags(args, true, false, &[])?;
             require_no_positional(&flags, &command)?;
