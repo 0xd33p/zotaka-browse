@@ -135,6 +135,7 @@ pub struct Session {
     pub pending_events: Vec<SessionEvent>,
     pub events: VecDeque<SessionEvent>,
     pub evicted_event_revision: Option<u64>,
+    pub paints: u64,
 }
 
 impl Session {
@@ -162,6 +163,7 @@ impl Session {
             pending_events: Vec::new(),
             events: VecDeque::new(),
             evicted_event_revision: None,
+            paints: 0,
         }
     }
 

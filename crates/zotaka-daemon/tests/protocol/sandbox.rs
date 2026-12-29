@@ -100,7 +100,7 @@ fn daemon_returns_typed_error_on_malformed_worker_frame_mid_request() {
     let dir = tempdir().expect("tempdir");
     let mut ready_bytes = Vec::new();
     let ready = WorkerResponse::Ready(WorkerReady {
-        protocol_version: 6,
+        protocol_version: 7,
         threads: 3,
         isolate_slots: 1,
         landlock_abi: Some(8),

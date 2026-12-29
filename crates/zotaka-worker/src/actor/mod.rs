@@ -3,8 +3,8 @@ use std::sync::mpsc::{Receiver, Sender, SyncSender, channel};
 use std::thread::{self, JoinHandle};
 
 use zotaka_js::{
-    ActOutcome, FetchOutcome, NavigateOutcome, PageRuntime, ReadOutcome, ScriptSettings,
-    SnapshotOutcome, WaitStepOutcome, Watchdog,
+    ActOutcome, FetchOutcome, NavigateOutcome, PageRuntime, ReadOutcome, ScreenshotOutcome,
+    ScriptSettings, SnapshotOutcome, WaitStepOutcome, Watchdog,
 };
 use zotaka_protocol::{
     FetchDelivery, ProtocolError, ReadExtract, SessionOp, SessionReply, SnapshotOptions, WaitCheck,
@@ -37,6 +37,10 @@ pub enum ActorCommand {
     Read {
         page: usize,
         extract: ReadExtract,
+    },
+    Screenshot {
+        page: usize,
+        annotate: bool,
     },
     OpenPage,
     Shutdown,
@@ -76,6 +80,9 @@ pub enum ActorEvent {
     },
     Read {
         result: Result<ReadOutcome, ProtocolError>,
+    },
+    Screenshotted {
+        result: Result<ScreenshotOutcome, ProtocolError>,
     },
     PageOpened {
         tabs: u32,
@@ -218,6 +225,19 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                     )),
                 };
                 let _ = events.send(ActorEvent::Read { result });
+            }
+            ActorCommand::Screenshot { page, annotate } => {
+                let result = match pages.get_mut(page) {
+                    Some(runtime) => {
+                        let mut fetch = subresource_fetch(events.clone());
+                        runtime.screenshot(annotate, &mut fetch)
+                    }
+                    None => Err(ProtocolError::new(
+                        zotaka_protocol::ErrorCode::Internal,
+                        format!("unknown page index: {page}"),
+                    )),
+                };
+                let _ = events.send(ActorEvent::Screenshotted { result });
             }
             ActorCommand::OpenPage => match create_page(watchdog.clone()) {
                 Ok((runtime, create_us)) => {
