@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, `wait`, `observe`, `read`, `find`, and the `console`/`network`/`download` diagnostics work through the protocol and CLI with documented retention limits, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -22,7 +22,7 @@ Code: `zotaka-core`, `zotaka-js`, `zotaka-daemon`
 | ✅ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, `matchMedia` | Each fires with real geometry; layout re-computes after style and DOM mutations; no `ResizeObserver is not defined`-class failure |
 | ✅ | ES modules and fetch | Open a fixture SPA that imports a module, fetches JSON, and renders a list; exercise import maps, `import()` and `AbortController` against fixtures | The list appears in the snapshot; module and fetch errors surface as typed page errors (`syntax_error`, `unsupported`, `network`, `exception`); an aborted fetch rejects with the abort reason |
 | ❌ | Shadow DOM and MutationObserver | Open a fixture with a custom element and a MutationObserver-driven counter | Snapshot shows shadow content; observer callback ran once |
-| ❌ | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented; `find` returns matching nodes with context |
+| 🟡 | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented; `find` returns matching nodes with context (protocol/CLI `find` built; snapshot option flags are not exposed in the CLI yet) |
 | ❌ | Vision fallback | `zotaka screenshot --annotate` on a canvas page | Annotated image with numbered labels mapped to refs; snapshot states the tree is incomplete instead of returning a partial page silently |
 
 ## Actions and waits
@@ -34,11 +34,11 @@ Code: `zotaka-core`, `zotaka-js`, `zotaka-protocol`, `zotaka-daemon`, `zotaka-cl
 | ✅ | Ref lifecycle | Snapshot, click a ref, navigate, use the old ref; remove a node then use its old ref | Stale refs (previous generation, detached, unknown) fail with typed error `stale_ref` and the current generation; malformed refs fail `malformed_request`; refs are never recycled across navigation or worker respawn |
 | ✅ | Action batch | `zotaka act` a batch on the form fixture (`actions-form.html`): fill two fields, select, check a box, click submit; or act on `actions-events.html` and `actions-delta.html` | Ops (click, type, select, check, hover, scroll, key, navigate) run in order; the first failure stops the batch and reports the state reached in `error.state`; success returns delta, URL, title, generation, revision, `settled`, `pendingRequests`, `pageErrors`; GET form submit serializes successful controls and navigates; POST form submit fires `submit` then fails typed `unsupported` unless prevented; handler errors and rejections become typed page errors |
 | ✅ | Actionability and settle | Click a covered button, a disabled/aria-disabled/fieldset-disabled button, and a button that triggers a slow fetch; run with `--settle-quiet-ms`/`--settle-timeout-ms` | Covered fails `covered`; disabled fails `disabled` before any event; after each action Settle waits for in-flight broker requests plus the quiet window (default 25 ms, timeout 5000 ms) and returns `settled: false` when the timeout wins, never after a fixed sleep; slow-fetch fixture returns only after its fetch delay plus the quiet window |
-| ❌ | `wait` conditions | Wait for a selector, a text, a text to disappear, and network quiet | Each resolves or times out with a typed `timeout` error and the pending requests listed |
-| ❌ | `observe` delta | `observe --since <revision>` after an action | Delta lists actions, navigations, console and network events since the revision |
-| ❌ | `read` | `zotaka read` on an article page | Markdown or visible text without refs; no snapshot overhead |
+| ✅ | `wait` conditions | Wait for a selector, a text, a text to disappear, network quiet, and a state expression | Each resolves or times out with a typed `timeout` error and the pending requests listed |
+| ✅ | `observe` delta | `observe --since <revision>` after an action | Delta lists actions, navigations, console and network events since the revision, and is empty when nothing changed |
+| ✅ | `read` | `zotaka read` on an article page | Markdown or visible text without refs; no snapshot overhead |
 | ✅ | Session state | Open a fixture that sets cookies via headers and `document.cookie`, `localStorage`/`sessionStorage`, and `history.pushState`, then reload via `location.reload()` or `zotaka open` with the same session; run `zotaka cookies --json` and `zotaka storage --json`; open a fresh session | Cookies (attributes included; HttpOnly hidden from `document.cookie`), storage, and URL/history state persist across reload and worker respawn; a fresh session shares none of it; SameSite distinguishes same-site from cross-site subresource and top-level requests; `popstate` fires on history traversal; both JSON commands print the typed session state |
-| ❌ | Diagnostics | `zotaka console`, `zotaka network`, `zotaka download` | Typed JSON with request ID, status, timings; retention limits documented and enforced |
+| ✅ | Diagnostics | `zotaka console`, `zotaka network`, `zotaka download` | Typed JSON with request ID, status, timings; retention limits documented and enforced |
 
 ## Sessions and isolation
 
@@ -87,7 +87,7 @@ Code: `zotaka-cli`, `zotaka-daemon`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| ❌ | CLI one-shot | `zotaka open`, `snapshot`, `act`, `wait`, `observe`, `read`, `find`, `screenshot`, `console`, `network`, `cookies`, `storage`, `download`, `watch` | Each is one short command against a running daemon; `--json` returns typed errors with `code`, `retryable`, `session`, `generation` |
+| 🟡 | CLI one-shot | `zotaka open`, `snapshot`, `act`, `wait`, `observe`, `read`, `find`, `screenshot`, `console`, `network`, `cookies`, `storage`, `download`, `watch` | Each is one short command against a running daemon; `--json` returns typed errors with `code`, `retryable`, `session`, `generation` (`screenshot` and `watch` are not built yet) |
 | ❌ | MCP adapter | Connect an MCP host to the adapter | 4–6 tools (`browser_snapshot`, `browser_act`, `browser_wait`, `browser_read`, `browser_screenshot`), `structuredContent`, per-session header over HTTP, tool selector honoured |
 | ❌ | CDP endpoint | Point Playwright at the endpoint URL | A basic navigate/snapshot/click script runs unmodified; unsupported commands fail with a clear CDP error |
 | ❌ | Protocol errors | Send malformed JSON and an unknown verb | Typed error reply, daemon and worker still alive |
@@ -117,7 +117,7 @@ Code: repository root
 - [x] A fetch-driven SPA fixture renders its list; ESM imports resolve (import maps, dynamic `import()`, `import.meta`, `fetch`, XHR, and `AbortController` work; module/fetch failures are typed page errors).
 - [x] Refs from an earlier generation fail with `stale_ref`; a fresh snapshot's refs act correctly; refs never recycle across navigation or worker respawn, and covered/disabled targets fail typed while batches stop with the state reached.
 - [x] An `act` batch fills fields, selects, checks a box, and submits a GET form; the result carries delta, revision, URL, title, settle, pending requests, and page errors without reprinting the whole tree.
-- [ ] `wait`, `observe`, and `read` behave as specified against the fixtures.
+- [x] `wait`, `observe`, and `read` behave as specified against the fixtures.
 - [x] Cookie, storage, and history persist in a session and are absent from a fresh one.
 - [ ] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable.
 - [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action.
