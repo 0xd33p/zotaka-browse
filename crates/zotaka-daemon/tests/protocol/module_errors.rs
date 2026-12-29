@@ -183,3 +183,21 @@ fn failed_dynamic_import_is_a_typed_network_page_error() {
     let result = snapshot(&daemon, &act.session);
     assert!(result.snapshot.contains("- heading \"Server\""));
 }
+
+#[test]
+fn imported_module_syntax_error_is_a_typed_syntax_error() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = start_daemon();
+    let act = open(&daemon, &server.url("/esm-bad-syntax.html"));
+    assert_eq!(act.title, "Dep Syntax");
+    assert_eq!(act.page_errors.len(), 1, "{:?}", act.page_errors);
+    let error = &act.page_errors[0];
+    assert_eq!(error.kind, PageErrorKind::SyntaxError);
+    assert_eq!(
+        error.source.as_deref(),
+        Some(server.url("/esm-syntax.js").as_str())
+    );
+    assert_eq!(error.line, Some(2));
+    let result = snapshot(&daemon, &act.session);
+    assert!(result.snapshot.contains("- heading \"Server\""));
+}

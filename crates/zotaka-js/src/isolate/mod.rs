@@ -4,7 +4,7 @@ use std::sync::{Arc, Once};
 
 use zotaka_protocol::{PageError, PageErrorKind};
 
-mod errors;
+pub(crate) mod errors;
 mod exec;
 mod modules;
 

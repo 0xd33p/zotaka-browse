@@ -5,10 +5,10 @@ use url::Url;
 use zotaka_protocol::{PageError, PageErrorKind, ProtocolError};
 
 use super::{
-    FetchedResource, MAX_EXTERNAL_SCRIPTS, MAX_SCRIPT_BYTES, NavigateOutcome, PageRuntime,
-    ScriptSettings, internal_error,
+    MAX_EXTERNAL_SCRIPTS, NavigateOutcome, PageRuntime, ScriptSettings, internal_error,
+    validate_script_resource,
 };
-use crate::host::{FetchBridge, SIGNAL_NONE};
+use crate::host::{FetchBridge, FetchedResource, SIGNAL_NONE};
 use crate::isolate::RunStatus;
 use crate::watchdog::WatchdogToken;
 
@@ -82,18 +82,10 @@ impl PageRuntime {
                             continue;
                         }
                     };
-                    if !(200..300).contains(&fetched.status) {
-                        self.host.record_network_error(
-                            format!("fetch failed: http status: {}", fetched.status),
-                            resolved,
-                        );
-                        continue;
-                    }
-                    if fetched.body.len() > MAX_SCRIPT_BYTES {
-                        self.host.record_network_error(
-                            format!("external script exceeds {MAX_SCRIPT_BYTES} bytes"),
-                            resolved,
-                        );
+                    if let Err(error) =
+                        validate_script_resource(&fetched, "external script", &resolved)
+                    {
+                        self.host.record_error(error);
                         continue;
                     }
                     let name = if fetched.url.is_empty() {
@@ -136,25 +128,33 @@ impl PageRuntime {
                         return;
                     }
                 };
+                if self.host.loader.borrow().modules.contains_key(&resolved) {
+                    return;
+                }
+                if let Some(error) = self.host.cached_module_failure(&resolved) {
+                    self.host.record_error(error);
+                    return;
+                }
+                if let Err(error) = self.host.reserve_module_attempt(&resolved) {
+                    self.host.record_error(error);
+                    return;
+                }
                 let fetched = match self.host.fetch_resource(&resolved, &[]) {
                     Ok(fetched) => fetched,
-                    Err(error) => {
-                        self.host.record_network_error(error, resolved);
+                    Err(message) => {
+                        let error = PageError::new(
+                            PageErrorKind::Network,
+                            format!("failed to fetch module {resolved}: {message}"),
+                        )
+                        .at(Some(resolved.clone()), None, None);
+                        self.host.cache_module_failure(&resolved, &error);
+                        self.host.record_error(error);
                         return;
                     }
                 };
-                if !(200..300).contains(&fetched.status) {
-                    self.host.record_network_error(
-                        format!("fetch failed: http status: {}", fetched.status),
-                        resolved,
-                    );
-                    return;
-                }
-                if fetched.body.len() > MAX_SCRIPT_BYTES {
-                    self.host.record_network_error(
-                        format!("module exceeds {MAX_SCRIPT_BYTES} bytes"),
-                        resolved,
-                    );
+                if let Err(error) = validate_script_resource(&fetched, "module", &resolved) {
+                    self.host.cache_module_failure(&resolved, &error);
+                    self.host.record_error(error);
                     return;
                 }
                 let final_url = if fetched.url.is_empty() {
@@ -170,6 +170,10 @@ impl PageRuntime {
             }
             None => {
                 let key = inline_source_name(url, index);
+                if let Err(error) = self.host.reserve_module_attempt(&key) {
+                    self.host.record_error(error);
+                    return;
+                }
                 (script.inline.clone(), key, url.to_owned())
             }
         };

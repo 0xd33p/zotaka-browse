@@ -98,20 +98,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
             } => {
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
-                        let mut fetch = |target: &str, headers: &[(String, String)]| {
-                            let (reply_sender, reply_receiver) = sync_channel(1);
-                            let sent = events.send(ActorEvent::Fetch {
-                                url: target.to_owned(),
-                                headers: headers.to_vec(),
-                                reply: reply_sender,
-                            });
-                            if sent.is_err() {
-                                return Err("worker event channel closed".to_owned());
-                            }
-                            reply_receiver
-                                .recv()
-                                .unwrap_or_else(|_| Err("worker fetch channel closed".to_owned()))
-                        };
+                        let mut fetch = subresource_fetch(events.clone());
                         runtime.load_and_run(&url, &body, settings, &mut fetch)
                     }
                     None => Err(ProtocolError::new(
@@ -124,20 +111,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
             ActorCommand::Snapshot { page, options } => {
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
-                        let mut fetch = |target: &str, headers: &[(String, String)]| {
-                            let (reply_sender, reply_receiver) = sync_channel(1);
-                            let sent = events.send(ActorEvent::Fetch {
-                                url: target.to_owned(),
-                                headers: headers.to_vec(),
-                                reply: reply_sender,
-                            });
-                            if sent.is_err() {
-                                return Err("worker event channel closed".to_owned());
-                            }
-                            reply_receiver
-                                .recv()
-                                .unwrap_or_else(|_| Err("worker fetch channel closed".to_owned()))
-                        };
+                        let mut fetch = subresource_fetch(events.clone());
                         runtime.snapshot_with_fetch(&options, &mut fetch)
                     }
                     None => Err(ProtocolError::new(
@@ -167,6 +141,25 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 break;
             }
         }
+    }
+}
+
+fn subresource_fetch(
+    events: Sender<ActorEvent>,
+) -> impl FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String> {
+    move |target: &str, headers: &[(String, String)]| {
+        let (reply_sender, reply_receiver) = sync_channel(1);
+        let sent = events.send(ActorEvent::Fetch {
+            url: target.to_owned(),
+            headers: headers.to_vec(),
+            reply: reply_sender,
+        });
+        if sent.is_err() {
+            return Err("worker event channel closed".to_owned());
+        }
+        reply_receiver
+            .recv()
+            .unwrap_or_else(|_| Err("worker fetch channel closed".to_owned()))
     }
 }
 

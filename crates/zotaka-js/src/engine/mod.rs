@@ -2,9 +2,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use zotaka_core::Page;
-use zotaka_protocol::{ConsoleMessage, ErrorCode, PageError, ProtocolError, SnapshotOptions};
+use zotaka_protocol::{
+    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, SnapshotOptions,
+};
 
-use crate::host::{FetchBridge, Host};
+use crate::host::{FetchBridge, FetchedResource, Host};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
@@ -14,8 +16,6 @@ mod scripts;
 mod timers;
 
 pub const MAX_EXTERNAL_SCRIPTS: usize = 16;
-pub const MAX_MODULES: usize = 32;
-pub const MAX_FETCH_REQUESTS: usize = 32;
 pub const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_TIMER_FIRINGS: usize = 256;
 pub const TIMER_BUDGET_MS: u64 = 500;
@@ -36,14 +36,6 @@ impl Default for ScriptSettings {
             heap_max_bytes: DEFAULT_HEAP_MAX_BYTES,
         }
     }
-}
-
-pub struct FetchedResource {
-    pub url: String,
-    pub status: u16,
-    pub status_text: String,
-    pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
 }
 
 pub struct NavigateOutcome {
@@ -153,6 +145,31 @@ impl PageRuntime {
         self.host
             .record_error(termination_error(signal, self.settings.timeout_ms));
     }
+}
+
+pub(crate) fn validate_script_resource(
+    resource: &FetchedResource,
+    subject: &str,
+    url: &str,
+) -> Result<(), PageError> {
+    if !(200..300).contains(&resource.status) {
+        return Err(PageError::new(
+            PageErrorKind::Network,
+            format!(
+                "{subject} fetch failed for {url}: http status {}",
+                resource.status
+            ),
+        )
+        .at(Some(url.to_owned()), None, None));
+    }
+    if resource.body.len() > MAX_SCRIPT_BYTES {
+        return Err(PageError::new(
+            PageErrorKind::Network,
+            format!("{subject} exceeds {MAX_SCRIPT_BYTES} bytes: {url}"),
+        )
+        .at(Some(url.to_owned()), None, None));
+    }
+    Ok(())
 }
 
 fn internal_error(message: String) -> ProtocolError {
