@@ -68,21 +68,10 @@ fn prepare_socket(socket_path: &Path) -> io::Result<()> {
 fn handle_connection(stream: UnixStream, daemon: Arc<Daemon>) {
     let line = match transport::read_request_line(&stream) {
         Ok(line) => line,
-        Err(FrameError::Io(_)) => return,
-        Err(frame_error) => {
-            let error = match frame_error {
-                FrameError::Empty => {
-                    ProtocolError::new(ErrorCode::MalformedJson, "request is empty")
-                }
-                FrameError::TooLarge => {
-                    ProtocolError::new(ErrorCode::MalformedRequest, "request exceeds 1 MiB")
-                }
-                FrameError::InvalidUtf8 => {
-                    ProtocolError::new(ErrorCode::MalformedJson, "request is not valid UTF-8")
-                }
-                FrameError::Io(_) => unreachable!("handled above"),
-            };
-            let _ = transport::write_response(&stream, &Response::failure(error));
+        Err(error) => {
+            if let Some(error) = frame_error(error) {
+                let _ = transport::write_response(&stream, &Response::failure(error));
+            }
             return;
         }
     };
@@ -97,6 +86,24 @@ fn handle_connection(stream: UnixStream, daemon: Arc<Daemon>) {
     let _ = transport::write_response(&stream, &outcome.response);
     if outcome.shutdown {
         daemon.request_shutdown();
+    }
+}
+
+fn frame_error(error: FrameError) -> Option<ProtocolError> {
+    match error {
+        FrameError::Empty => Some(ProtocolError::new(
+            ErrorCode::MalformedJson,
+            "request is empty",
+        )),
+        FrameError::TooLarge => Some(ProtocolError::new(
+            ErrorCode::MalformedRequest,
+            "request exceeds 1 MiB",
+        )),
+        FrameError::InvalidUtf8 => Some(ProtocolError::new(
+            ErrorCode::MalformedJson,
+            "request is not valid UTF-8",
+        )),
+        FrameError::Io(_) => None,
     }
 }
 
