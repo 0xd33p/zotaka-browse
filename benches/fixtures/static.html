@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Static Fixture</title>
+  </head>
+  <body>
+    <header>
+      <h1>Static Fixture</h1>
+      <nav aria-label="Primary">
+        <a href="/article.html">Article</a>
+        <a href="/form.html">Form</a>
+        <a href="/dom5000.html">Large DOM</a>
+      </nav>
+    </header>
+    <main>
+      <p>Static page for the Zotaka benchmark suite. It has no scripts and no styles.</p>
+      <section aria-labelledby="overview">
+        <h2 id="overview">Overview</h2>
+        <ul>
+          <li>Server-rendered headings</li>
+          <li>Paragraphs and lists</li>
+          <li>Links and a small table</li>
+        </ul>
+      </section>
+      <section aria-labelledby="metrics">
+        <h2 id="metrics">Metrics</h2>
+        <table>
+          <thead>
+            <tr><th scope="col">Metric</th><th scope="col">Source</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Cold start</td><td>Spawn to snapshot</td></tr>
+            <tr><td>Snapshot</td><td>Open page to answer</td></tr>
+            <tr><td>Peak PSS</td><td>Process tree</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <form action="/submit" method="get">
+        <label for="query">Search</label>
+        <input id="query" name="query" type="search" value="zotaka">
+        <button type="submit">Go</button>
+      </form>
+    </main>
+    <footer>
+      <p>End of static fixture.</p>
+    </footer>
+  </body>
+</html>

@@ -5,3 +5,7 @@
 .dist/
 *.deb
 *.AppImage
+
+benches/downloads/
+__pycache__/
+*.pyc

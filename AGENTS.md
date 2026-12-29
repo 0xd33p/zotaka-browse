@@ -18,7 +18,7 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 ## Repository layout
 
 - **Linux only** (x64 + arm64, Wayland + X11). No Windows/macOS code paths, no GTK/WebKit/Electron runtime.
-- The Rust workspace (`crates/zotaka-*`: protocol, core, js, daemon, cli, app) builds `zotakad`, `zotaka`, and a stub `zotaka-app`; `bench/` is not built yet.
+- The Rust workspace (`crates/zotaka-*`: protocol, core, js, daemon, cli, app) builds `zotakad`, `zotaka`, and a stub `zotaka-app`; the root `bench` executable and `benches/` directory hold the benchmark launcher, fixtures, pinned-engine download, budgets and recorded results.
 - `docs/ARCHITECTURE.md` holds the architecture, protocol contract, performance budgets, roadmap, and domain language. `docs/FEATURES.md` holds the acceptance checklist. `docs/research/` holds the dated research reports the architecture cites.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
 
@@ -61,6 +61,16 @@ cargo test --all-features
 ```
 
 Do not bypass `rust-toolchain.toml`.
+
+Bench harness, from the repository root (never run in shared CI):
+
+```sh
+./bench --download
+./bench --json --runs 5 --out benches/results/baseline-2026-12-30.json
+python3 -m unittest discover -s benches/tests -v
+```
+
+`./bench --download` fetches and checksum-verifies the pinned `chrome-headless-shell` under the gitignored `benches/downloads/`. `cargo build --release` provides the `zotaka` binaries for the zotaka columns; missing binaries are recorded as unavailable rather than failing the chrome baseline.
 
 ## GitHub workflow
 

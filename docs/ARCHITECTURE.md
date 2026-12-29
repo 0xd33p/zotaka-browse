@@ -34,13 +34,13 @@ This is the workspace layout. Numbers in parentheses name the milestone that cre
 │   ├── zotaka-daemon/            # zotakad: sessions, workers, network broker
 │   ├── zotaka-cli/               # zotaka: agent CLI
 │   └── zotaka-app/               # zotaka-app: egui/eframe desktop window
-├── bench/                        # Benchmark harness and fixtures (M1)
+├── bench, benches/               # Benchmark launcher, fixtures, harness, budgets, results (M1)
 ├── docs/
 │   ├── ARCHITECTURE.md           # This document
 │   ├── FEATURES.md               # Acceptance checklist
 │   ├── agents/                   # Workflow instructions for agents
 │   └── research/                 # Dated research reports with sources
-├── .github/workflows/            # Commitlint and Rust CI; bench CI from M1
+├── .github/workflows/            # Commitlint and Rust CI (bench never runs in shared CI)
 ├── AGENTS.md
 ├── commitlint.config.ts, lefthook.yml, package.json, bun.lock
 └── rust-toolchain.toml, rustfmt.toml
@@ -153,7 +153,7 @@ Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lef
 
 ### Benchmarking
 
-`bench/` holds fixture pages (static, article, SPA, form, 5000-node DOM), a local server, per-engine containers with pinned sha256, and `./bench --json` producing raw per-run samples plus a machine spec in every file. Memory is PSS of the process tree (`smaps_rollup` or cgroup `memory.peak`), peaks sampled at ≤10 ms, cold and warm page cache reported separately, loopback and injected-RTT runs. Never benchmark in shared CI. Claims are conditional sentences that name the machine, the fixture, and the sample size, and the losing axis is published.
+`bench` (root launcher) and `benches/` hold fixture pages (static, article, SPA, form, 5000-node DOM), a local server, the pinned `chrome-headless-shell` download with sha256 verification, budget rows (`benches/budgets.json`), and recorded raw results (`benches/results/`). `./bench --download` verifies the pin; `./bench --json` runs the suite and writes raw per-run samples plus a machine spec in every file. Memory is PSS of the process tree via `smaps_rollup`, sampled at a 5 ms target interval with observed gaps recorded (cgroup `memory.peak` is not used because systemd moves Chrome out of a harness cgroup on this host); cold page cache uses `posix_fadvise(DONTNEED)` when `drop_caches` is not writable, warm uses file preload, reported as separate series. Loopback fixture server; injected-RTT runs remain future work. Never benchmark in shared CI. Claims are conditional sentences that name the machine, the fixture, and the sample size, and the losing axis is published.
 
 ### Conformance and correctness
 
@@ -284,4 +284,4 @@ _Avoid_: API, endpoint, bus.
 - **Linux only** (x64 + arm64, Wayland + X11); no GTK/WebKit/Electron runtime; `.deb` + AppImage packaging.
 - **PageBackend trait**: the own engine is the default backend; `chrome-headless-shell` is an opt-in labelled fallback so reliability does not wait on CSS coverage.
 - **Licence**: MIT; permissive local-first core (competitors are AGPL/SSPL).
-- **Metrics day one**: `bench/` exists before claims; PSS over RSS, warm pool, both cold and warm cache, raw JSON published.
+- **Metrics day one**: `bench`/`benches/` exist before claims; PSS over RSS, warm pool, both cold and warm cache, raw JSON published.

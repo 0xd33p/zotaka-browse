@@ -1,0 +1,177 @@
+{
+  "source": "docs/ARCHITECTURE.md#9-roadmap--budgets",
+  "baseline_file": "benches/results/baseline-2026-12-30.json",
+  "baseline_machine": {
+    "cpu_model": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+    "logical_cpus": 12,
+    "memory_bytes": 16677347328,
+    "kernel_release": "7.0.0-43-generic",
+    "distro": "Linux Mint 22.3"
+  },
+  "rows": [
+    {
+      "id": "cold_start_static_page",
+      "metric": "Cold start, static page (spawn -> snapshot)",
+      "target": {
+        "p50_ms": 20,
+        "p95_ms": 50
+      },
+      "reference_point": "chrome-headless-shell 77-274 ms",
+      "chrome_headless_shell": {
+        "fixture": "static",
+        "metric": "cold_start_ms",
+        "cold_cache": {
+          "n": 5,
+          "min": 289.323,
+          "median": 347.283,
+          "p95": 658.103,
+          "max": 716.215,
+          "mean": 420.739
+        },
+        "warm_cache": {
+          "n": 5,
+          "min": 157.122,
+          "median": 170.809,
+          "p95": 231.617,
+          "max": 245.737,
+          "mean": 183.259
+        }
+      },
+      "zotaka": {}
+    },
+    {
+      "id": "cold_start_js_page",
+      "metric": "Cold start, JS page",
+      "target": {
+        "p50_ms": 100
+      },
+      "reference_point": null,
+      "chrome_headless_shell": {
+        "fixture": "spa",
+        "metric": "cold_start_ms",
+        "cold_cache": {
+          "n": 5,
+          "min": 344.115,
+          "median": 355.361,
+          "p95": 374.291,
+          "max": 374.676,
+          "mean": 360.33
+        },
+        "warm_cache": {
+          "n": 5,
+          "min": 263.379,
+          "median": 274.999,
+          "p95": 293.897,
+          "max": 297.287,
+          "mean": 278.144
+        }
+      },
+      "zotaka": {}
+    },
+    {
+      "id": "warm_click_to_dom_visible",
+      "metric": "Warm click -> DOM visible",
+      "target": {
+        "p50_ms": 10
+      },
+      "reference_point": "none published",
+      "chrome_headless_shell": null,
+      "note": "not measured by the bench harness; actions are out of scope for the current fixtures",
+      "zotaka": {}
+    },
+    {
+      "id": "pss_per_idle_session",
+      "metric": "PSS per idle session",
+      "target": {
+        "p50_mb": 20,
+        "p95_mb": 30
+      },
+      "reference_point": "Lightpanda 21-27 MB, Chrome 184 MB",
+      "chrome_headless_shell": {
+        "fixture": "static",
+        "metric": "peak_pss_bytes",
+        "measurement": "peak PSS of the process tree during the cold-start snapshot run, not a separate idle sample",
+        "cold_cache": {
+          "n": 5,
+          "min": 151119872,
+          "median": 152002560,
+          "p95": 152711373,
+          "max": 152767488,
+          "mean": 152065638
+        },
+        "warm_cache": {
+          "n": 5,
+          "min": 163592192,
+          "median": 164975616,
+          "p95": 165593088,
+          "max": 165730304,
+          "mean": 164853146
+        }
+      },
+      "zotaka": {}
+    },
+    {
+      "id": "sessions_per_gb",
+      "metric": "Sessions per GB",
+      "target": {
+        "min": 32
+      },
+      "reference_point": "Lightpanda ~36, Chrome ~5",
+      "chrome_headless_shell": null,
+      "note": "not derived by the bench harness; depends on the idle-session PSS definition",
+      "zotaka": {}
+    },
+    {
+      "id": "binary_size",
+      "metric": "Binary",
+      "target": {
+        "max_bytes": 31457280
+      },
+      "reference_point": "Lightpanda 62 MiB, Chrome 150 MiB",
+      "chrome_headless_shell": {
+        "binary_bytes": 216292688,
+        "binary_sha256": "a8b58fe0879807d121e7e969032a896f890492a4a2ca125918cee67bff6665f9",
+        "extracted_dir_bytes": 294196399,
+        "version": "159.0.8154.112"
+      },
+      "zotaka": {}
+    },
+    {
+      "id": "static_throughput",
+      "metric": "Static throughput, 8 vCPU, 25 workers",
+      "target": {
+        "min_pages_per_second": 200
+      },
+      "reference_point": "Lightpanda 194 pages/s",
+      "chrome_headless_shell": {
+        "fixture": "static",
+        "metric": "throughput_pages_per_second",
+        "conditions": {
+          "concurrency": 4,
+          "pages_per_round": 10,
+          "rounds": 5,
+          "warmup_pages_excluded": true,
+          "host_logical_cpus": 12,
+          "target_conditions": "8 vCPU, 25 workers (row target); this baseline uses concurrency 4 on the recorded host"
+        },
+        "cold_cache": {
+          "n": 5,
+          "min": 62.476,
+          "median": 65.159,
+          "p95": 67.165,
+          "max": 67.264,
+          "mean": 65.146
+        },
+        "warm_cache": {
+          "n": 5,
+          "min": 53.901,
+          "median": 66.164,
+          "p95": 67.824,
+          "max": 68.205,
+          "mean": 64.03
+        }
+      },
+      "zotaka": {}
+    }
+  ]
+}

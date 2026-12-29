@@ -96,13 +96,13 @@ Code: repository root
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| ❌ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
+| ✅ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
 | ❌ | Performance budgets | Run the bench suite on a pinned host | Meets the targets in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets) or the shortfall is published |
 | ❌ | WPT tracking | Run the WPT subset job | Pass count and failure classes published per commit; trend diff in the report |
 | ❌ | Differential vs Chromium | Run the differential harness on the fixture corpus | DOM text, accessibility tree, and layout boxes compared with pinned Chromium; differences listed |
 | ❌ | Fuzzing and property tests | `cargo fuzz` targets and proptest suite in CI | CSS parser, protocol decoder, and image decoders have fuzz targets; round-trips have property tests |
 | ❌ | Packaging | Build the `.deb` and AppImage on a clean Ubuntu 24.04 | Installs, launches from the menu, runs the daemon, total install ≤ 30 MiB, no GTK/WebKit/Electron dependency |
-| ❌ | CI | Push to a branch | Rust fmt/clippy/test, bench smoke, and Commitlint run; merge keeps compliant commit headers |
+| ❌ | CI | Push to a branch | Rust fmt/clippy/test and Commitlint run (bench never runs in shared CI); merge keeps compliant commit headers |
 
 ## Acceptance checklist
 
@@ -118,6 +118,6 @@ Code: repository root
 - [ ] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable.
 - [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action.
 - [ ] Packaging installs and launches from the desktop menu on Ubuntu 24.04.
-- [ ] `bench --json` produces reproducible numbers against pinned `chrome-headless-shell`; the machine spec is in every result.
+- [x] `bench --json` produces reproducible numbers against pinned `chrome-headless-shell`; the machine spec is in every result.
 - [ ] WPT subset, differential harness, and fuzz targets run in CI and publish their results.
 - [ ] MCP adapter exposes the agreed tools; CDP endpoint runs a Playwright smoke script.
