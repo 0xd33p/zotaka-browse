@@ -180,11 +180,11 @@ impl Daemon {
             if let Some(state_dir) = &self.config.state_dir {
                 let _ = session.state.save(state_dir, &id);
             }
-            self.lock_sessions().remove(&id);
             if let Some(mut worker) = session.worker.take() {
                 worker.terminate();
             }
             self.metrics.sessions_reaped.fetch_add(1, Ordering::SeqCst);
+            self.lock_sessions().remove(&id);
         }
     }
 }
