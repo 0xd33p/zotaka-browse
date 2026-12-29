@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
-use zotaka_protocol::verbs;
+use zotaka_protocol::{WaitResult, verbs};
 
-use crate::support::DaemonProcess;
+use crate::support::{DaemonProcess, error_of};
 
 fn send(
     daemon: &DaemonProcess,
@@ -49,8 +49,27 @@ fn download(daemon: &DaemonProcess, session: &str) -> zotaka_protocol::Response 
     send(daemon, verbs::DOWNLOAD, Some(session), Value::Null)
 }
 
+pub(super) fn wait_ok(
+    daemon: &crate::support::DaemonProcess,
+    session: &str,
+    params: Value,
+) -> WaitResult {
+    wait(daemon, session, params)
+        .into_result::<WaitResult>()
+        .expect("wait result")
+}
+
+pub(super) fn wait_error(
+    daemon: &crate::support::DaemonProcess,
+    session: &str,
+    params: Value,
+) -> zotaka_protocol::ProtocolError {
+    error_of(wait(daemon, session, params))
+}
+
 mod diagnostics;
 mod find;
 mod observe;
 mod read;
 mod wait;
+mod wait_timeout;

@@ -57,3 +57,20 @@ pub fn stdout_of(output: &Output) -> String {
 pub fn stderr_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
+
+pub fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
+    for line in snapshot.lines() {
+        let role_match =
+            line.contains(&format!("- {role} ")) || line.contains(&format!("- {role} ["));
+        if !role_match || !line.contains(name) {
+            continue;
+        }
+        if let Some(start) = line.find("[ref=") {
+            let rest = &line[start + 5..];
+            if let Some(end) = rest.find(']') {
+                return rest[..end].to_owned();
+            }
+        }
+    }
+    panic!("missing ref for {role} {name} in:\n{snapshot}");
+}

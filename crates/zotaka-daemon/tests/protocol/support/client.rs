@@ -111,3 +111,20 @@ pub fn act_result(daemon: &DaemonProcess, session: &str, ops: Value) -> ActResul
         .into_result::<ActResult>()
         .expect("act result")
 }
+
+pub fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
+    for line in snapshot.lines() {
+        let role_match =
+            line.contains(&format!("- {role} ")) || line.contains(&format!("- {role} ["));
+        if !role_match || !line.contains(name) {
+            continue;
+        }
+        if let Some(start) = line.find("[ref=") {
+            let rest = &line[start + 5..];
+            if let Some(end) = rest.find(']') {
+                return rest[..end].to_owned();
+            }
+        }
+    }
+    panic!("missing ref for {role} {name} in:\n{snapshot}");
+}

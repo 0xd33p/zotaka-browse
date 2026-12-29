@@ -4,26 +4,9 @@ use serde_json::{Value, json};
 use zotaka_protocol::{ActResult, Delta, ErrorCode, ProtocolError, Request, verbs};
 
 use crate::support::{
-    DaemonProcess, FixtureServer, error_of, navigate, open, snapshot, start_daemon,
+    DaemonProcess, FixtureServer, error_of, find_ref, navigate, open, snapshot, start_daemon,
     start_daemon_with_args,
 };
-
-fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
-    for line in snapshot.lines() {
-        let role_match =
-            line.contains(&format!("- {role} ")) || line.contains(&format!("- {role} ["));
-        if !role_match || !line.contains(name) {
-            continue;
-        }
-        if let Some(start) = line.find("[ref=") {
-            let rest = &line[start + 5..];
-            if let Some(end) = rest.find(']') {
-                return rest[..end].to_owned();
-            }
-        }
-    }
-    panic!("missing ref for {role} {name} in:\n{snapshot}");
-}
 
 fn act_request(session: &str, ops: Value) -> Request {
     Request::new(verbs::ACT, Some(session.to_owned()), json!({ "ops": ops }))

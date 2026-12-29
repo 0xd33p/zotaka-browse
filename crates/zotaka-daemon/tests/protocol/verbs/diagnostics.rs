@@ -2,22 +2,7 @@ use serde_json::{Value, json};
 use zotaka_protocol::{ErrorCode, ObserveResult, verbs};
 
 use super::{console, download, network, observe, send};
-use crate::support::{FixtureServer, act_result, error_of, open, snapshot, start_daemon};
-
-fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
-    for line in snapshot.lines() {
-        if !line.contains(&format!("- {role} ")) || !line.contains(name) {
-            continue;
-        }
-        if let Some(start) = line.find("[ref=") {
-            let rest = &line[start + 5..];
-            if let Some(end) = rest.find(']') {
-                return rest[..end].to_owned();
-            }
-        }
-    }
-    panic!("missing ref for {role} {name} in:\n{snapshot}");
-}
+use crate::support::{FixtureServer, act_result, error_of, find_ref, open, snapshot, start_daemon};
 
 #[test]
 fn console_network_and_download_return_typed_json_with_ids_and_timings() {
