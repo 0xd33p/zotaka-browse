@@ -14,6 +14,7 @@ use crate::watchdog::Watchdog;
 mod actions;
 mod lifecycle;
 mod modules;
+mod script_loader;
 mod scripts;
 mod timers;
 
