@@ -1,23 +1,6 @@
 use serde_json::Value;
 
-use crate::support::{DaemonGuard, FixtureServer, run_cli, stderr_of, stdout_of};
-
-fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
-    for line in snapshot.lines() {
-        let role_match =
-            line.contains(&format!("- {role} ")) || line.contains(&format!("- {role} ["));
-        if !role_match || !line.contains(name) {
-            continue;
-        }
-        if let Some(start) = line.find("[ref=") {
-            let rest = &line[start + 5..];
-            if let Some(end) = rest.find(']') {
-                return rest[..end].to_owned();
-            }
-        }
-    }
-    panic!("missing ref for {role} {name} in:\n{snapshot}");
-}
+use crate::support::{DaemonGuard, FixtureServer, find_ref, run_cli, stderr_of, stdout_of};
 
 #[test]
 fn act_json_batch_fills_form_and_prints_typed_result() {

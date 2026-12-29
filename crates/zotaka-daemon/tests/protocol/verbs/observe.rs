@@ -2,22 +2,7 @@ use serde_json::json;
 use zotaka_protocol::{ActResult, ErrorCode, ObserveResult, SessionEvent, verbs};
 
 use super::{observe, send};
-use crate::support::{FixtureServer, act_result, error_of, open, snapshot, start_daemon};
-
-fn find_ref(snapshot: &str, role: &str, name: &str) -> String {
-    for line in snapshot.lines() {
-        if !line.contains(&format!("- {role} ")) || !line.contains(name) {
-            continue;
-        }
-        if let Some(start) = line.find("[ref=") {
-            let rest = &line[start + 5..];
-            if let Some(end) = rest.find(']') {
-                return rest[..end].to_owned();
-            }
-        }
-    }
-    panic!("missing ref for {role} {name} in:\n{snapshot}");
-}
+use crate::support::{FixtureServer, act_result, error_of, find_ref, open, snapshot, start_daemon};
 
 #[test]
 fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged() {
@@ -177,6 +162,41 @@ fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged()
 }
 
 #[test]
+fn observe_rejects_revisions_evicted_from_the_retained_history() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = crate::support::start_daemon_with_args(&["--settle-quiet-ms", "0"]);
+    let opened = open(&daemon, &server.url("/actions-delta.html"));
+    let base = opened.revision;
+    let add = find_ref(
+        &crate::support::snapshot(&daemon, &opened.session).snapshot,
+        "button",
+        "Add item",
+    );
+    for _ in 0..51 {
+        act_result(
+            &daemon,
+            &opened.session,
+            json!([{ "op": "hover", "ref": add }]),
+        );
+    }
+    let current = crate::support::snapshot(&daemon, &opened.session).revision;
+    assert!(current >= base + 51);
+    let evicted = error_of(observe(&daemon, &opened.session, base));
+    assert_eq!(evicted.code, ErrorCode::NotFound);
+    assert!(
+        evicted.message.contains("no longer retained"),
+        "{}",
+        evicted.message
+    );
+    let oldest = current - 49;
+    let observed: ObserveResult = observe(&daemon, &opened.session, oldest)
+        .into_result()
+        .expect("oldest retained revision");
+    assert_eq!(observed.since, oldest);
+    assert_eq!(observed.revision, current);
+}
+
+#[test]
 fn observe_rejects_unknown_and_malformed_revisions() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
@@ -189,8 +209,21 @@ fn observe_rejects_unknown_and_malformed_revisions() {
         future.message
     );
     assert_eq!(future.session.as_deref(), Some(opened.session.as_str()));
-    let zero = error_of(observe(&daemon, &opened.session, 0));
-    assert_eq!(zero.code, ErrorCode::NotFound);
+    let from_start: ObserveResult = observe(&daemon, &opened.session, 0)
+        .into_result()
+        .expect("observe from revision zero");
+    assert_eq!(from_start.since, 0);
+    assert_eq!(from_start.revision, opened.revision);
+    assert_eq!(from_start.delta.previous_revision, Some(0));
+    assert!(!from_start.delta.added.is_empty());
+    assert!(
+        from_start
+            .events
+            .iter()
+            .any(|event| matches!(event, SessionEvent::Navigation { .. })),
+        "{:?}",
+        from_start.events
+    );
 
     let missing = error_of(send(
         &daemon,
