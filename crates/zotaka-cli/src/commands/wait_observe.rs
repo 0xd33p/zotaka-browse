@@ -185,7 +185,7 @@ fn format_event(event: &SessionEvent) -> String {
             at_ms,
         } => format!(
             "[{revision}] console #{id} {} {message} ({at_ms}ms)",
-            level_name(*level)
+            level.as_name()
         ),
         SessionEvent::Network {
             revision,
@@ -200,15 +200,5 @@ fn format_event(event: &SessionEvent) -> String {
         } => format!(
             "[{revision}] network #{id} {method} {url} {kind} {status} {bytes}B {duration_ms}ms"
         ),
-    }
-}
-
-fn level_name(level: zotaka_protocol::ConsoleLevel) -> &'static str {
-    match level {
-        zotaka_protocol::ConsoleLevel::Log => "log",
-        zotaka_protocol::ConsoleLevel::Info => "info",
-        zotaka_protocol::ConsoleLevel::Warn => "warn",
-        zotaka_protocol::ConsoleLevel::Error => "error",
-        zotaka_protocol::ConsoleLevel::Debug => "debug",
     }
 }

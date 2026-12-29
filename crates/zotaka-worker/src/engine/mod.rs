@@ -10,6 +10,7 @@ use crate::actor::{self, ActorCommand, ActorEvent, ActorHandle};
 use crate::watchdog::WatchdogHandle;
 
 mod handlers;
+mod page_verbs;
 
 pub enum BridgeRequest {
     Fetch {

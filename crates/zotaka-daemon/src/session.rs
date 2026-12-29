@@ -1,11 +1,12 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use zotaka_protocol::{NetworkRequest, SessionEvent};
+use zotaka_protocol::{ConsoleMessage, DownloadRecord, NetworkRequest, SessionEvent};
 
-use crate::daemon::delta::{RevisionState, TreeLines};
+use crate::daemon::delta::TreeLines;
+use crate::daemon::history::RevisionState;
 use crate::diagnostics::{
-    Diagnostics, DownloadDraft, NetworkDraft, OBSERVE_EVENT_RETENTION, elapsed_ms, network_event,
+    Diagnostics, NetworkCall, OBSERVE_EVENT_RETENTION, record_download_entry, record_network_call,
 };
 use crate::state::SessionState;
 use crate::worker::WorkerHandle;
@@ -103,16 +104,6 @@ impl NetworkActivity {
     }
 }
 
-pub struct NetworkCall<'a> {
-    pub method: &'a str,
-    pub kind: &'a str,
-    pub url: &'a str,
-    pub started: Instant,
-    pub status: u16,
-    pub bytes: u64,
-    pub error: Option<String>,
-}
-
 #[derive(Debug, Clone)]
 pub struct PageBaseline {
     pub revision: u64,
@@ -183,19 +174,12 @@ impl Session {
     }
 
     pub fn record_network(&mut self, call: NetworkCall<'_>) -> NetworkRequest {
-        let draft = NetworkDraft {
-            url: call.url.to_owned(),
-            method: call.method.to_owned(),
-            kind: call.kind.to_owned(),
-            status: call.status,
-            bytes: call.bytes,
-            started_ms: elapsed_ms(self.created_at, call.started),
-            duration_ms: call.started.elapsed().as_millis() as u64,
-            error: call.error,
-        };
-        let record = self.diagnostics.record_network(draft);
-        self.pending_events.push(network_event(&record));
-        record
+        record_network_call(
+            &mut self.diagnostics,
+            &mut self.pending_events,
+            self.created_at,
+            call,
+        )
     }
 
     pub fn record_download(
@@ -205,16 +189,22 @@ impl Session {
         status: u16,
         bytes: u64,
         started: Instant,
-    ) -> zotaka_protocol::DownloadRecord {
-        let draft = DownloadDraft {
-            url: url.to_owned(),
+    ) -> DownloadRecord {
+        record_download_entry(
+            &mut self.diagnostics,
+            self.created_at,
+            started,
+            url,
             filename,
             status,
             bytes,
-            started_ms: elapsed_ms(self.created_at, started),
-            duration_ms: started.elapsed().as_millis() as u64,
-        };
-        self.diagnostics.record_download(draft)
+        )
+    }
+
+    pub fn record_console(&mut self, generation: u64, messages: &[ConsoleMessage]) {
+        let at_ms = self.origin_ms();
+        let mut events = self.diagnostics.record_console(generation, messages, at_ms);
+        self.pending_events.append(&mut events);
     }
 
     pub fn commit_pending_events(&mut self, revision: u64) {
@@ -243,5 +233,6 @@ impl Session {
         self.baseline = None;
         self.activity = NetworkActivity::default();
         self.pending_events.clear();
+        self.diagnostics.reset_console_tracking();
     }
 }

@@ -12,10 +12,10 @@ use crate::daemon::ensure_daemon;
 use crate::session_file::{read_last_session, write_last_session};
 
 mod act;
-mod content;
 mod diagnostics;
-mod requests;
+mod read_find;
 mod session_state;
+mod wait_observe;
 
 pub struct CommandOutput {
     pub json: Value,
@@ -36,9 +36,9 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
             network_quiet,
             timeout_ms,
             session,
-        } => requests::wait(
+        } => wait_observe::wait(
             &socket_path,
-            requests::WaitFlags {
+            wait_observe::WaitFlags {
                 selector,
                 text,
                 text_gone,
@@ -48,15 +48,15 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
                 session,
             },
         ),
-        Command::Observe { since, session } => requests::observe(&socket_path, since, session),
-        Command::Read { extract, session } => content::read(&socket_path, extract, session),
+        Command::Observe { since, session } => wait_observe::observe(&socket_path, since, session),
+        Command::Read { extract, session } => read_find::read(&socket_path, extract, session),
         Command::Find {
             query,
             role,
             max,
             context,
             session,
-        } => content::find(&socket_path, query, role, max, context, session),
+        } => read_find::find(&socket_path, query, role, max, context, session),
         Command::Console { session } => diagnostics::console(&socket_path, session),
         Command::Network { session } => diagnostics::network(&socket_path, session),
         Command::Download { session } => diagnostics::download(&socket_path, session),

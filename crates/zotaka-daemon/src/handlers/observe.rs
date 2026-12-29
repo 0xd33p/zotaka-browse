@@ -1,6 +1,6 @@
 use zotaka_protocol::{ErrorCode, ObserveParams, ObserveResult, ProtocolError, Request, Response};
 
-use crate::daemon::delta::delta_since;
+use crate::daemon::history::delta_since;
 use crate::daemon::{Daemon, lock_session, parse_params};
 
 impl Daemon {

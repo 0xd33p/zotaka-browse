@@ -5,10 +5,11 @@ use std::sync::{Arc, Once};
 use zotaka_protocol::{PageError, PageErrorKind};
 
 pub(crate) mod errors;
+mod eval;
 mod exec;
 mod modules;
 
-pub use exec::{FetchResolveRun, TruthyRun};
+pub use eval::{FetchResolveRun, TruthyRun};
 
 use crate::bindings;
 use crate::host::{Host, HostGuard, SIGNAL_HEAP, SIGNAL_NONE};

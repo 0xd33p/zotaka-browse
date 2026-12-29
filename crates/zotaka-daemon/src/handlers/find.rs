@@ -57,7 +57,7 @@ impl Daemon {
             options: SnapshotOptions::default(),
         };
         let response = self.worker_call(&session_id, &mut session, &worker_request);
-        let (url, title, generation, tree, console, revision) = match response {
+        let (url, title, generation, tree, revision) = match response {
             Ok(WorkerResponse::Snapshot {
                 url,
                 title,
@@ -79,7 +79,7 @@ impl Daemon {
                 session.pending_events.append(&mut console_events);
                 let delta =
                     record_observation(&mut session, &tree, generation, &url, &title, false);
-                (url, title, generation, tree, console, delta.revision)
+                (url, title, generation, tree, delta.revision)
             }
             Ok(other) => {
                 return Response::failure(
@@ -92,7 +92,6 @@ impl Daemon {
             }
             Err(error) => return Response::failure(error),
         };
-        let _ = console;
         let lines: Vec<&str> = tree
             .lines()
             .filter(|line| !line.trim().is_empty())

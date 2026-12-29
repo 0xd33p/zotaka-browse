@@ -1,6 +1,7 @@
 mod bridge;
 pub(crate) mod deferred;
 pub mod delta;
+pub(crate) mod history;
 mod reap;
 mod worker_ops;
 
@@ -174,6 +175,27 @@ impl Daemon {
 
     pub(crate) fn session_arc(&self, id: &str) -> Option<Arc<Mutex<Session>>> {
         self.lock_sessions().get(id).cloned()
+    }
+
+    pub(crate) fn require_session(
+        &self,
+        request: &Request,
+        verb: &str,
+    ) -> Result<(String, Arc<Mutex<Session>>), ProtocolError> {
+        let Some(session_id) = request.session.clone() else {
+            return Err(ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                format!("{verb} requires a session id"),
+            ));
+        };
+        match self.session_arc(&session_id) {
+            Some(session) => Ok((session_id, session)),
+            None => Err(ProtocolError::new(
+                ErrorCode::NotFound,
+                format!("unknown session: {session_id}"),
+            )
+            .session(session_id)),
+        }
     }
 
     pub(crate) fn create_session(&self) -> (String, Arc<Mutex<Session>>) {

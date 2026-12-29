@@ -77,6 +77,18 @@ pub enum ConsoleLevel {
     Debug,
 }
 
+impl ConsoleLevel {
+    pub fn as_name(self) -> &'static str {
+        match self {
+            Self::Log => "log",
+            Self::Info => "info",
+            Self::Warn => "warn",
+            Self::Error => "error",
+            Self::Debug => "debug",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConsoleMessage {
     pub level: ConsoleLevel,
