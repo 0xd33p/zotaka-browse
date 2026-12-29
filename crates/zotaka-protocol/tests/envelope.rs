@@ -36,6 +36,17 @@ fn error_envelope_serializes_required_fields_and_codes() {
 }
 
 #[test]
+fn quota_error_carries_retry_after_when_set() {
+    let error = ProtocolError::new(ErrorCode::QuotaExceeded, "too many tabs").retry_after(3);
+    assert!(error.retryable);
+    let value = serde_json::to_value(&error).unwrap();
+    assert_eq!(value["retry_after"], 3);
+    assert_eq!(value.as_object().unwrap().len(), 6);
+    let decoded: ProtocolError = serde_json::from_value(value).unwrap();
+    assert_eq!(decoded, error);
+}
+
+#[test]
 fn snapshot_options_default_to_compact_interactive_visible() {
     let options: SnapshotOptions = serde_json::from_value(json!({})).unwrap();
     assert!(options.interactive);

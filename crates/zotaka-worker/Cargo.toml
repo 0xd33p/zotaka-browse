@@ -1,0 +1,15 @@
+[package]
+name = "zotaka-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "zotaka-worker"
+path = "src/main.rs"
+
+[dependencies]
+libc.workspace = true
+zotaka-core.workspace = true
+zotaka-protocol.workspace = true
