@@ -125,7 +125,6 @@ mod tests {
         assert_eq!(back.url, "http://a.test/one");
         assert_eq!(back.state, "null");
         assert!(history.go(-1).is_none());
-        // push truncates forward entries
         history.push("http://a.test/new", "null");
         assert_eq!(history.length(), 2);
         assert_eq!(history.current().expect("current").url, "http://a.test/new");

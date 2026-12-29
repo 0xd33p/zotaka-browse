@@ -106,7 +106,7 @@ fn valid_cookie_name(name: &str) -> bool {
         })
 }
 
-fn parse_http_date(input: &str) -> Option<u64> {
+pub(super) fn parse_http_date(input: &str) -> Option<u64> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
         return None;
@@ -201,38 +201,12 @@ fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     era * 146_097 + day_of_era - 719_468
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::state::cookies::default_path;
-
-    #[test]
-    fn http_date_parses_imf_fixdate_and_epoch() {
-        assert_eq!(parse_http_date("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0));
-        assert_eq!(
-            parse_http_date("Wed, 21 Oct 2015 07:28:00 GMT"),
-            Some(1_445_412_480)
-        );
-        assert_eq!(parse_http_date("not a date"), None);
+pub(super) fn default_path(request_path: &str) -> String {
+    if !request_path.starts_with('/') {
+        return "/".to_owned();
     }
-
-    #[test]
-    fn cookie_string_parses_attributes() {
-        let parsed = parse_cookie_string(
-            "sid=alpha; Path=/app; Domain=.Example.Test; Max-Age=60; Secure; HttpOnly; SameSite=Strict",
-        )
-        .expect("parsed");
-        assert_eq!(parsed.name, "sid");
-        assert_eq!(parsed.value, "alpha");
-        assert_eq!(parsed.path.as_deref(), Some("/app"));
-        assert_eq!(parsed.domain.as_deref(), Some("example.test"));
-        assert_eq!(parsed.max_age, Some(60));
-        assert!(parsed.secure);
-        assert!(parsed.http_only);
-        assert_eq!(parsed.same_site, Some(SameSite::Strict));
-        assert!(parse_cookie_string("no-equals").is_none());
-        assert!(parse_cookie_string("=value").is_none());
-        assert_eq!(default_path("/app/page"), "/app");
-        assert_eq!(default_path("/"), "/");
+    match request_path.rfind('/') {
+        Some(0) | None => "/".to_owned(),
+        Some(index) => request_path[..index].to_owned(),
     }
 }
