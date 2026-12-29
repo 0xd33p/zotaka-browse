@@ -32,6 +32,7 @@ This is the workspace layout. Numbers in parentheses name the milestone that cre
 │   ├── zotaka-core/              # HTML load, DOM, CSS cascade, layout, snapshot
 │   ├── zotaka-js/                # V8 isolate host, startup snapshot, watchers
 │   ├── zotaka-daemon/            # zotakad: sessions, workers, network broker
+│   ├── zotaka-worker/            # zotaka-worker: sandboxed per-Session engine process
 │   ├── zotaka-cli/               # zotaka: agent CLI
 │   └── zotaka-app/               # zotaka-app: egui/eframe desktop window
 ├── bench, benches/               # Benchmark launcher, fixtures, harness, budgets, results (M1)
@@ -73,14 +74,16 @@ This is the workspace layout. Numbers in parentheses name the milestone that cre
 
 ### 3.1 Daemon (`zotakad`)
 
-- **Session ownership**: one worker process per session (not per tab), one thread and one V8 isolate inside it. A warm spare worker is kept ready so the common path is attach + navigate, not spawn.
-- **Network broker**: every worker reaches the network only through the daemon, which holds the per-session cookie jar and storage, enforces quotas, and keeps one shared HTTP cache. No worker talks to the network directly.
-- **Supervision**: worker death (crash or OOM, exit 137) is a typed, retryable session event; the daemon is never in the blast radius. All spawning happens in the daemon because sandboxes cannot fork.
-- **Transport**: JSON five-verb protocol to clients over a Unix socket in `$XDG_RUNTIME_DIR/zotaka` (stdio for one-shot CLI is allowed); `postcard` length-prefixed control messages and shared-memory (`memfd`, `zerocopy`) payloads between daemon and worker; bounded queues everywhere.
+- **Session ownership**: one worker process per session (not per tab), one OS thread inside it and one isolate slot per Page (V8 fills the slot in a later ticket). A warm spare worker pool (default 1) is pre-spawned before the socket opens; claiming a spare is reported as a warm start and spawning into an empty pool as a cold start, with counts and last durations in `daemon.status`.
+- **Network broker**: every worker reaches the network only through the daemon, which holds the per-session cookie jar and storage, enforces quotas, and keeps one shared HTTP cache. No worker talks to the network directly. The cookie jar stores `Set-Cookie` name/value pairs and sends them as a `Cookie` header; domain, path, expiry, and SameSite rules are not enforced yet.
+- **Supervision**: worker death (crash, `kill -9`, or cgroup OOM exit 137) returns a typed retryable `worker_crashed` error with session context while the daemon stays up; the session keeps its daemon-side state, and the next request respawns a worker. All spawning happens in the daemon because sandboxes cannot fork.
+- **Sandbox spawn**: the daemon creates a worker with `clone(CLONE_NEWUSER|CLONE_NEWPID|CLONE_NEWNET)` so the worker is PID 1 of its own PID namespace and a direct child of the daemon, writes uid/gid maps, moves the worker into a cgroup v2 leaf (`zotaka-<daemonpid>-<n>` with `memory.max`, `pids.max`, `memory.swap.max=0`), releases a spawn gate, and waits for the sandbox handshake. A runtime probe at daemon start checks user namespaces, Landlock ABI, seccomp, and cgroup delegation; where namespaces are unavailable the worker still runs with Landlock, seccomp, and cgroup, and the posture records the degradation. Stale cgroup leaves of dead daemons are removed at startup.
+- **Transport**: JSON five-verb protocol to clients over a Unix socket in `$XDG_RUNTIME_DIR/zotaka` (stdio for one-shot CLI is allowed); length-prefixed `postcard` frames over an inherited `AF_UNIX` socketpair on fd 3 between daemon and worker, with one in-flight request per worker and a 128 MiB frame limit. Document bodies are sent inline today; `memfd`/`zerocopy` payload sharing is deferred until page bodies routinely exceed 1 MiB. Malformed or truncated worker frames return a typed error and never panic the daemon.
 - **Object model**: `App → Browser(isolate) → Session(cookies/storage) → Page → Frame`, the same shape Lightpanda uses.
 
 ### 3.2 Worker (engine)
 
+- **Process**: one binary `zotaka-worker`, one OS thread, one isolate slot per Page. At startup it counts its threads, sets `no_new_privs`, applies a Landlock ruleset with an empty filesystem allowlist (after startup it can open nothing outside its allowlist), installs a seccomp-bpf denylist (`execve`, `fork`, `vfork`, `clone`, `clone3`, `ptrace`, socket/connect/sendmsg syscalls, mount, unshare, setns, keyctl, bpf, io_uring, userfaultfd, `memfd_create`, capability changes, and non-native syscall arch; denied calls return `EPERM`), then probes an actual file open, fork, socket, and execve denial and reports the result in its handshake. It has no network interfaces and no socket syscalls.
 - **HTML**: `html5ever` parse into an own arena DOM (reset on navigation); `cssparser`, `selectors`, `stylo` for cascade and computed style; `taffy` + `parley` (HarfRust) for layout and text.
 - **JS**: V8 through `deno_core`/`v8` with a build-time startup snapshot (context creation 40 ms → <2 ms), one isolate per page on its own thread, `TerminateExecution` watchdog per script, heap cap through `ResourceConstraints`, V8's near-heap-limit callback instead of an abort.
 - **Rendering**: agent mode paints nothing. `tiny-skia` (CPU) renders boxes, backgrounds, text, and images from layout for screenshots and the watch window; a GPU path (`vello`/`wgpu`) is a later option.
@@ -100,7 +103,8 @@ The primary surface. CLI and MCP are thin clients; every verb is one JSON messag
 | `read` | `{extract}`: markdown, visible text, or schema | Page content for reading, no refs |
 
 - **Refs** name a live DOM node, carry the document generation, are never recycled, and fail with a typed error (`stale_ref`, `covered`, `disabled`, `navigating`, `not_found`) that includes the current `generation`. Fallback by unique role+name only when unambiguous; otherwise the caller must take a fresh snapshot.
-- **Errors** are a stable English `code` plus `message`, `retryable`, `session`, and `generation`; the protocol never panics on malformed input.
+- **Errors** are a stable English `code` plus `message`, `retryable`, `session`, `generation`, and an optional `retry_after` in seconds (the Unix-socket equivalent of HTTP `Retry-After`, present on `quota_exceeded` and on OOM `worker_crashed`); the protocol never panics on malformed input.
+- **Admin and diagnostic verbs** (outside the five-verb agent surface): `daemon.status` returns sandbox posture, warm-spare pool, metrics (warm/cold starts, spawns, crashes, reaped sessions), sessions, and quotas; `session.status` returns worker PID, start kind and duration, generation, tabs, cookies, storage, disk bytes, cgroup path, worker handshake probes, and `/proc` observations (ppid, threads, seccomp mode, `NoNewPrivs`, `NSpid`, namespace inodes); `session.close` kills the worker and removes the session and its cgroup without saving; `page.open` adds a Page to the session and enforces the tab limit.
 - **Snapshots default to compact**, interactive and visible; whole-page dumps are opt-in. `screenshot --annotate` overlays numbered labels mapping to refs for the vision fallback when the tree is incomplete (canvas, WebGL, closed shadow root, blocked iframe).
 - **Diagnostics** are typed JSON with IDs and timings: `console`, `network` (request ID, status, timings, bodies within retention limits), `cookies`, `storage`, `download`. Request interception (mock, abort, header, offline) is configured before first navigation.
 
@@ -113,9 +117,9 @@ The primary surface. CLI and MCP are thin clients; every verb is one JSON messag
 
 ## 4. Data Stores
 
-- **Session state**: cookie jar, `localStorage`, `sessionStorage`, and history live with the session; fresh incognito-style context per task by default, persisted only on explicit request. Nothing is shared with a host browser profile.
+- **Session state**: the daemon's network broker holds each session's cookie jar and storage map (storage and full cookie semantics land with the session-state ticket); fresh incognito-style context per task, nothing shared with a host browser profile. On idle timeout the daemon writes `<state_dir>/<session>.json` (`session`, `cookies`, `storage`, `saved_at`) before reaping the session; default `state_dir` is `sessions/` next to the socket, overridable with `--state-dir`.
 - **HTTP cache**: one cache owned by the daemon, keyed to remain session-safe; no browser-grade Rust crate exists yet, so the cache is ours.
-- **No database**: sessions are in-memory and ephemeral; a close or idle timeout saves state only when asked and reaps otherwise.
+- **No database**: sessions are in-memory and ephemeral; an idle timeout saves state then reaps, an explicit `session.close` reaps without saving.
 - **Disk**: only recordings/screenshots the caller asks for, under XDG data directories.
 
 ## 5. External Integrations / APIs
@@ -133,16 +137,16 @@ The primary surface. CLI and MCP are thin clients; every verb is one JSON messag
 - **Runtime dependencies** (Debian names): `libwayland-client0`, `libxkbcommon0`; X11: `libx11-6`, `libxkbcommon-x11-0`, `libxcursor1`, `libxrandr2`, `libxi6`; wgpu: `libvulkan1` plus Mesa ICD (llvmpipe/lavapipe when no GPU); `fonts-noto-cjk` as Recommends. No CPU-only renderer exists in eframe, so software rendering needs Mesa.
 - **Flatpak later**: `--socket=wayland --socket=fallback-x11 --share=ipc --device=dri`, `--filesystem=xdg-run/zotaka` for the daemon socket, `--talk-name=org.a11y.Bus` for screen readers; a sandboxed app cannot spawn the host daemon.
 - **Toolchain**: `rust-toolchain.toml` pins stable with `clippy` and `rustfmt`; edition 2024. Rust checks are defined in [AGENTS.md](../AGENTS.md#commands) and run in `.github/workflows/rust.yml`.
-- **Configuration**: daemon socket path and quotas come from flags and environment variables; an example file lands with the daemon.
+- **Configuration**: `zotakad` flags: `--socket PATH`, `--max-tabs N` (default 8), `--idle-timeout-ms N` (default 300000), `--memory-max-bytes N` (default 256 MiB), `--disk-max-bytes N` (default 64 MiB), `--warm-spares N` (default 1), `--pids-max N` (default 1), `--state-dir PATH`; `ZOTAKA_WORKER_BIN` overrides the worker binary path.
 
 ## 7. Security Considerations
 
 - **Trust boundary**: page content, page JS, and WebMCP-style page tools are untrusted; page JS and model-written code never read secrets. Secrets are injected at action time.
-- **Sandbox**: workers run under namespaces + Landlock + seccomp-bpf (probe Landlock ABI at runtime, degrade to Landlock-only where user namespaces are unavailable, as inside containers). All spawning stays in the daemon.
-- **Isolation by construction**: one process per session, per-session cookie jar/storage, strict tab ownership, explicit `session close`, idle timeout save-then-reap.
-- **Quotas**: per-session memory/disk/network caps; workers run under cgroup v2 `memory.max` and `pids.max`; fleet layer answers 429 with `Retry-After`.
+- **Sandbox**: workers run under user, PID, and network namespaces, Landlock, and seccomp-bpf, plus `no_new_privs`. The daemon probes user namespaces, Landlock ABI, seccomp, and cgroup delegation at runtime and degrades to Landlock + seccomp + cgroup where namespaces are unavailable (containers). The worker is PID 1 in its PID namespace and a direct child of the daemon; its posture is visible from `/proc` (`ns/{pid,net,user}` inodes differ from the daemon, `NSpid` ends in 1, `Seccomp: 2`, `NoNewPrivs: 1`) and from `session.status`. All spawning stays in the daemon; worker seccomp denies fork/clone/execve and socket syscalls.
+- **Isolation by construction**: one process per session, per-session cookie jar/storage in the daemon broker, strict tab ownership, explicit `session.close`, idle timeout save-then-reap.
+- **Quotas**: per-session tab (`--max-tabs`), idle (`--idle-timeout-ms`), memory (`--memory-max-bytes` through cgroup v2 `memory.max`, with `memory.swap.max=0` and `pids.max`), and disk (sum of fetched document bodies per session, `--disk-max-bytes`) limits. Exceeding tabs or disk returns typed `quota_exceeded` (retryable, `retry_after` seconds); exceeding memory OOM-kills the worker and returns typed retryable `worker_crashed` with `retry_after` and an out-of-memory message, after which the next request respawns. cgroup leaves are removed on close, crash, and reap; stale leaves of dead daemons are cleaned at startup. Over HTTP the fleet layer answers 429 with `Retry-After`; over the Unix socket the same signal is the error's `retry_after` field.
 - **CSP/CORS**: the engine enforces the same policy family as mainstream browsers (decided at the engine, not the site); COOP/COEP support is partial and called out.
-- **IPC hardening**: typed decoders with explicit error enums; malformed input cannot panic the daemon.
+- **IPC hardening**: typed decoders with explicit error enums and length-prefixed `postcard` frames bounded at 128 MiB; malformed or truncated frames, failed handshakes, and unspawnable worker binaries return typed errors and cannot panic the daemon.
 - **Secrets**: session storage may hold credentials only when the caller asks for persistence; default sessions are incognito.
 
 ## 8. Development & Testing
@@ -160,7 +164,7 @@ Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lef
 - WPT pass count tracked per commit, with the trend and failure classes published.
 - Differential harness: same URL → compare DOM text, accessibility tree, and layout boxes against a pinned Chromium.
 - `cargo-fuzz` on every byte-parsing surface (CSS, protocol, image decoders); `proptest` on serialisation round-trips; `rr` for intermittent failures.
-- Soak: 1000 sessions with no leaked workers or memory growth; worker death is retried once.
+- Soak: 1000 sessions with no leaked workers or memory growth; worker death is retried once. The manual soak lives in `crates/zotaka-daemon/tests/soak.rs` (`#[ignore]`): `cargo test -p zotaka-daemon --test soak -- --ignored --nocapture`; it reports worker count, leftover cgroup leaves, tree PSS samples, and per-session worker PSS percentiles.
 - Acceptance criteria for every feature live in [FEATURES.md](FEATURES.md).
 
 ### Adding a feature
@@ -234,6 +238,8 @@ _Avoid_: iframe (as a generic noun).
 
 **Worker**: The sandboxed process that hosts one Session's engine (DOM, JS, layout).
 _Avoid_: renderer, browser process, tab process.
+
+**Warm spare**: A pre-spawned, sandboxed Worker with no Session yet, claimed by the next new Session; claiming one is a warm start, spawning with an empty pool is a cold start.
 
 **Daemon** (`zotakad`): The unsandboxed supervisor that owns sessions, the network broker, spawning, and supervision.
 _Avoid_: server, host process.
