@@ -155,6 +155,7 @@
                 "session_start": { "enum": ["warm", "cold", null] },
                 "warm_start_ms": { "type": ["number", "null"], "minimum": 0 },
                 "cold_worker_start_ms": { "type": ["number", "null"], "minimum": 0 },
+                "page_creation_ms": { "type": ["number", "null"], "minimum": 0 },
                 "ok": { "const": true }
               }
             }
