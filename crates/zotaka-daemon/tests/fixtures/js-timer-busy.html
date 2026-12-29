@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Timer Busy Fixture</title>
+  </head>
+  <body>
+    <h1>Timer page survives</h1>
+    <script>
+      setTimeout(function () {
+        Promise.resolve().then(function () {
+          while (true) {}
+        });
+      }, 0);
+    </script>
+  </body>
+</html>

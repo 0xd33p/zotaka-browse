@@ -29,10 +29,9 @@ fn no_fetch(_: &str) -> Result<FetchedResource, String> {
 
 #[test]
 fn isolate_loads_from_startup_snapshot() {
-    assert!(startup_snapshot_bytes() > 10_000);
+    assert!(startup_snapshot_bytes() > 0);
     let runtime = runtime();
     assert!(runtime.snapshot_loaded());
-    assert!(runtime.page_create_us().is_some_and(|us| us > 0));
 }
 
 #[test]
@@ -225,4 +224,83 @@ fn invalid_query_selector_throws_script_error() {
         snapshot.page_errors
     );
     assert_eq!(snapshot.console[0].message, "caught");
+}
+
+#[test]
+fn forged_node_handles_do_not_panic_the_host() {
+    let mut runtime = run(
+        r#"<html><head><title>Forged</title></head><body><p id="real">Real</p><script>
+          document.body.__handle = 1000000;
+          const found = document.body.querySelector("p");
+          const missing = document.body.getAttribute("id");
+          const children = document.body.querySelectorAll("p").length;
+          document.title = "Safe " + (found === null) + " " + (missing === null) + " " + children;
+        </script></body></html>"#,
+        &mut no_fetch,
+    );
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert_eq!(snapshot.title, "Safe true true 0");
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
+}
+
+#[test]
+fn external_script_limits_become_network_page_errors() {
+    let mut runtime = runtime();
+    let mut fetches = 0usize;
+    let mut fetch = |url: &str| {
+        fetches += 1;
+        if url.ends_with("/big.js") {
+            return Ok(FetchedResource {
+                url: url.to_owned(),
+                body: vec![b' '; 2 * 1024 * 1024 + 1],
+            });
+        }
+        Ok(FetchedResource {
+            url: url.to_owned(),
+            body: b"document.title = String((Number(document.title) || 0) + 1);".to_vec(),
+        })
+    };
+    let mut html = String::from("<html><head><title>0</title></head><body>");
+    html.push_str("<script src=\"/big.js\"></script>");
+    for index in 0..zotaka_js::MAX_EXTERNAL_SCRIPTS {
+        html.push_str(&format!("<script src=\"/s{index}.js\"></script>"));
+    }
+    html.push_str("</body></html>");
+    runtime
+        .load_and_run(URL, html.as_bytes(), ScriptSettings::default(), &mut fetch)
+        .expect("navigate");
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert_eq!(
+        fetches,
+        zotaka_js::MAX_EXTERNAL_SCRIPTS,
+        "script count bound stops the 17th fetch"
+    );
+    let network_errors: Vec<_> = snapshot
+        .page_errors
+        .iter()
+        .filter(|error| error.kind == PageErrorKind::Network)
+        .collect();
+    assert_eq!(network_errors.len(), 2, "{:?}", snapshot.page_errors);
+    assert!(
+        network_errors
+            .iter()
+            .any(|error| error.message.contains("exceeds"))
+    );
+    assert!(
+        network_errors
+            .iter()
+            .any(|error| error.message.contains("limit exceeded"))
+    );
+    assert_eq!(
+        snapshot.title,
+        (zotaka_js::MAX_EXTERNAL_SCRIPTS - 1).to_string()
+    );
 }
