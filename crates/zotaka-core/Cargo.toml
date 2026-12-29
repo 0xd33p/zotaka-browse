@@ -6,6 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+ab_glyph.workspace = true
 cssparser.workspace = true
 elsa.workspace = true
 html5ever.workspace = true
@@ -15,5 +16,6 @@ selectors.workspace = true
 stylo.workspace = true
 stylo_traits.workspace = true
 taffy.workspace = true
+tiny-skia.workspace = true
 url.workspace = true
 zotaka-protocol.workspace = true

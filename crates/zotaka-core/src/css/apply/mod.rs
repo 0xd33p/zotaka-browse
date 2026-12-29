@@ -11,6 +11,48 @@ use box_model::{
     apply_border, apply_box, apply_size, assign_edge, border_width, parse_border_value,
     parse_margin_value, parse_padding_value,
 };
+
+fn border_color_component(raw: &str) -> Option<Option<Color>> {
+    let raw = raw.trim();
+    if raw.eq_ignore_ascii_case("currentcolor") {
+        return Some(None);
+    }
+    Color::parse(raw).map(Some)
+}
+
+fn border_color_of(value: &str) -> Option<Option<Color>> {
+    for part in split_components(value) {
+        let Some(color) = border_color_component(&part) else {
+            continue;
+        };
+        return Some(color);
+    }
+    None
+}
+
+fn apply_color_box(edges: &mut super::style::Edges<Option<Color>>, value: &str) {
+    let parts = split_components(value);
+    if parts.is_empty() || parts.len() > 4 {
+        return;
+    }
+    let mut parsed = Vec::with_capacity(parts.len());
+    for part in &parts {
+        let Some(color) = border_color_component(part) else {
+            return;
+        };
+        parsed.push(color);
+    }
+    let (top, right, bottom, left) = match parsed.len() {
+        1 => (parsed[0], parsed[0], parsed[0], parsed[0]),
+        2 => (parsed[0], parsed[1], parsed[0], parsed[1]),
+        3 => (parsed[0], parsed[1], parsed[2], parsed[1]),
+        _ => (parsed[0], parsed[1], parsed[2], parsed[3]),
+    };
+    edges.top = top;
+    edges.right = right;
+    edges.bottom = bottom;
+    edges.left = left;
+}
 use flex_align::{apply_flex, apply_gap, parse_align, parse_color, parse_number};
 
 pub struct ApplyContext {
@@ -166,15 +208,35 @@ pub fn apply_property(style: &mut ComputedStyle, name: &str, value: &str, contex
         }
         "border" => {
             apply_border(&mut style.border, value, &lengths);
+            if let Some(color) = border_color_of(value) {
+                style.border_color = super::style::Edges::all(color);
+            }
         }
         "border-top" | "border-right" | "border-bottom" | "border-left" => {
             let Some(width) = border_width(value, &lengths) else {
                 return;
             };
             assign_edge(&mut style.border, name, width);
+            if let Some(color) = border_color_of(value) {
+                assign_edge(&mut style.border_color, name, color);
+            }
         }
         "border-width" => {
             apply_box(&mut style.border, value, &lengths, parse_border_value);
+        }
+        "border-color" => {
+            apply_color_box(&mut style.border_color, value);
+        }
+        "border-top-color" | "border-right-color" | "border-bottom-color" | "border-left-color" => {
+            let Some(color) = border_color_component(value) else {
+                return;
+            };
+            match name {
+                "border-top-color" => style.border_color.top = color,
+                "border-right-color" => style.border_color.right = color,
+                "border-bottom-color" => style.border_color.bottom = color,
+                _ => style.border_color.left = color,
+            }
         }
         "flex-direction" => match value.to_ascii_lowercase().as_str() {
             "row" => style.flex_direction = FlexDirection::Row,

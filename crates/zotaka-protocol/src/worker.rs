@@ -4,10 +4,11 @@ use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::read::ReadExtract;
 use crate::request::SnapshotOptions;
+use crate::screenshot::ScreenshotAnnotation;
 use crate::session::{SessionOp, SessionReply};
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 6;
+pub const WORKER_PROTOCOL_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -45,6 +46,9 @@ pub enum WorkerRequest {
     Read {
         extract: ReadExtract,
     },
+    Screenshot {
+        annotate: bool,
+    },
     SessionResult {
         request_id: u64,
         reply: SessionReply,
@@ -52,7 +56,7 @@ pub enum WorkerRequest {
     Shutdown,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum WorkerResponse {
     Ready(WorkerReady),
     Navigated {
@@ -103,6 +107,16 @@ pub enum WorkerResponse {
         title: String,
         generation: u64,
         content: String,
+    },
+    Screenshot {
+        url: String,
+        title: String,
+        generation: u64,
+        width: u32,
+        height: u32,
+        png: Vec<u8>,
+        annotations: Vec<ScreenshotAnnotation>,
+        next_ref: u64,
     },
     Session {
         request_id: u64,
