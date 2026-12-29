@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
+const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureServer {
     address: SocketAddr,
@@ -54,20 +55,53 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut request_line = String::new();
     reader.read_line(&mut request_line)?;
+    let mut cookie = String::new();
     loop {
         let mut header = String::new();
         let read = reader.read_line(&mut header)?;
         if read == 0 || header == "\r\n" || header == "\n" {
             break;
         }
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("cookie")
+        {
+            cookie = value.trim().to_owned();
+        }
     }
     let path = request_line.split_whitespace().nth(1).unwrap_or("/");
+    let mut extra_headers = String::new();
     let (status, content_type, body): (&str, &str, Vec<u8>) = match path {
         "/fixture.html" | "/" => (
             "200 OK",
             "text/html; charset=utf-8",
             FIXTURE_HTML.as_bytes().to_vec(),
         ),
+        "/set-cookie" => {
+            extra_headers.push_str("Set-Cookie: sid=alpha; Path=/\r\n");
+            (
+                "200 OK",
+                "text/html; charset=utf-8",
+                b"<html><head><title>Cookie Set</title></head><body><h1>Cookie Set</h1></body></html>".to_vec(),
+            )
+        }
+        "/echo-cookie" => {
+            let value = if cookie.is_empty() {
+                "none".to_owned()
+            } else {
+                cookie
+            };
+            let body = format!(
+                "<html><head><title>Cookie {value}</title></head><body><h1>Cookie {value}</h1></body></html>"
+            );
+            ("200 OK", "text/html; charset=utf-8", body.into_bytes())
+        }
+        "/huge" => {
+            let mut body = String::with_capacity(HUGE_BYTES + 128);
+            body.push_str("<html><head><title>Huge</title></head><body><p>");
+            body.push_str(&"x".repeat(HUGE_BYTES));
+            body.push_str("</p></body></html>");
+            ("200 OK", "text/html; charset=utf-8", body.into_bytes())
+        }
         "/invalid-utf8" => (
             "200 OK",
             "text/html; charset=utf-8",
@@ -77,7 +111,7 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         _ => ("404 Not Found", "text/plain", b"missing".to_vec()),
     };
     let header = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{extra_headers}Connection: close\r\n\r\n",
         body.len()
     );
     stream.write_all(header.as_bytes())?;
