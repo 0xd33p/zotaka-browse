@@ -1,6 +1,8 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
+use crate::css;
 use crate::dom::{Dom, parse_html};
+use crate::layout::{self, TextEngine};
 use crate::refs::Refs;
 use crate::snapshot;
 
@@ -18,6 +20,7 @@ pub struct Page {
     generation: u64,
     dom: Dom,
     refs: Refs,
+    text_engine: Option<TextEngine>,
 }
 
 impl Default for Page {
@@ -34,6 +37,7 @@ impl Page {
             generation: 0,
             dom: parse_html(""),
             refs: Refs::new(),
+            text_engine: None,
         }
     }
 
@@ -67,7 +71,10 @@ impl Page {
     }
 
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
-        let tree = snapshot::render(&self.dom, options, &mut self.refs)?;
+        let styles = css::compute_styles(&self.dom);
+        let engine = self.text_engine.get_or_insert_with(TextEngine::new);
+        let layout_map = layout::compute_layout(&self.dom, &styles, engine);
+        let tree = snapshot::render(&self.dom, options, &mut self.refs, &styles, &layout_map)?;
         let text = format!(
             "url: {}\ntitle: {}\ngeneration: {}\n{}",
             self.url, self.title, self.generation, tree

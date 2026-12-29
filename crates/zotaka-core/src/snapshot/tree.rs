@@ -1,7 +1,10 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
+use super::format::{box_full_text, hidden, style_text, text_layout_text};
 use super::roles::{self, RoleInfo, RoleKind};
+use crate::css::StyleMap;
 use crate::dom::{Dom, NodeId, collapse_whitespace};
+use crate::layout::LayoutMap;
 use crate::refs::Refs;
 
 const NAME_LIMIT: usize = 120;
@@ -10,12 +13,16 @@ pub(crate) fn render_tree(
     dom: &Dom,
     options: &SnapshotOptions,
     refs: &mut Refs,
+    styles: &StyleMap,
+    layout: &LayoutMap,
 ) -> Result<String, ProtocolError> {
     let start = resolve_start(dom, options, refs)?;
     let mut renderer = Renderer {
         dom,
         options,
         refs,
+        styles,
+        layout,
         lines: Vec::new(),
     };
     renderer.walk_node(start, 0);
@@ -46,12 +53,17 @@ struct Renderer<'a> {
     dom: &'a Dom,
     options: &'a SnapshotOptions,
     refs: &'a mut Refs,
+    styles: &'a StyleMap,
+    layout: &'a LayoutMap,
     lines: Vec<String>,
 }
 
 impl Renderer<'_> {
     fn walk_node(&mut self, id: NodeId, depth: u32) {
         if !self.dom.is_element(id) {
+            return;
+        }
+        if hidden(self.styles.get(&id)) {
             return;
         }
         if let Some(limit) = self.options.depth
@@ -89,7 +101,7 @@ impl Renderer<'_> {
         for child in self.dom.children(parent) {
             if let Some(text) = self.dom.text_of(child) {
                 if !suppress_text {
-                    self.emit_text(&text, depth);
+                    self.emit_text(child, &text, depth);
                 }
             } else if self.dom.is_element(child) {
                 self.walk_node(child, depth);
@@ -124,10 +136,22 @@ impl Renderer<'_> {
             line.push_str(&format!(" [level={level}]"));
         }
         line.push_str(&format!(" [ref=e{reference}]"));
+        if let Some(style) = self.styles.get(&id) {
+            line.push(' ');
+            line.push_str(&style_text(style));
+        }
+        if let Some(box_) = self.layout.boxes.get(&id) {
+            line.push(' ');
+            line.push_str(&box_full_text(box_));
+        }
+        if text_leaf && let Some(text_layout) = self.text_layout_under(id) {
+            line.push(' ');
+            line.push_str(&text_layout_text(text_layout));
+        }
         self.lines.push(line);
     }
 
-    fn emit_text(&mut self, text: &str, depth: u32) {
+    fn emit_text(&mut self, id: NodeId, text: &str, depth: u32) {
         if !self.options.visible {
             return;
         }
@@ -135,11 +159,35 @@ impl Renderer<'_> {
         if normalized.is_empty() {
             return;
         }
-        self.lines.push(format!(
+        let mut line = format!(
             "{}- text \"{}\"",
             "  ".repeat(depth as usize),
             escape_name(&normalized)
-        ));
+        );
+        if let Some(box_) = self.layout.boxes.get(&id) {
+            line.push(' ');
+            line.push_str(&box_full_text(box_));
+        }
+        if let Some(text_layout) = self.layout.text.get(&id) {
+            line.push(' ');
+            line.push_str(&text_layout_text(text_layout));
+        }
+        self.lines.push(line);
+    }
+
+    fn text_layout_under(&self, id: NodeId) -> Option<&crate::layout::TextLayout> {
+        for child in self.dom.children(id) {
+            if self.dom.text_of(child).is_some() {
+                if let Some(layout) = self.layout.text.get(&child) {
+                    return Some(layout);
+                }
+            } else if self.dom.is_element(child)
+                && let Some(found) = self.text_layout_under(child)
+            {
+                return Some(found);
+            }
+        }
+        None
     }
 
     fn normalize(&self, text: &str) -> String {
