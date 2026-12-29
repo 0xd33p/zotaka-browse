@@ -12,6 +12,8 @@ pub const DEFAULT_SCRIPT_TIMEOUT_MS: u32 = 1000;
 pub const DEFAULT_JS_HEAP_MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_SETTLE_QUIET_MS: u64 = 25;
 pub const DEFAULT_SETTLE_TIMEOUT_MS: u64 = 5000;
+pub const DEFAULT_WAIT_TIMEOUT_MS: u64 = 5000;
+pub const DEFAULT_WAIT_POLL_MS: u64 = 25;
 
 #[derive(Debug, Clone)]
 pub struct DaemonConfig {
@@ -26,6 +28,8 @@ pub struct DaemonConfig {
     pub js_heap_max_bytes: u64,
     pub settle_quiet: Duration,
     pub settle_timeout: Duration,
+    pub wait_timeout: Duration,
+    pub wait_poll: Duration,
     pub state_dir: Option<PathBuf>,
     pub worker_bin: PathBuf,
 }
@@ -44,6 +48,8 @@ impl DaemonConfig {
             js_heap_max_bytes: DEFAULT_JS_HEAP_MAX_BYTES,
             settle_quiet: Duration::from_millis(DEFAULT_SETTLE_QUIET_MS),
             settle_timeout: Duration::from_millis(DEFAULT_SETTLE_TIMEOUT_MS),
+            wait_timeout: Duration::from_millis(DEFAULT_WAIT_TIMEOUT_MS),
+            wait_poll: Duration::from_millis(DEFAULT_WAIT_POLL_MS),
             state_dir: None,
             worker_bin: resolve_worker_bin(),
         }
@@ -89,6 +95,12 @@ pub fn apply_argument(
         }
         "--settle-timeout-ms" => {
             config.settle_timeout = Duration::from_millis(parse_number(flag, value)?);
+        }
+        "--wait-timeout-ms" => {
+            config.wait_timeout = Duration::from_millis(parse_number(flag, value)?);
+        }
+        "--wait-poll-ms" => {
+            config.wait_poll = Duration::from_millis(parse_number(flag, value)?);
         }
         "--state-dir" => config.state_dir = Some(PathBuf::from(require_value(flag, value)?)),
         other => return Err(ConfigError::UnknownArgument(other.to_owned())),

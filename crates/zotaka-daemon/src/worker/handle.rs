@@ -4,7 +4,7 @@ use std::os::unix::net::UnixStream;
 use zotaka_protocol::worker_frame::{FrameError, read_frame, write_frame};
 use zotaka_protocol::{ErrorCode, SessionReply, WorkerReady, WorkerRequest, WorkerResponse};
 
-use super::bridge::{BridgeCall, BridgeCallback, BridgeReply};
+use super::bridge::{BridgeCall, BridgeCallback, BridgeReply, FetchReply};
 use super::lifecycle::describe_status;
 use crate::cgroup::{CgroupLeaf, CgroupRoot};
 use crate::config::DaemonConfig;
@@ -78,26 +78,50 @@ impl WorkerHandle {
                     request_id,
                     url,
                     headers,
+                    kind,
+                    defer,
                 }) => {
-                    let reply = match bridge(BridgeCall::Fetch { url, headers }) {
-                        BridgeReply::Fetch(Ok(resource)) => WorkerRequest::FetchResult {
-                            request_id,
-                            url: resource.url,
-                            status: resource.status,
-                            status_text: resource.status_text,
-                            headers: resource.headers,
-                            body: resource.body,
-                            error: None,
-                        },
-                        BridgeReply::Fetch(Err(message)) => WorkerRequest::FetchResult {
+                    let reply = match bridge(BridgeCall::Fetch {
+                        request_id,
+                        url,
+                        headers,
+                        kind,
+                        defer,
+                    }) {
+                        BridgeReply::Fetch(FetchReply::Ready(resource)) => {
+                            WorkerRequest::FetchResult {
+                                request_id,
+                                url: resource.url,
+                                status: resource.status,
+                                status_text: resource.status_text,
+                                headers: resource.headers,
+                                body: resource.body,
+                                error: None,
+                                pending: false,
+                            }
+                        }
+                        BridgeReply::Fetch(FetchReply::Pending) => WorkerRequest::FetchResult {
                             request_id,
                             url: String::new(),
                             status: 0,
                             status_text: String::new(),
                             headers: Vec::new(),
                             body: Vec::new(),
-                            error: Some(message),
+                            error: None,
+                            pending: true,
                         },
+                        BridgeReply::Fetch(FetchReply::Failed(message)) => {
+                            WorkerRequest::FetchResult {
+                                request_id,
+                                url: String::new(),
+                                status: 0,
+                                status_text: String::new(),
+                                headers: Vec::new(),
+                                body: Vec::new(),
+                                error: Some(message),
+                                pending: false,
+                            }
+                        }
                         BridgeReply::Session(_) => WorkerRequest::FetchResult {
                             request_id,
                             url: String::new(),
@@ -106,6 +130,7 @@ impl WorkerHandle {
                             headers: Vec::new(),
                             body: Vec::new(),
                             error: Some("unexpected session reply to fetch".to_owned()),
+                            pending: false,
                         },
                     };
                     if let Err(error) = write_frame(&mut self.writer, &reply) {

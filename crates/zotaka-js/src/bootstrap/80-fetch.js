@@ -125,6 +125,8 @@
     return native.resolve_url(String(input));
   }
 
+  const pendingFetches = new Map();
+
   globalThis.fetch = function fetch(input, init) {
     const options = init === undefined || init === null ? {} : init;
     const signal = options.signal;
@@ -152,7 +154,13 @@
     } catch (error) {
       return Promise.reject(unsupportedError(formatArg(error), url));
     }
-    const result = native.fetch_request(url, requestHeaders);
+    const result = native.fetch_request(url, requestHeaders, "fetch");
+    if (result.pending) {
+      const requestId = result.id;
+      return new Promise(function (resolve, reject) {
+        pendingFetches.set(requestId, { resolve, reject, url });
+      });
+    }
     return new Promise(function (resolve, reject) {
       Promise.resolve().then(function () {
         if (signal !== undefined && signal !== null && signal.aborted) {
@@ -172,6 +180,23 @@
     return Promise.resolve(value).then(function () {
       return namespace;
     });
+  });
+
+  defineRuntime("__zotakaResolveFetch", function __zotakaResolveFetch(requestId, payloadJson) {
+    const pending = pendingFetches.get(requestId);
+    if (pending === undefined) return;
+    pendingFetches.delete(requestId);
+    let payload;
+    try {
+      payload = JSON.parse(payloadJson);
+    } catch (error) {
+      payload = { failed: true, error: "invalid fetch result" };
+    }
+    if (payload.failed) {
+      pending.reject(networkError(payload.error || "fetch failed", pending.url));
+    } else {
+      pending.resolve(new Response(payload));
+    }
   });
 
   defineRuntime("__zotakaImportMetaResolve", function (referrer) {

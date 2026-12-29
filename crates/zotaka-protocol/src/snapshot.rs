@@ -16,3 +16,44 @@ pub struct SnapshotResult {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub console: Vec<ConsoleMessage>,
 }
+
+pub const KNOWN_ROLES: &[&str] = &[
+    "article",
+    "banner",
+    "blockquote",
+    "button",
+    "caption",
+    "cell",
+    "checkbox",
+    "columnheader",
+    "combobox",
+    "complementary",
+    "contentinfo",
+    "definition",
+    "dialog",
+    "figure",
+    "form",
+    "heading",
+    "iframe",
+    "img",
+    "link",
+    "list",
+    "listitem",
+    "main",
+    "navigation",
+    "option",
+    "paragraph",
+    "radio",
+    "region",
+    "row",
+    "searchbox",
+    "slider",
+    "spinbutton",
+    "table",
+    "term",
+    "textbox",
+];
+
+pub fn is_known_role(role: &str) -> bool {
+    KNOWN_ROLES.contains(&role)
+}

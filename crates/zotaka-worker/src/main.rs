@@ -10,7 +10,7 @@ use std::io::BufReader;
 use std::os::fd::FromRawFd;
 use std::process::ExitCode;
 
-use zotaka_js::FetchedResource;
+use zotaka_js::{FetchOutcome, FetchedResource};
 use zotaka_protocol::worker_frame::{read_frame, write_frame};
 use zotaka_protocol::{SessionReply, WorkerReady, WorkerRequest, WorkerResponse};
 
@@ -61,7 +61,12 @@ fn main() -> ExitCode {
         let mut io = io.borrow_mut();
         let (writer, reader) = &mut *io;
         match call {
-            BridgeRequest::Fetch { url, headers } => {
+            BridgeRequest::Fetch {
+                url,
+                headers,
+                kind,
+                defer,
+            } => {
                 let request_id = next_id(&sequence);
                 if write_frame(
                     writer,
@@ -69,16 +74,20 @@ fn main() -> ExitCode {
                         request_id,
                         url: url.clone(),
                         headers: headers.clone(),
+                        kind,
+                        defer,
                     },
                 )
                 .is_err()
                 {
-                    return BridgeReply::Fetch(Err("failed to request subresource".to_owned()));
+                    return BridgeReply::Fetch(FetchOutcome::Failed(
+                        "failed to request subresource".to_owned(),
+                    ));
                 }
                 let reply: WorkerRequest = match read_frame(reader) {
                     Ok(reply) => reply,
                     Err(error) => {
-                        return BridgeReply::Fetch(Err(format!(
+                        return BridgeReply::Fetch(FetchOutcome::Failed(format!(
                             "failed to read subresource reply: {}",
                             error.message()
                         )));
@@ -93,17 +102,26 @@ fn main() -> ExitCode {
                         headers,
                         body,
                         error,
-                    } if id == request_id => match error {
-                        Some(message) => Err(message),
-                        None => Ok(FetchedResource {
-                            url,
-                            status,
-                            status_text,
-                            headers,
-                            body,
-                        }),
-                    },
-                    _ => Err("unexpected message while waiting for subresource".to_owned()),
+                        pending,
+                    } if id == request_id => {
+                        if pending {
+                            FetchOutcome::Pending(request_id)
+                        } else {
+                            match error {
+                                Some(message) => FetchOutcome::Failed(message),
+                                None => FetchOutcome::Ready(FetchedResource {
+                                    url,
+                                    status,
+                                    status_text,
+                                    headers,
+                                    body,
+                                }),
+                            }
+                        }
+                    }
+                    _ => FetchOutcome::Failed(
+                        "unexpected message while waiting for subresource".to_owned(),
+                    ),
                 };
                 BridgeReply::Fetch(result)
             }

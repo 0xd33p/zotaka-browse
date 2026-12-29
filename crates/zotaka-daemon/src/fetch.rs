@@ -10,6 +10,8 @@ use zotaka_protocol::{ErrorCode, ProtocolError, sanitize_request_headers};
 
 pub struct FetchedPage {
     pub url: String,
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
     pub set_cookies: Vec<String>,
 }
@@ -35,6 +37,8 @@ pub fn fetch(raw_url: &str, cookie_header: Option<&str>) -> Result<FetchedPage, 
     }
     Ok(FetchedPage {
         url: resource.url,
+        status: resource.status,
+        headers: resource.headers,
         body: resource.body,
         set_cookies: resource.set_cookies,
     })
@@ -81,6 +85,46 @@ pub fn fetch_resource(
         body,
         set_cookies,
     })
+}
+
+pub fn attachment_filename(headers: &[(String, String)], url: &str) -> Option<String> {
+    let value = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("content-disposition"))
+        .map(|(_, value)| value.as_str())?;
+    let mut parts = value.split(';');
+    let disposition = parts.next()?.trim();
+    if !disposition.eq_ignore_ascii_case("attachment") {
+        return None;
+    }
+    let mut filename = None;
+    for part in parts {
+        let part = part.trim();
+        if let Some(rest) = part.strip_prefix("filename*=") {
+            let trimmed = rest.trim().trim_matches('"');
+            let decoded = trimmed.rsplit('\'').next().unwrap_or(trimmed);
+            filename = Some(decoded.to_owned());
+        } else if let Some(rest) = part.strip_prefix("filename=") {
+            filename = Some(rest.trim().trim_matches('"').to_owned());
+        }
+    }
+    Some(
+        filename
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| default_filename(url)),
+    )
+}
+
+fn default_filename(url: &str) -> String {
+    Url::parse(url)
+        .ok()
+        .and_then(|parsed| {
+            parsed
+                .path_segments()
+                .and_then(|mut segments| segments.next_back().map(str::to_owned))
+        })
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "download".to_owned())
 }
 
 fn parse_url(raw_url: &str) -> Result<Url, ProtocolError> {

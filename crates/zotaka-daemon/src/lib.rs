@@ -1,6 +1,7 @@
 pub mod cgroup;
 pub mod config;
 pub mod daemon;
+pub mod diagnostics;
 pub mod fetch;
 pub mod handlers;
 pub mod metrics;

@@ -7,16 +7,18 @@ use zotaka_protocol::{
     SnapshotOptions,
 };
 
-use crate::host::{FetchBridge, FetchedResource, Host, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
 mod actions;
 mod lifecycle;
 mod modules;
+mod read;
 mod script_loader;
 mod scripts;
 mod timers;
+mod wait;
 
 pub const MAX_EXTERNAL_SCRIPTS: usize = 16;
 pub const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
@@ -67,6 +69,23 @@ pub struct ActOutcome {
     pub page_errors: Vec<PageError>,
 }
 
+pub struct WaitStepOutcome {
+    pub met: bool,
+    pub check_error: Option<String>,
+    pub url: String,
+    pub title: String,
+    pub generation: u64,
+    pub page_errors: Vec<PageError>,
+    pub console: Vec<ConsoleMessage>,
+}
+
+pub struct ReadOutcome {
+    pub url: String,
+    pub title: String,
+    pub generation: u64,
+    pub content: String,
+}
+
 pub struct PageRuntime {
     host: Box<Host>,
     isolate: Option<IsolateState>,
@@ -107,9 +126,7 @@ impl PageRuntime {
         let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
             Err("network access is unavailable".to_owned())
         };
-        let mut no_session =
-            |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
-        self.snapshot_with_session(options, &mut no_fetch, &mut no_session)
+        self.snapshot_with_fetch(options, &mut no_fetch)
     }
 
     pub fn snapshot_with_fetch<F>(
@@ -120,9 +137,16 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
+        let mut adapted =
+            |url: &str, headers: &[(String, String)], _kind: &str, _defer: bool| match fetch(
+                url, headers,
+            ) {
+                Ok(resource) => FetchOutcome::Ready(resource),
+                Err(message) => FetchOutcome::Failed(message),
+            };
         let mut no_session =
             |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
-        self.snapshot_with_session(options, fetch, &mut no_session)
+        self.snapshot_with_session(options, &mut adapted, &mut no_session)
     }
 
     pub fn snapshot_with_session<F, S>(
@@ -132,7 +156,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<SnapshotOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));

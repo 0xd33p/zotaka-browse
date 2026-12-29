@@ -36,7 +36,7 @@ impl PageRuntime {
                     self.host.record_error(error);
                     return;
                 }
-                let fetched = match self.host.fetch_resource(&resolved, &[]) {
+                let fetched = match self.host.fetch_resource(&resolved, &[], "module") {
                     Ok(fetched) => fetched,
                     Err(message) => {
                         let error = PageError::new(

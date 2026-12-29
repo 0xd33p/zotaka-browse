@@ -1,6 +1,12 @@
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use crate::daemon::delta::TreeLines;
+use zotaka_protocol::{NetworkRequest, SessionEvent};
+
+use crate::daemon::delta::{RevisionState, TreeLines};
+use crate::diagnostics::{
+    Diagnostics, DownloadDraft, NetworkDraft, OBSERVE_EVENT_RETENTION, elapsed_ms, network_event,
+};
 use crate::state::SessionState;
 use crate::worker::WorkerHandle;
 
@@ -97,6 +103,16 @@ impl NetworkActivity {
     }
 }
 
+pub struct NetworkCall<'a> {
+    pub method: &'a str,
+    pub kind: &'a str,
+    pub url: &'a str,
+    pub started: Instant,
+    pub status: u16,
+    pub bytes: u64,
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PageBaseline {
     pub revision: u64,
@@ -118,14 +134,21 @@ pub struct Session {
     pub state: SessionState,
     pub disk_bytes: u64,
     pub last_activity: Instant,
+    pub created_at: Instant,
     pub revision: u64,
     pub baseline: Option<PageBaseline>,
+    pub revision_history: VecDeque<RevisionState>,
     pub ref_floor: u64,
     pub activity: NetworkActivity,
+    pub diagnostics: Diagnostics,
+    pub pending_events: Vec<SessionEvent>,
+    pub events: VecDeque<SessionEvent>,
+    pub evicted_event_revision: Option<u64>,
 }
 
 impl Session {
     pub fn new(id: String) -> Self {
+        let now = Instant::now();
         Self {
             id,
             worker: None,
@@ -137,16 +160,78 @@ impl Session {
             title: String::new(),
             state: SessionState::default(),
             disk_bytes: 0,
-            last_activity: Instant::now(),
+            last_activity: now,
+            created_at: now,
             revision: 0,
             baseline: None,
+            revision_history: VecDeque::new(),
             ref_floor: 0,
             activity: NetworkActivity::default(),
+            diagnostics: Diagnostics::default(),
+            pending_events: Vec::new(),
+            events: VecDeque::new(),
+            evicted_event_revision: None,
         }
     }
 
     pub fn touch(&mut self) {
         self.last_activity = Instant::now();
+    }
+
+    pub fn origin_ms(&self) -> u64 {
+        self.created_at.elapsed().as_millis() as u64
+    }
+
+    pub fn record_network(&mut self, call: NetworkCall<'_>) -> NetworkRequest {
+        let draft = NetworkDraft {
+            url: call.url.to_owned(),
+            method: call.method.to_owned(),
+            kind: call.kind.to_owned(),
+            status: call.status,
+            bytes: call.bytes,
+            started_ms: elapsed_ms(self.created_at, call.started),
+            duration_ms: call.started.elapsed().as_millis() as u64,
+            error: call.error,
+        };
+        let record = self.diagnostics.record_network(draft);
+        self.pending_events.push(network_event(&record));
+        record
+    }
+
+    pub fn record_download(
+        &mut self,
+        url: &str,
+        filename: String,
+        status: u16,
+        bytes: u64,
+        started: Instant,
+    ) -> zotaka_protocol::DownloadRecord {
+        let draft = DownloadDraft {
+            url: url.to_owned(),
+            filename,
+            status,
+            bytes,
+            started_ms: elapsed_ms(self.created_at, started),
+            duration_ms: started.elapsed().as_millis() as u64,
+        };
+        self.diagnostics.record_download(draft)
+    }
+
+    pub fn commit_pending_events(&mut self, revision: u64) {
+        let pending = std::mem::take(&mut self.pending_events);
+        for mut event in pending {
+            event.set_revision(revision);
+            self.events.push_back(event);
+            while self.events.len() > OBSERVE_EVENT_RETENTION {
+                if let Some(evicted) = self.events.pop_front() {
+                    let evicted_revision = evicted.revision();
+                    self.evicted_event_revision = Some(
+                        self.evicted_event_revision
+                            .map_or(evicted_revision, |current| current.max(evicted_revision)),
+                    );
+                }
+            }
+        }
     }
 
     pub fn reset_after_crash(&mut self) {
@@ -157,5 +242,6 @@ impl Session {
         self.title.clear();
         self.baseline = None;
         self.activity = NetworkActivity::default();
+        self.pending_events.clear();
     }
 }

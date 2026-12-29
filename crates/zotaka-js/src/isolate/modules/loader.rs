@@ -103,7 +103,7 @@ pub(super) fn load_dependency<'s>(
     if let Err(error) = host.reserve_module_attempt(module_url) {
         return Err(ModuleFailure::Error(error));
     }
-    let resource = match host.fetch_resource(module_url, &[]) {
+    let resource = match host.fetch_resource(module_url, &[], "module") {
         Ok(resource) => resource,
         Err(message) => {
             let error = PageError::new(

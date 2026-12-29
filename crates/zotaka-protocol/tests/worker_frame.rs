@@ -31,6 +31,22 @@ fn worker_messages_round_trip_through_frames() {
             headers: vec![("content-type".to_owned(), "text/javascript".to_owned())],
             body: b"document.title = 'x'".to_vec(),
             error: None,
+            pending: false,
+        },
+        WorkerRequest::WaitStep {
+            check: zotaka_protocol::WaitCheck::Selector("#ready".to_owned()),
+            deliveries: vec![zotaka_protocol::FetchDelivery {
+                request_id: 9,
+                url: "http://example.test/data.json".to_owned(),
+                status: 200,
+                status_text: "OK".to_owned(),
+                headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                body: b"{}".to_vec(),
+                error: None,
+            }],
+        },
+        WorkerRequest::Read {
+            extract: zotaka_protocol::ReadExtract::Markdown,
         },
         WorkerRequest::SessionResult {
             request_id: 8,
@@ -46,7 +62,7 @@ fn worker_messages_round_trip_through_frames() {
     }
     let responses = [
         WorkerResponse::Ready(zotaka_protocol::WorkerReady {
-            protocol_version: 5,
+            protocol_version: 6,
             threads: 3,
             isolate_slots: 1,
             landlock_abi: Some(4),
@@ -100,6 +116,23 @@ fn worker_messages_round_trip_through_frames() {
             request_id: 3,
             url: "http://example.test/app.js".to_owned(),
             headers: vec![("x-test".to_owned(), "alpha".to_owned())],
+            kind: "script".to_owned(),
+            defer: false,
+        },
+        WorkerResponse::WaitStepped {
+            met: true,
+            check_error: None,
+            url: "http://example.test/".to_owned(),
+            title: "Post Script".to_owned(),
+            generation: 1,
+            page_errors: Vec::new(),
+            console: Vec::new(),
+        },
+        WorkerResponse::Read {
+            url: "http://example.test/".to_owned(),
+            title: "Post Script".to_owned(),
+            generation: 1,
+            content: "# Post Script".to_owned(),
         },
         WorkerResponse::Session {
             request_id: 4,

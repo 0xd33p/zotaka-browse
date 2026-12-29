@@ -16,7 +16,8 @@ mod loader;
 
 pub use context::{HostGuard, try_with_host, with_host};
 pub use loader::{
-    FetchBridge, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES, SessionBridge,
+    FetchBridge, FetchOutcome, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES,
+    SessionBridge,
 };
 
 pub const SIGNAL_NONE: u8 = 0;
@@ -35,6 +36,7 @@ pub struct Host {
     fetch_requests: Cell<usize>,
     pending_rejections: RefCell<Vec<(i32, PageError)>>,
     fetch: Cell<Option<FetchBridge>>,
+    defer_fetch: Cell<bool>,
     session: Cell<Option<SessionBridge>>,
     reload_requested: Cell<bool>,
     origin: Instant,
@@ -52,6 +54,7 @@ impl Host {
             fetch_requests: Cell::new(0),
             pending_rejections: RefCell::new(Vec::new()),
             fetch: Cell::new(None),
+            defer_fetch: Cell::new(false),
             session: Cell::new(None),
             reload_requested: Cell::new(false),
             origin: Instant::now(),
@@ -68,6 +71,10 @@ impl Host {
 
     pub fn set_session(&self, session: Option<SessionBridge>) {
         self.session.set(session);
+    }
+
+    pub fn set_defer_fetch(&self, defer: bool) {
+        self.defer_fetch.set(defer);
     }
 
     pub fn session_call(&self, op: SessionOp) -> SessionReply {
@@ -108,27 +115,33 @@ impl Host {
         &self,
         url: &str,
         headers: &[(String, String)],
+        kind: &str,
     ) -> Result<FetchedResource, String> {
         let Some(bridge) = self.fetch.get() else {
             return Err("network access is unavailable".to_owned());
         };
         let headers = sanitize_request_headers(headers);
-        bridge.invoke(url, &headers)
+        match bridge.invoke(url, &headers, kind, false) {
+            FetchOutcome::Ready(resource) => Ok(resource),
+            FetchOutcome::Failed(message) => Err(message),
+            FetchOutcome::Pending(_) => Err("unexpected deferred fetch".to_owned()),
+        }
     }
 
-    pub fn web_fetch(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-    ) -> Result<FetchedResource, String> {
+    pub fn web_fetch(&self, url: &str, headers: &[(String, String)], kind: &str) -> FetchOutcome {
         let requests = self.fetch_requests.get();
         if requests >= MAX_FETCH_REQUESTS {
-            return Err(format!(
+            return FetchOutcome::Failed(format!(
                 "fetch request limit exceeded: {MAX_FETCH_REQUESTS} per navigation"
             ));
         }
         self.fetch_requests.set(requests + 1);
-        self.fetch_resource(url, headers)
+        let Some(bridge) = self.fetch.get() else {
+            return FetchOutcome::Failed("network access is unavailable".to_owned());
+        };
+        let headers = sanitize_request_headers(headers);
+        let defer = self.defer_fetch.get() && kind == "fetch";
+        bridge.invoke(url, &headers, kind, defer)
     }
 
     pub fn reserve_module_attempt(&self, module_url: &str) -> Result<(), PageError> {

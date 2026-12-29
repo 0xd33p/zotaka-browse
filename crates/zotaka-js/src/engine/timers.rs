@@ -13,6 +13,59 @@ enum TimerDue {
 }
 
 impl PageRuntime {
+    pub(super) fn fire_due_timers_now(&mut self) {
+        let mut firings = 0usize;
+        while firings < MAX_TIMER_FIRINGS {
+            let due = match self.next_timer_due_guarded() {
+                TimerDue::Due(due) => due,
+                TimerDue::Idle | TimerDue::Failed => return,
+            };
+            let now_ms = wall_clock_ms();
+            if due > now_ms {
+                return;
+            }
+            let signal = Arc::clone(&self.host.signal);
+            signal.store(SIGNAL_NONE, Ordering::SeqCst);
+            let Some(state) = self.isolate.as_mut() else {
+                return;
+            };
+            let token = WatchdogToken::new(state.handle());
+            self.watchdog.arm(
+                token,
+                u64::from(self.settings.timeout_ms),
+                Arc::clone(&signal),
+            );
+            let run = state.fire_timer(&self.host, now_ms);
+            if let Some(error) = run.error {
+                self.host.record_error(error);
+            }
+            if let Some(terminated) = run.terminated {
+                self.watchdog.disarm();
+                self.handle_termination(terminated);
+                return;
+            }
+            if !run.fired {
+                self.watchdog.disarm();
+                return;
+            }
+            firings += 1;
+            let Some(state) = self.isolate.as_mut() else {
+                self.watchdog.disarm();
+                return;
+            };
+            let checkpoint = state.checkpoint(&self.host);
+            self.watchdog.disarm();
+            if let Some(terminated) = checkpoint {
+                self.handle_termination(terminated);
+                return;
+            }
+            self.flush_lifecycle();
+            if self.isolate.is_none() {
+                return;
+            }
+        }
+    }
+
     pub(super) fn drain_timers(&mut self) {
         let deadline = Instant::now() + Duration::from_millis(TIMER_BUDGET_MS);
         let mut firings = 0usize;

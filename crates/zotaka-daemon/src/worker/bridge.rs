@@ -8,16 +8,25 @@ pub struct FetchedSubresource {
     pub body: Vec<u8>,
 }
 
+pub enum FetchReply {
+    Ready(FetchedSubresource),
+    Pending,
+    Failed(String),
+}
+
 pub enum BridgeCall {
     Fetch {
+        request_id: u64,
         url: String,
         headers: Vec<(String, String)>,
+        kind: String,
+        defer: bool,
     },
     Session(SessionOp),
 }
 
 pub enum BridgeReply {
-    Fetch(Result<FetchedSubresource, String>),
+    Fetch(FetchReply),
     Session(SessionReply),
 }
 

@@ -4,10 +4,12 @@ use std::thread::{self, JoinHandle};
 
 use zotaka_core::Page;
 use zotaka_js::{
-    ActOutcome, FetchedResource, NavigateOutcome, PageRuntime, ScriptSettings, SnapshotOutcome,
-    Watchdog,
+    ActOutcome, FetchOutcome, NavigateOutcome, PageRuntime, ReadOutcome, ScriptSettings,
+    SnapshotOutcome, WaitStepOutcome, Watchdog,
 };
-use zotaka_protocol::{ProtocolError, SessionOp, SessionReply, SnapshotOptions};
+use zotaka_protocol::{
+    FetchDelivery, ProtocolError, ReadExtract, SessionOp, SessionReply, SnapshotOptions, WaitCheck,
+};
 
 pub enum ActorCommand {
     Init,
@@ -28,6 +30,15 @@ pub enum ActorCommand {
         page: usize,
         options: SnapshotOptions,
     },
+    WaitStep {
+        page: usize,
+        check: WaitCheck,
+        deliveries: Vec<FetchDelivery>,
+    },
+    Read {
+        page: usize,
+        extract: ReadExtract,
+    },
     OpenPage,
     Shutdown,
 }
@@ -36,7 +47,9 @@ pub enum ActorEvent {
     Fetch {
         url: String,
         headers: Vec<(String, String)>,
-        reply: SyncSender<Result<FetchedResource, String>>,
+        kind: String,
+        defer: bool,
+        reply: SyncSender<FetchOutcome>,
     },
     Session {
         op: SessionOp,
@@ -54,6 +67,12 @@ pub enum ActorEvent {
     },
     Acted {
         result: Result<ActOutcome, ProtocolError>,
+    },
+    WaitStepped {
+        result: Result<WaitStepOutcome, ProtocolError>,
+    },
+    Read {
+        result: Result<ReadOutcome, ProtocolError>,
     },
     PageOpened {
         tabs: u32,
@@ -165,6 +184,38 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 };
                 let _ = events.send(ActorEvent::Snapshotted { result });
             }
+            ActorCommand::WaitStep {
+                page,
+                check,
+                deliveries,
+            } => {
+                let result = match pages.get_mut(page) {
+                    Some(runtime) => {
+                        let mut fetch = subresource_fetch(events.clone());
+                        let mut session = session_bridge(events.clone());
+                        runtime.wait_step(&check, &deliveries, &mut fetch, &mut session)
+                    }
+                    None => Err(ProtocolError::new(
+                        zotaka_protocol::ErrorCode::Internal,
+                        format!("unknown page index: {page}"),
+                    )),
+                };
+                let _ = events.send(ActorEvent::WaitStepped { result });
+            }
+            ActorCommand::Read { page, extract } => {
+                let result = match pages.get_mut(page) {
+                    Some(runtime) => {
+                        let mut fetch = subresource_fetch(events.clone());
+                        let mut session = session_bridge(events.clone());
+                        runtime.read(extract, &mut fetch, &mut session)
+                    }
+                    None => Err(ProtocolError::new(
+                        zotaka_protocol::ErrorCode::Internal,
+                        format!("unknown page index: {page}"),
+                    )),
+                };
+                let _ = events.send(ActorEvent::Read { result });
+            }
             ActorCommand::OpenPage => match create_page(watchdog.clone()) {
                 Ok((runtime, create_us)) => {
                     let snapshot_loaded = runtime.snapshot_loaded();
@@ -190,20 +241,22 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
 
 fn subresource_fetch(
     events: Sender<ActorEvent>,
-) -> impl FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String> {
-    move |target: &str, headers: &[(String, String)]| {
+) -> impl FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome {
+    move |target: &str, headers: &[(String, String)], kind: &str, defer: bool| {
         let (reply_sender, reply_receiver) = sync_channel(1);
         let sent = events.send(ActorEvent::Fetch {
             url: target.to_owned(),
             headers: headers.to_vec(),
+            kind: kind.to_owned(),
+            defer,
             reply: reply_sender,
         });
         if sent.is_err() {
-            return Err("worker event channel closed".to_owned());
+            return FetchOutcome::Failed("worker event channel closed".to_owned());
         }
         reply_receiver
             .recv()
-            .unwrap_or_else(|_| Err("worker fetch channel closed".to_owned()))
+            .unwrap_or_else(|_| FetchOutcome::Failed("worker fetch channel closed".to_owned()))
     }
 }
 

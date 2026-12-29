@@ -50,6 +50,11 @@ impl Daemon {
                 session.title = title.clone();
                 session.generation = generation;
                 session.ref_floor = session.ref_floor.max(next_ref);
+                let at_ms = session.origin_ms();
+                let mut console_events = session
+                    .diagnostics
+                    .record_console(generation, &console, at_ms);
+                session.pending_events.append(&mut console_events);
                 let revision = if default_options {
                     let delta = crate::daemon::delta::record_observation(
                         &mut session,

@@ -90,7 +90,7 @@
         return;
       }
       this.__sent = true;
-      const result = native.fetch_request(this.__url, this.__headers);
+      const result = native.fetch_request(this.__url, this.__headers, "xhr");
       const self = this;
       Promise.resolve().then(function () {
         if (self.__aborted) return;

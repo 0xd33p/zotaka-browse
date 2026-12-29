@@ -2,9 +2,19 @@ use std::collections::BTreeMap;
 
 use zotaka_protocol::{Delta, DeltaChange};
 
+use crate::diagnostics::OBSERVE_REVISION_RETENTION;
 use crate::session::{PageBaseline, Session};
 
 const MAX_DELTA_ENTRIES: usize = 200;
+
+#[derive(Debug, Clone)]
+pub struct RevisionState {
+    pub revision: u64,
+    pub generation: u64,
+    pub url: String,
+    pub title: String,
+    pub tree: TreeLines,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TreeLines {
@@ -54,7 +64,10 @@ pub fn record_observation(
         }
         None => true,
     };
-    let bumped = state_changed || executed || session.baseline.is_none();
+    let bumped = state_changed
+        || executed
+        || session.baseline.is_none()
+        || !session.pending_events.is_empty();
     let revision = if bumped {
         session.revision + 1
     } else {
@@ -118,7 +131,47 @@ pub fn record_observation(
         }
     };
     session.revision = revision;
+    session.commit_pending_events(revision);
+    if bumped && let Some(baseline) = &session.baseline {
+        session.revision_history.push_back(RevisionState {
+            revision,
+            generation: baseline.generation,
+            url: baseline.url.clone(),
+            title: baseline.title.clone(),
+            tree: baseline.tree.clone(),
+        });
+        while session.revision_history.len() > OBSERVE_REVISION_RETENTION {
+            session.revision_history.pop_front();
+        }
+    }
     delta
+}
+
+pub fn delta_since(session: &Session, since: u64) -> Option<Delta> {
+    if since == session.revision {
+        return Some(Delta {
+            revision: session.revision,
+            previous_revision: Some(since),
+            added: Vec::new(),
+            removed: Vec::new(),
+            changed: Vec::new(),
+            truncated: false,
+        });
+    }
+    let old = session
+        .revision_history
+        .iter()
+        .find(|state| state.revision == since)?;
+    let baseline = session.baseline.as_ref()?;
+    let (added, removed, changed, truncated) = diff_trees(&old.tree, &baseline.tree);
+    Some(Delta {
+        revision: session.revision,
+        previous_revision: Some(since),
+        added,
+        removed,
+        changed,
+        truncated,
+    })
 }
 
 fn replace_baseline(

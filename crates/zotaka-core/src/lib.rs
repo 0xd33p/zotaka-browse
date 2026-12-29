@@ -4,6 +4,7 @@ pub mod dom;
 mod geometry;
 mod layout;
 pub mod page;
+mod read;
 mod refs;
 mod snapshot;
 

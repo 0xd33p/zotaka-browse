@@ -78,6 +78,12 @@ pub struct ProtocolError {
     pub retry_after: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<Box<ActResult>>,
+    #[serde(
+        default,
+        rename = "pendingRequests",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pending_requests: Option<Vec<String>>,
 }
 
 impl ProtocolError {
@@ -90,6 +96,7 @@ impl ProtocolError {
             generation: 0,
             retry_after: None,
             state: None,
+            pending_requests: None,
         }
     }
 
@@ -115,6 +122,11 @@ impl ProtocolError {
 
     pub fn state(mut self, state: ActResult) -> Self {
         self.state = Some(Box::new(state));
+        self
+    }
+
+    pub fn pending_requests(mut self, pending_requests: Vec<String>) -> Self {
+        self.pending_requests = Some(pending_requests);
         self
     }
 

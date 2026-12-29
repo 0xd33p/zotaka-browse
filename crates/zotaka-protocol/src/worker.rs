@@ -2,10 +2,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
+use crate::read::ReadExtract;
 use crate::request::SnapshotOptions;
 use crate::session::{SessionOp, SessionReply};
+use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 5;
+pub const WORKER_PROTOCOL_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -34,6 +36,14 @@ pub enum WorkerRequest {
         headers: Vec<(String, String)>,
         body: Vec<u8>,
         error: Option<String>,
+        pending: bool,
+    },
+    WaitStep {
+        check: WaitCheck,
+        deliveries: Vec<FetchDelivery>,
+    },
+    Read {
+        extract: ReadExtract,
     },
     SessionResult {
         request_id: u64,
@@ -76,6 +86,23 @@ pub enum WorkerResponse {
         request_id: u64,
         url: String,
         headers: Vec<(String, String)>,
+        kind: String,
+        defer: bool,
+    },
+    WaitStepped {
+        met: bool,
+        check_error: Option<String>,
+        url: String,
+        title: String,
+        generation: u64,
+        page_errors: Vec<PageError>,
+        console: Vec<ConsoleMessage>,
+    },
+    Read {
+        url: String,
+        title: String,
+        generation: u64,
+        content: String,
     },
     Session {
         request_id: u64,
@@ -111,4 +138,15 @@ pub struct WorkerStatus {
     pub isolate_slots: u32,
     pub threads: u32,
     pub page_create_us: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FetchDelivery {
+    pub request_id: u64,
+    pub url: String,
+    pub status: u16,
+    pub status_text: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    pub error: Option<String>,
 }

@@ -2,12 +2,12 @@ use zotaka_protocol::{
     ActResult, ErrorCode, ProtocolError, SnapshotOptions, WorkerRequest, WorkerResponse,
 };
 
-use super::PageErrors;
 use crate::daemon::Daemon;
 use crate::daemon::delta::record_observation;
+use crate::handlers::PageErrors;
 use crate::session::Session;
 
-pub(super) fn observe_state(
+pub(crate) fn observe_state(
     daemon: &Daemon,
     session_id: &str,
     session: &mut Session,
@@ -29,13 +29,18 @@ pub(super) fn observe_state(
             tree,
             next_ref,
             page_errors,
-            console: _,
+            console,
         } => {
             session.url = url.clone();
             session.title = title.clone();
             session.generation = generation;
             session.ref_floor = session.ref_floor.max(next_ref);
             errors.same_document(page_errors);
+            let at_ms = session.origin_ms();
+            let mut console_events = session
+                .diagnostics
+                .record_console(generation, &console, at_ms);
+            session.pending_events.append(&mut console_events);
             let delta = record_observation(session, &tree, generation, &url, &title, executed);
             let page_errors = errors.take_all();
             Ok(ActResult {
