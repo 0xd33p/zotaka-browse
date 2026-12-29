@@ -34,3 +34,9 @@ impl Session {
         self.host.title()
     }
 }
+
+impl Default for Session {
+    fn default() -> Self {
+        Self::new()
+    }
+}

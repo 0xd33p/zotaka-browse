@@ -1,47 +1,6 @@
 use crate::dom::{Dom, NodeId};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RoleKind {
-    Leaf,
-    TextContainer,
-    Container,
-    Transparent,
-    Label,
-    Skip,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct RoleInfo {
-    pub(crate) role: &'static str,
-    pub(crate) kind: RoleKind,
-    pub(crate) level: Option<u32>,
-}
-
-impl RoleInfo {
-    fn new(role: &'static str, kind: RoleKind) -> Self {
-        Self {
-            role,
-            kind,
-            level: None,
-        }
-    }
-
-    fn heading(level: u32) -> Self {
-        Self {
-            role: "heading",
-            kind: RoleKind::Leaf,
-            level: Some(level),
-        }
-    }
-
-    fn skip() -> Self {
-        Self::new("", RoleKind::Skip)
-    }
-
-    fn transparent() -> Self {
-        Self::new("", RoleKind::Transparent)
-    }
-}
+use super::{RoleInfo, RoleKind};
 
 pub(crate) fn is_interactive(role: &str) -> bool {
     matches!(
@@ -172,7 +131,13 @@ fn is_hidden(dom: &Dom, id: NodeId, local: &str) -> bool {
     false
 }
 
-pub(crate) fn is_inline_formatting(local: &str) -> bool {
+pub(crate) fn has_label_attribute(dom: &Dom, id: NodeId) -> bool {
+    dom.attribute(id, "aria-label")
+        .is_some_and(|value| !value.trim().is_empty())
+        || dom.has_attribute(id, "aria-labelledby")
+}
+
+fn is_inline_formatting(local: &str) -> bool {
     matches!(
         local,
         "strong"
@@ -203,115 +168,4 @@ pub(crate) fn has_semantic_children(dom: &Dom, id: NodeId) -> bool {
         let local = dom.local_name(child).unwrap_or_default();
         !is_inline_formatting(&local)
     })
-}
-
-pub(crate) fn accessible_name(dom: &Dom, id: NodeId, role: &str) -> String {
-    if let Some(name) = labelled_by(dom, id) {
-        return name;
-    }
-    if let Some(name) = dom.attribute(id, "aria-label") {
-        if !name.trim().is_empty() {
-            return name;
-        }
-    }
-    let local = dom.local_name(id).unwrap_or_default();
-    match role {
-        "img" => dom.attribute(id, "alt").unwrap_or_default(),
-        _ => match local.as_str() {
-            "input" => input_name(dom, id),
-            "textarea" => first_non_empty([
-                label_text(dom, id),
-                dom.attribute(id, "placeholder").unwrap_or_default(),
-                dom.attribute(id, "title").unwrap_or_default(),
-            ]),
-            "select" => label_text(dom, id),
-            "heading" | "link" | "button" | "paragraph" | "listitem" | "cell" | "columnheader"
-            | "term" | "definition" | "blockquote" | "caption" | "option" => dom.text_content(id),
-            "iframe" => dom
-                .attribute(id, "title")
-                .filter(|title| !title.trim().is_empty())
-                .unwrap_or_else(|| dom.attribute(id, "src").unwrap_or_default()),
-            _ => String::new(),
-        },
-    }
-}
-
-fn input_name(dom: &Dom, id: NodeId) -> String {
-    let input_type = dom
-        .attribute(id, "type")
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
-    match input_type.as_str() {
-        "submit" => dom
-            .attribute(id, "value")
-            .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| "Submit".to_owned()),
-        "reset" => dom
-            .attribute(id, "value")
-            .filter(|value| !value.trim().is_empty())
-            .unwrap_or_else(|| "Reset".to_owned()),
-        "button" => dom.attribute(id, "value").unwrap_or_default(),
-        "image" => first_non_empty([
-            dom.attribute(id, "alt").unwrap_or_default(),
-            dom.attribute(id, "value").unwrap_or_default(),
-        ]),
-        "checkbox" | "radio" => label_text(dom, id),
-        _ => first_non_empty([
-            label_text(dom, id),
-            dom.attribute(id, "placeholder").unwrap_or_default(),
-            dom.attribute(id, "title").unwrap_or_default(),
-            dom.attribute(id, "name").unwrap_or_default(),
-        ]),
-    }
-}
-
-fn labelled_by(dom: &Dom, id: NodeId) -> Option<String> {
-    let ids = dom.attribute(id, "aria-labelledby")?;
-    let parts: Vec<String> = ids
-        .split_whitespace()
-        .filter_map(|value| dom.find_by_id(value))
-        .map(|node| dom.text_content(node))
-        .filter(|text| !text.trim().is_empty())
-        .collect();
-    if parts.is_empty() {
-        None
-    } else {
-        Some(parts.join(" "))
-    }
-}
-
-fn has_label_attribute(dom: &Dom, id: NodeId) -> bool {
-    dom.attribute(id, "aria-label")
-        .is_some_and(|value| !value.trim().is_empty())
-        || dom.has_attribute(id, "aria-labelledby")
-}
-
-fn label_text(dom: &Dom, id: NodeId) -> String {
-    if let Some(input_id) = dom.attribute(id, "id")
-        && let Some(label) = dom.find_label_for(&input_id)
-    {
-        let text = dom.text_content(label);
-        if !text.trim().is_empty() {
-            return text;
-        }
-    }
-    let mut current = dom.parent(id);
-    while let Some(parent) = current {
-        if dom.local_name(parent).as_deref() == Some("label") {
-            let text = dom.text_content(parent);
-            if !text.trim().is_empty() {
-                return text;
-            }
-        }
-        current = dom.parent(parent);
-    }
-    String::new()
-}
-
-fn first_non_empty<const N: usize>(values: [String; N]) -> String {
-    values
-        .into_iter()
-        .find(|value| !value.trim().is_empty())
-        .unwrap_or_default()
 }

@@ -70,7 +70,11 @@ impl Page {
     }
 
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
-        let text = snapshot::render(&self.dom, options, &mut self.refs, &mut self.next_ref)?;
+        let tree = snapshot::render(&self.dom, options, &mut self.refs, &mut self.next_ref)?;
+        let text = format!(
+            "url: {}\ntitle: {}\ngeneration: {}\n{}",
+            self.url, self.title, self.generation, tree
+        );
         Ok(Snapshot {
             url: self.url.clone(),
             title: self.title.clone(),
