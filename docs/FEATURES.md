@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a static Snapshot through a per-session worker, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a static Snapshot through a per-session worker, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -46,7 +46,7 @@ Code: `zotaka-daemon`
 | --- | --- | --- | --- |
 | 🟡 | One worker per session | Open two sessions in parallel and inspect processes | Two worker processes, each one thread, each with its own cookie jar and one isolate slot per Page; the V8 isolate itself lands with the JS engine ticket |
 | ✅ | Warm spare | Start the daemon, open a session, time the first snapshot | A pre-spawned worker absorbs the session; `daemon.status` reports warm and cold starts separately |
-| ✅ | Sandbox | Inspect a worker under `cat /proc/PID/status` and `session.status` | Worker runs under user/PID/network namespaces + Landlock + seccomp-bpf; file open outside its empty allowlist and file/socket/exec syscalls are denied; spawning happens only in the daemon |
+| ✅ | Sandbox | Inspect a worker under `cat /proc/PID/status` and `session.status` | Worker runs under user/PID/network namespaces + Landlock + seccomp-bpf (or records Landlock+seccomp degradation where namespaces are unavailable); file open outside its empty allowlist and file/socket/exec syscalls are denied; spawning happens only in the daemon |
 | ✅ | Crash isolation | `kill -9` a worker mid-session | Daemon stays up; the session returns a typed retryable `worker_crashed` error; one retry respawns and succeeds |
 | ✅ | OOM handling | Run a page under cgroup `memory.max` and exceed it | Worker is OOM-killed (signal 9); daemon reports typed retryable `worker_crashed` with `retry_after`, no leaked worker or cgroup, retry succeeds |
 | ✅ | Quotas | Cap tabs per session, idle timeout, memory, disk | Exceeding tabs/disk returns typed retryable `quota_exceeded` with `retry_after` (OOM returns `worker_crashed` with `retry_after`); idle sessions are saved to state then reaped |
