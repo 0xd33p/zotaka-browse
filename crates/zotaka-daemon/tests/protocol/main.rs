@@ -8,6 +8,7 @@ mod module_errors;
 mod modules;
 mod quotas;
 mod sandbox;
+mod session_state;
 mod snapshot;
 mod styled;
 mod support;

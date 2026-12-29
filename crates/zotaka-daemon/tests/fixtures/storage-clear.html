@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Storage Clear</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        localStorage.clear();
+        sessionStorage.clear();
+        line("cleared=" + localStorage.length + ":" + sessionStorage.length);
+        document.title = "Storage Cleared";
+      })();
+    </script>
+  </body>
+</html>

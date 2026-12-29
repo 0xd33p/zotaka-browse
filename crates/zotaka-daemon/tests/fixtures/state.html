@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>State Loading</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        if (sessionStorage.getItem("reloaded") !== "1") {
+          sessionStorage.setItem("reloaded", "1");
+          localStorage.setItem("theme", "dark");
+          document.cookie = "client=one; Path=/";
+          history.pushState({ step: 2 }, "", "/state.html?step=2");
+          location.reload();
+        } else {
+          const state = history.state;
+          line("cookie=" + document.cookie);
+          line("local=" + localStorage.getItem("theme"));
+          line("session=" + sessionStorage.getItem("reloaded"));
+          line("href=" + location.href);
+          line("state=" + (state && state.step));
+          line("length=" + history.length);
+          document.title = "State Reloaded";
+        }
+      })();
+    </script>
+  </body>
+</html>

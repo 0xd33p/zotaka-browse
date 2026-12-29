@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cookie Edge Loading</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        document.cookie = "guard=hacked; Path=/";
+        document.cookie = "client=two; Path=/";
+        document.cookie = "temp=1; Path=/; Max-Age=0";
+        line("doc=" + document.cookie);
+        document.title = "Cookie Edge";
+      })();
+    </script>
+  </body>
+</html>

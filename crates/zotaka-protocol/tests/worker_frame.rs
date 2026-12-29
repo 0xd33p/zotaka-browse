@@ -26,6 +26,10 @@ fn worker_messages_round_trip_through_frames() {
             body: b"document.title = 'x'".to_vec(),
             error: None,
         },
+        WorkerRequest::SessionResult {
+            request_id: 8,
+            reply: zotaka_protocol::SessionReply::Text(Some("sid=1".to_owned())),
+        },
         WorkerRequest::Shutdown,
     ];
     for request in requests {
@@ -36,7 +40,7 @@ fn worker_messages_round_trip_through_frames() {
     }
     let responses = [
         WorkerResponse::Ready(zotaka_protocol::WorkerReady {
-            protocol_version: 3,
+            protocol_version: 4,
             threads: 3,
             isolate_slots: 1,
             landlock_abi: Some(4),
@@ -65,6 +69,7 @@ fn worker_messages_round_trip_through_frames() {
                 level: zotaka_protocol::ConsoleLevel::Log,
                 message: "hello".to_owned(),
             }],
+            reload: false,
         },
         WorkerResponse::Snapshot {
             url: "http://example.test/".to_owned(),
@@ -82,6 +87,15 @@ fn worker_messages_round_trip_through_frames() {
             request_id: 3,
             url: "http://example.test/app.js".to_owned(),
             headers: vec![("x-test".to_owned(), "alpha".to_owned())],
+        },
+        WorkerResponse::Session {
+            request_id: 4,
+            op: zotaka_protocol::SessionOp::StorageSet {
+                kind: zotaka_protocol::StorageKind::Local,
+                url: "http://example.test/".to_owned(),
+                key: "theme".to_owned(),
+                value: "dark".to_owned(),
+            },
         },
         WorkerResponse::Status(zotaka_protocol::WorkerStatus {
             tabs: 1,

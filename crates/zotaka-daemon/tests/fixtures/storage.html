@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Storage Loading</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        localStorage.setItem("alpha", "1");
+        localStorage.setItem("beta", "2");
+        line("len=" + localStorage.length);
+        line("alpha=" + localStorage.getItem("alpha"));
+        line("key0=" + localStorage.key(0));
+        localStorage.removeItem("alpha");
+        line("afterRemove=" + localStorage.getItem("alpha") + ":" + localStorage.length);
+        localStorage.gamma = "3";
+        line("prop=" + localStorage.gamma + ":" + localStorage.getItem("gamma"));
+        sessionStorage.setItem("tmp", "x");
+        line("session=" + sessionStorage.getItem("tmp"));
+        line("keys=" + Object.keys(localStorage).sort().join(","));
+        document.title = "Storage Done";
+      })();
+    </script>
+  </body>
+</html>
