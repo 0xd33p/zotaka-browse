@@ -1,0 +1,231 @@
+use std::sync::atomic::Ordering;
+
+use zotaka_protocol::{PageError, PageErrorKind};
+
+use super::{IsolateState, RunStatus, TimerRun, termination_error};
+use crate::host::{Host, HostGuard, SIGNAL_NONE, SIGNAL_TIMEOUT};
+
+macro_rules! capture_error {
+    ($tc:expr, $origin:expr, $compiled_ok:expr) => {{
+        let tc = $tc;
+        let kind = if $compiled_ok {
+            PageErrorKind::Exception
+        } else {
+            PageErrorKind::SyntaxError
+        };
+        let message = tc
+            .message()
+            .map(|message| message.get(tc).to_rust_string_lossy(tc))
+            .filter(|text: &String| !text.is_empty())
+            .or_else(|| {
+                tc.exception()
+                    .map(|exception| exception.to_rust_string_lossy(tc))
+            })
+            .unwrap_or_else(|| "script error".to_owned());
+        let mut source = None;
+        let mut line = None;
+        let mut column = None;
+        if let Some(message) = tc.message() {
+            if let Some(name) = message.get_script_resource_name(tc) {
+                let text = name.to_rust_string_lossy(tc);
+                if !text.is_empty() {
+                    source = Some(text);
+                }
+            }
+            line = message
+                .get_line_number(tc)
+                .and_then(|value| u32::try_from(value).ok());
+            column = u32::try_from(message.get_start_column()).ok();
+        }
+        if source.is_none() && !$origin.is_empty() {
+            source = Some($origin.to_owned());
+        }
+        PageError::new(kind, message).at(source, line, column)
+    }};
+}
+
+impl IsolateState {
+    pub fn run_script(&mut self, host: &Host, source: &str, origin_name: &str) -> RunStatus {
+        let guard = HostGuard::enter(host);
+        let status = {
+            v8::scope!(let scope, &mut self.isolate);
+            let context = v8::Local::new(scope, &self.context);
+            let scope = &mut v8::ContextScope::new(scope, context);
+            v8::tc_scope!(let tc, scope);
+            let source_string = v8::String::new(tc, source).expect("script source");
+            let origin_value: v8::Local<v8::Value> =
+                v8::String::new(tc, origin_name).expect("origin").into();
+            let origin = v8::ScriptOrigin::new(
+                tc,
+                origin_value,
+                0,
+                0,
+                false,
+                -1,
+                None,
+                false,
+                false,
+                false,
+                None,
+            );
+            let compiled = v8::Script::compile(tc, source_string, Some(&origin));
+            let compiled_ok = compiled.is_some();
+            if let Some(script) = compiled {
+                let _ = script.run(tc);
+            }
+            if tc.has_caught() || tc.has_terminated() {
+                let signal = host.signal.load(Ordering::SeqCst);
+                if tc.has_terminated() || signal != SIGNAL_NONE {
+                    let effective = if signal == SIGNAL_NONE {
+                        SIGNAL_TIMEOUT
+                    } else {
+                        signal
+                    };
+                    RunStatus::Terminated(effective)
+                } else {
+                    let error = capture_error!(tc, origin_name, compiled_ok);
+                    RunStatus::Exception(error)
+                }
+            } else {
+                RunStatus::Ok
+            }
+        };
+        drop(guard);
+        status
+    }
+
+    pub fn checkpoint(&mut self, host: &Host) -> Option<u8> {
+        let guard = HostGuard::enter(host);
+        self.isolate.perform_microtask_checkpoint();
+        let terminating = self.isolate.is_execution_terminating();
+        drop(guard);
+        if terminating {
+            let signal = host.signal.load(Ordering::SeqCst);
+            Some(if signal == SIGNAL_NONE {
+                SIGNAL_TIMEOUT
+            } else {
+                signal
+            })
+        } else {
+            let signal = host.signal.load(Ordering::SeqCst);
+            (signal != SIGNAL_NONE).then_some(signal)
+        }
+    }
+
+    pub fn next_timer_due(&mut self, host: &Host) -> Result<Option<f64>, PageError> {
+        let guard = HostGuard::enter(host);
+        let result = call_global(
+            &mut self.isolate,
+            &self.context,
+            "__zotakaNextTimerDue",
+            &[],
+            host,
+        );
+        drop(guard);
+        match result {
+            GlobalCall::Value(value) => {
+                let due = value.unwrap_or(-1.0);
+                Ok((due >= 0.0).then_some(due))
+            }
+            GlobalCall::Error(error) => Err(error),
+            GlobalCall::Terminated(signal) => Err(termination_error(signal, 0)),
+        }
+    }
+
+    pub fn fire_timer(&mut self, host: &Host, now: f64) -> TimerRun {
+        let guard = HostGuard::enter(host);
+        let result = {
+            v8::scope!(let scope, &mut self.isolate);
+            let context = v8::Local::new(scope, &self.context);
+            let scope = &mut v8::ContextScope::new(scope, context);
+            v8::tc_scope!(let tc, scope);
+            let global = context.global(tc);
+            let key = v8::String::new(tc, "__zotakaFireTimer").expect("fire key");
+            let function = global
+                .get(tc, key.into())
+                .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok());
+            let fired_value = function.and_then(|function| {
+                let now_value: v8::Local<v8::Value> = v8::Number::new(tc, now).into();
+                function.call(tc, global.into(), &[now_value])
+            });
+            if tc.has_caught() || tc.has_terminated() {
+                let signal = host.signal.load(Ordering::SeqCst);
+                if tc.has_terminated() || signal != SIGNAL_NONE {
+                    let effective = if signal == SIGNAL_NONE {
+                        SIGNAL_TIMEOUT
+                    } else {
+                        signal
+                    };
+                    TimerRun {
+                        fired: true,
+                        error: None,
+                        terminated: Some(effective),
+                    }
+                } else {
+                    TimerRun {
+                        fired: true,
+                        error: Some(capture_error!(tc, "__zotakaFireTimer", true)),
+                        terminated: None,
+                    }
+                }
+            } else {
+                let fired = fired_value.is_some_and(|value| value.boolean_value(tc));
+                TimerRun {
+                    fired,
+                    error: None,
+                    terminated: None,
+                }
+            }
+        };
+        drop(guard);
+        result
+    }
+}
+
+enum GlobalCall {
+    Value(Option<f64>),
+    Error(PageError),
+    Terminated(u8),
+}
+
+fn call_global(
+    isolate: &mut v8::OwnedIsolate,
+    context: &v8::Global<v8::Context>,
+    name: &str,
+    args: &[f64],
+    host: &Host,
+) -> GlobalCall {
+    v8::scope!(let scope, isolate);
+    let context = v8::Local::new(scope, context);
+    let scope = &mut v8::ContextScope::new(scope, context);
+    v8::tc_scope!(let tc, scope);
+    let global = context.global(tc);
+    let key = v8::String::new(tc, name).expect("global key");
+    let Some(function) = global
+        .get(tc, key.into())
+        .and_then(|value| v8::Local::<v8::Function>::try_from(value).ok())
+    else {
+        return GlobalCall::Error(PageError::new(
+            PageErrorKind::Exception,
+            format!("missing runtime function: {name}"),
+        ));
+    };
+    let values: Vec<v8::Local<v8::Value>> = args
+        .iter()
+        .map(|value| v8::Number::new(tc, *value).into())
+        .collect();
+    let result = function.call(tc, global.into(), &values);
+    if tc.has_caught() || tc.has_terminated() {
+        let signal = host.signal.load(Ordering::SeqCst);
+        if tc.has_terminated() || signal != SIGNAL_NONE {
+            let effective = if signal == SIGNAL_NONE {
+                SIGNAL_TIMEOUT
+            } else {
+                signal
+            };
+            return GlobalCall::Terminated(effective);
+        }
+        return GlobalCall::Error(capture_error!(tc, name, true));
+    }
+    GlobalCall::Value(result.and_then(|value| value.number_value(tc)))
+}

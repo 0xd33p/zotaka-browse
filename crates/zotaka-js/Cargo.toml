@@ -4,3 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[dependencies]
+url.workspace = true
+v8.workspace = true
+zotaka-core.workspace = true
+zotaka-protocol.workspace = true
+
+[build-dependencies]
+v8.workspace = true

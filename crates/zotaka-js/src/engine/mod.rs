@@ -1,0 +1,133 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use zotaka_core::Page;
+use zotaka_protocol::{ConsoleMessage, ErrorCode, PageError, ProtocolError, SnapshotOptions};
+
+use crate::host::Host;
+use crate::isolate::{IsolateState, termination_error};
+use crate::watchdog::Watchdog;
+
+mod scripts;
+mod timers;
+
+pub const MAX_EXTERNAL_SCRIPTS: usize = 16;
+pub const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_TIMER_FIRINGS: usize = 256;
+pub const TIMER_BUDGET_MS: u64 = 500;
+pub const DEFAULT_TIMEOUT_MS: u32 = 1000;
+pub const DEFAULT_HEAP_MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScriptSettings {
+    pub timeout_ms: u32,
+    pub heap_max_bytes: u64,
+}
+
+impl Default for ScriptSettings {
+    fn default() -> Self {
+        Self {
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+            heap_max_bytes: DEFAULT_HEAP_MAX_BYTES,
+        }
+    }
+}
+
+pub struct FetchedResource {
+    pub url: String,
+    pub body: Vec<u8>,
+}
+
+pub struct NavigateOutcome {
+    pub url: String,
+    pub title: String,
+    pub generation: u64,
+    pub page_errors: Vec<PageError>,
+    pub console: Vec<ConsoleMessage>,
+}
+
+pub struct SnapshotOutcome {
+    pub url: String,
+    pub title: String,
+    pub generation: u64,
+    pub text: String,
+    pub page_errors: Vec<PageError>,
+    pub console: Vec<ConsoleMessage>,
+}
+
+pub struct PageRuntime {
+    host: Box<Host>,
+    isolate: Option<IsolateState>,
+    heap_limit: u64,
+    watchdog: Arc<dyn Watchdog>,
+    settings: ScriptSettings,
+    page_create_us: Option<u32>,
+}
+
+impl PageRuntime {
+    pub fn new(page: Page, watchdog: Arc<dyn Watchdog>) -> Self {
+        Self {
+            host: Box::new(Host::new(page)),
+            isolate: None,
+            heap_limit: 0,
+            watchdog,
+            settings: ScriptSettings::default(),
+            page_create_us: None,
+        }
+    }
+
+    pub fn prepare(&mut self) -> Result<u32, String> {
+        self.ensure_isolate()
+    }
+
+    pub fn page_create_us(&self) -> Option<u32> {
+        self.page_create_us
+    }
+
+    pub fn snapshot_loaded(&self) -> bool {
+        self.host.snapshot_loaded.get()
+    }
+
+    pub fn snapshot(
+        &mut self,
+        options: &SnapshotOptions,
+    ) -> Result<SnapshotOutcome, ProtocolError> {
+        let snapshot = self.host.page.borrow_mut().snapshot(options)?;
+        Ok(SnapshotOutcome {
+            url: snapshot.url,
+            title: snapshot.title,
+            generation: snapshot.generation,
+            text: snapshot.text,
+            page_errors: self.host.page_errors(),
+            console: self.host.console_messages(),
+        })
+    }
+
+    fn ensure_isolate(&mut self) -> Result<u32, String> {
+        let heap_max = self.settings.heap_max_bytes;
+        if self.isolate.is_some() && self.heap_limit == heap_max {
+            return Ok(self.page_create_us.unwrap_or(0));
+        }
+        self.isolate = None;
+        let started = Instant::now();
+        let state = IsolateState::create(&self.host, heap_max)?;
+        let elapsed_us = started.elapsed().as_micros().min(u32::MAX as u128) as u32;
+        self.isolate = Some(state);
+        self.heap_limit = heap_max;
+        self.page_create_us = Some(elapsed_us.max(1));
+        Ok(elapsed_us.max(1))
+    }
+
+    fn handle_termination(&mut self, signal: u8) {
+        if let Some(state) = self.isolate.as_mut() {
+            state.cancel_termination();
+        }
+        self.isolate = None;
+        self.host
+            .record_error(termination_error(signal, self.settings.timeout_ms));
+    }
+}
+
+fn internal_error(message: String) -> ProtocolError {
+    ProtocolError::new(ErrorCode::Internal, message)
+}
