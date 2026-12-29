@@ -164,7 +164,7 @@ Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lef
 - WPT pass count tracked per commit, with the trend and failure classes published.
 - Differential harness: same URL → compare DOM text, accessibility tree, and layout boxes against a pinned Chromium.
 - `cargo-fuzz` on every byte-parsing surface (CSS, protocol, image decoders); `proptest` on serialisation round-trips; `rr` for intermittent failures.
-- Soak: 1000 sessions with no leaked workers or memory growth; worker death is retried once. The manual soak lives in `crates/zotaka-daemon/tests/soak.rs` (`#[ignore]`): `cargo test -p zotaka-daemon --test soak -- --ignored --nocapture`; it reports worker count, leftover cgroup leaves, tree PSS samples, and per-session worker PSS percentiles.
+- Soak: 1000 sessions with no leaked workers or memory growth; worker death yields a typed retryable error and a single client retry succeeds after respawn. The manual soak lives in `crates/zotaka-daemon/tests/soak/main.rs` (`#[ignore]`): `cargo test -p zotaka-daemon --test soak -- --ignored --nocapture`; it reports worker count, leftover cgroup leaves, tree PSS samples, and per-session worker PSS percentiles.
 - Acceptance criteria for every feature live in [FEATURES.md](FEATURES.md).
 
 ### Adding a feature
