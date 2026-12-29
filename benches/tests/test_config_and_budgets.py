@@ -23,7 +23,7 @@ class ConfigTest(unittest.TestCase):
     def test_capability_gaps_are_explicit(self):
         spa = config.fixture_by_name("spa")
         self.assertEqual(config.missing_capabilities("chrome-headless-shell", spa), [])
-        self.assertEqual(set(config.missing_capabilities("zotaka", spa)), {"js", "fetch"})
+        self.assertEqual(config.missing_capabilities("zotaka", spa), [])
         for name in ("static", "article", "form", "dom5000"):
             self.assertEqual(config.missing_capabilities("zotaka", config.fixture_by_name(name)), [])
         with self.assertRaises(ValueError):

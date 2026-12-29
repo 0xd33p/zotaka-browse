@@ -65,7 +65,7 @@ ENGINE_NAMES = ["chrome-headless-shell", "zotaka"]
 
 ENGINE_CAPABILITIES = {
     "chrome-headless-shell": {"js", "fetch", "css_layout", "forms"},
-    "zotaka": {"css_layout"},
+    "zotaka": {"js", "fetch", "css_layout"},
 }
 
 ENGINE_CAPABILITY_NOTES = {
@@ -77,8 +77,8 @@ ENGINE_CAPABILITY_NOTES = {
         "snapshot": "cdp:Accessibility.getFullAXTree",
     },
     "zotaka": {
-        "js": False,
-        "fetch": False,
+        "js": True,
+        "fetch": True,
         "css_layout": True,
         "forms": False,
         "snapshot": "protocol:snapshot",
