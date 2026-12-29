@@ -56,7 +56,7 @@ class ZotakaEngine:
             "capabilities": config.ENGINE_CAPABILITY_NOTES[self.name],
             "limitations": [
                 "no JavaScript engine yet (static HTML only)",
-                "no CSS cascade or layout yet",
+                "external link stylesheets are not fetched yet",
                 "actions limited to navigate",
                 "SPA fixture skipped until JavaScript and fetch land",
             ],
