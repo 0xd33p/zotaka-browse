@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with timers, typed page errors, a watchdog, and a heap cap, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with timers, layout APIs and observers, typed page errors, a watchdog, and a heap cap, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -15,11 +15,11 @@ Code: `zotaka-core`, `zotaka-js`, `zotaka-daemon`
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Static page snapshot | `zotaka open http://localhost:PORT/fixture.html`, then `zotaka snapshot` | Compact text tree of the accessibility tree with refs, URL, title, and a generation; no JS needed |
-| 🟡 | Styled page layout in snapshot | Open a styled fixture, take a snapshot | Snapshot shows computed color, font size, display, and layout boxes resolved from the cascade; `getComputedStyle` waits for layout APIs |
+| ✅ | Styled page layout in snapshot | Open a styled fixture, take a snapshot | Snapshot shows computed color, font size, display, and layout boxes resolved from the cascade; script `getComputedStyle` returns the same values |
 | ✅ | JS-mutated DOM | Open a fixture whose inline script rewrites the body and sets the title | Snapshot reflects the post-script DOM and title; inline and external `<script src>` run, with external scripts fetched through the daemon broker |
 | ✅ | Script timers, promises, and typed page errors | Open a fixture with `setTimeout`, a promise, `queueMicrotask`, and a throwing script | Microtasks run before timers in order; script errors appear as typed `pageErrors` JSON (`kind`, `message`, `source`, `line`, `column`) |
 | ✅ | JS watchdog and heap cap | Open a busy-loop fixture and an allocating fixture with `--script-timeout-ms` and `--js-heap-max-bytes` | Busy loop stops within the deadline with a typed `timeout` page error; heap exhaustion returns a typed `heap_limit` page error; the Worker stays alive (same PID, no worker crash) and the Page stays usable |
-| ❌ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame` | Each fires with real geometry; no `ResizeObserver is not defined`-class failure |
+| ✅ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, `matchMedia` | Each fires with real geometry; layout re-computes after style and DOM mutations; no `ResizeObserver is not defined`-class failure |
 | ❌ | ES modules and fetch | Open a fixture SPA that imports a module, fetches JSON, and renders a list | The list appears in the snapshot; module and fetch errors surface as page errors |
 | ❌ | Shadow DOM and MutationObserver | Open a fixture with a custom element and a MutationObserver-driven counter | Snapshot shows shadow content; observer callback ran once |
 | ❌ | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented; `find` returns matching nodes with context |
@@ -113,7 +113,7 @@ Code: repository root
 - [x] A styled fixture page exposes computed style and layout boxes to the snapshot.
 - [x] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
 - [x] Script timers, promises, and microtasks run in order; a busy-loop script is stopped by the watchdog within its deadline with the Page still usable; JS heap cap exhaustion returns a typed page error without crashing the Worker; the isolate loads from the startup snapshot and the bench records page creation time.
-- [ ] A fixture using `getBoundingClientRect`, `ResizeObserver`, `IntersectionObserver`, and `rAF` runs without API errors.
+- [x] A fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, and `matchMedia` runs without API errors and reports layout changes after style and DOM mutations.
 - [ ] A fetch-driven SPA fixture renders its list; ESM imports resolve.
 - [ ] Refs from an earlier generation fail with `stale_ref`; a fresh snapshot's refs act correctly.
 - [ ] An `act` batch fills a form and submits; the result carries delta, URL, title, settle, and pending requests.
