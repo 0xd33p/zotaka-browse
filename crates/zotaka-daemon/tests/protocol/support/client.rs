@@ -100,3 +100,14 @@ pub fn refs_in(snapshot: &str) -> HashSet<u64> {
     }
     refs
 }
+
+pub fn act_result(daemon: &DaemonProcess, session: &str, ops: Value) -> ActResult {
+    daemon
+        .request(&Request::new(
+            verbs::ACT,
+            Some(session.to_owned()),
+            serde_json::json!({ "ops": ops }),
+        ))
+        .into_result::<ActResult>()
+        .expect("act result")
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Wait Fixture</title>
+  </head>
+  <body>
+    <h1>Wait Fixture</h1>
+    <p id="status">idle</p>
+    <p id="temp">Transient note</p>
+    <div id="root"></div>
+    <script>
+      (function () {
+        setTimeout(function () {
+          const node = document.createElement("div");
+          node.id = "late";
+          node.textContent = "Delayed target";
+          document.getElementById("root").appendChild(node);
+        }, 520);
+        setTimeout(function () {
+          document.getElementById("status").textContent = "Ready now";
+        }, 560);
+        setTimeout(function () {
+          window.__ready = true;
+          const marker = document.createElement("p");
+          marker.id = "state-marker";
+          marker.textContent = "state ready";
+          document.getElementById("root").appendChild(marker);
+        }, 600);
+        setTimeout(function () {
+          const temp = document.getElementById("temp");
+          if (temp) temp.parentNode.removeChild(temp);
+        }, 700);
+      })();
+    </script>
+  </body>
+</html>

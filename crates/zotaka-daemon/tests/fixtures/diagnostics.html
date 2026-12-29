@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Diagnostics Fixture</title>
+  </head>
+  <body>
+    <h1>Diagnostics</h1>
+    <script src="/external-script.js"></script>
+    <script>
+      console.log("log-entry");
+      console.info("info-entry");
+      console.warn("warn-entry");
+      console.error("error-entry");
+      fetch("/slow")
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function () {
+          return fetch("/fetch-data.json");
+        })
+        .then(function (response) {
+          return response.json();
+        });
+    </script>
+  </body>
+</html>

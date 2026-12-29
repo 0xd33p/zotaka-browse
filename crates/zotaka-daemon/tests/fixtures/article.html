@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Article Fixture</title>
+  </head>
+  <body>
+    <header>
+      <h1>Article Heading</h1>
+      <p>By <strong>Zotaka</strong> maintainers</p>
+    </header>
+    <main>
+      <article>
+        <h2 id="one">Section One</h2>
+        <p>First paragraph with <a href="/docs">a link</a> and <em>emphasis</em> and <code>inline()</code>.</p>
+        <ul>
+          <li>First point</li>
+          <li>Second point</li>
+        </ul>
+        <blockquote><p>A quoted line.</p></blockquote>
+        <pre><code>fixture.example(1)</code></pre>
+        <p hidden>Hidden paragraph</p>
+        <p style="display:none">Display none paragraph</p>
+        <script>console.log("script should not appear");</script>
+        <img src="/logo.svg" alt="Zotaka logo">
+      </article>
+    </main>
+    <footer>
+      <p>End of article.</p>
+    </footer>
+  </body>
+</html>
