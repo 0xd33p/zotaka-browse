@@ -133,6 +133,42 @@ impl Page {
         Some(geometry::style_properties(style, layout_box))
     }
 
+    pub fn read_markdown(&mut self) -> String {
+        self.ensure_render();
+        let cache = self.render.as_ref().expect("render cache");
+        crate::read::markdown(&self.dom, &cache.styles)
+    }
+
+    pub fn read_text(&mut self) -> String {
+        self.ensure_render();
+        let cache = self.render.as_ref().expect("render cache");
+        crate::read::visible_text(&self.dom, &cache.styles)
+    }
+
+    pub fn select_visible(&mut self, selector: &str) -> Result<bool, String> {
+        self.ensure_render();
+        let matches = self.dom.query_selector_all(self.dom.document(), selector)?;
+        let cache = self.render.as_ref().expect("render cache");
+        Ok(matches.into_iter().any(|id| {
+            !crate::read::is_hidden(&self.dom, &cache.styles, id)
+                && cache
+                    .layout
+                    .boxes
+                    .get(&id)
+                    .is_some_and(|layout| layout.width > 0.0 && layout.height > 0.0)
+        }))
+    }
+
+    pub fn visible_text_contains(&mut self, needle: &str) -> bool {
+        let target = needle.split_whitespace().collect::<Vec<_>>().join(" ");
+        if target.is_empty() {
+            return false;
+        }
+        let text = self.read_text();
+        let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        collapsed.contains(&target)
+    }
+
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
         self.ensure_render();
         let cache = self.render.as_ref().expect("render cache");

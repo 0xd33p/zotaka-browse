@@ -8,6 +8,8 @@ pub(crate) mod errors;
 mod exec;
 mod modules;
 
+pub use exec::{FetchResolveRun, TruthyRun};
+
 use crate::bindings;
 use crate::host::{Host, HostGuard, SIGNAL_HEAP, SIGNAL_NONE};
 

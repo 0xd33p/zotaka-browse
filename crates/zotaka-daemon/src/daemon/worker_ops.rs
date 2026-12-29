@@ -4,9 +4,11 @@ use std::time::Instant;
 use zotaka_protocol::{ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
 
 use super::Daemon;
-use super::bridge::{apply_session_op, fetch_subresource};
+use super::bridge::{FetchContext, apply_session_op, fetch_subresource};
+use super::deferred::DeferredFetches;
 use crate::session::{Session, StartKind};
-use crate::worker::{BridgeCall, BridgeReply, WorkerCallError, WorkerHandle};
+use crate::state::same_site;
+use crate::worker::{BridgeCall, BridgeReply, FetchReply, WorkerCallError, WorkerHandle};
 
 impl Daemon {
     pub(crate) fn ensure_worker(&self, session: &mut Session) -> Result<(), ProtocolError> {
@@ -63,6 +65,16 @@ impl Daemon {
         session: &mut Session,
         request: &WorkerRequest,
     ) -> Result<WorkerResponse, ProtocolError> {
+        self.worker_call_with_deferred(session_id, session, request, None)
+    }
+
+    pub(crate) fn worker_call_with_deferred(
+        &self,
+        session_id: &str,
+        session: &mut Session,
+        request: &WorkerRequest,
+        mut deferred: Option<&mut DeferredFetches>,
+    ) -> Result<WorkerResponse, ProtocolError> {
         let generation_before = session.generation;
         self.ensure_worker(session)
             .map_err(|error| error.with_context(Some(session_id), generation_before))?;
@@ -73,6 +85,9 @@ impl Daemon {
                 disk_bytes,
                 url: page_url,
                 activity,
+                diagnostics,
+                pending_events,
+                created_at: session_created,
                 ..
             } = &mut *session;
             let Some(worker) = worker_slot.as_mut() else {
@@ -80,17 +95,47 @@ impl Daemon {
                     .with_context(Some(session_id), generation_before));
             };
             let disk_max_bytes = self.config.disk_max_bytes;
+            let origin = *session_created;
             let mut bridge = |call: BridgeCall| -> BridgeReply {
                 match call {
-                    BridgeCall::Fetch { url, headers } => BridgeReply::Fetch(fetch_subresource(
-                        &mut *state,
-                        disk_bytes,
-                        disk_max_bytes,
-                        &mut *activity,
-                        &*page_url,
-                        &url,
-                        &headers,
-                    )),
+                    BridgeCall::Fetch {
+                        request_id,
+                        url,
+                        headers,
+                        kind,
+                        defer,
+                    } => {
+                        if defer && let Some(deferred) = deferred.as_deref_mut() {
+                            let same_site_request =
+                                !page_url.is_empty() && same_site(page_url, &url);
+                            let cookie_header = state.cookie_header(&url, false, same_site_request);
+                            let activity_id = activity.begin(&url);
+                            deferred.spawn(
+                                request_id,
+                                activity_id,
+                                url,
+                                kind,
+                                Instant::now(),
+                                cookie_header,
+                                headers,
+                            );
+                            return BridgeReply::Fetch(FetchReply::Pending);
+                        }
+                        let mut context = FetchContext {
+                            state: &mut *state,
+                            disk_bytes: &mut *disk_bytes,
+                            disk_max_bytes,
+                            activity: &mut *activity,
+                            diagnostics: &mut *diagnostics,
+                            pending_events: &mut *pending_events,
+                            page_url: &*page_url,
+                            origin,
+                        };
+                        match fetch_subresource(&mut context, &url, &headers, &kind) {
+                            Ok(resource) => BridgeReply::Fetch(FetchReply::Ready(resource)),
+                            Err(message) => BridgeReply::Fetch(FetchReply::Failed(message)),
+                        }
+                    }
                     BridgeCall::Session(op) => {
                         let reply = apply_session_op(&mut *state, &mut *page_url, op);
                         BridgeReply::Session(reply)

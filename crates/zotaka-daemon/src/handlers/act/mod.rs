@@ -1,46 +1,17 @@
 mod action;
 mod navigate;
-mod observe;
+pub(crate) mod observe;
 
 use std::sync::Mutex;
 
 use serde_json::json;
 use zotaka_protocol::{
-    ActParams, ActResult, ActionRequest, ErrorCode, PageError, ProtocolError, Request, Response,
+    ActParams, ActResult, ActionRequest, ErrorCode, ProtocolError, Request, Response, SessionEvent,
 };
 
 use crate::daemon::{Daemon, lock_session, parse_params};
+use crate::handlers::PageErrors;
 use crate::session::Session;
-
-pub(crate) struct PageErrors {
-    accumulated: Vec<PageError>,
-    current: Vec<PageError>,
-}
-
-impl PageErrors {
-    fn new() -> Self {
-        Self {
-            accumulated: Vec::new(),
-            current: Vec::new(),
-        }
-    }
-
-    pub(crate) fn same_document(&mut self, errors: Vec<PageError>) {
-        self.current = errors;
-    }
-
-    pub(crate) fn navigated(&mut self, errors: Vec<PageError>) {
-        let previous = std::mem::take(&mut self.current);
-        self.accumulated.extend(previous);
-        self.current = errors;
-    }
-
-    pub(crate) fn take_all(&mut self) -> Vec<PageError> {
-        let mut all = std::mem::take(&mut self.accumulated);
-        all.append(&mut self.current);
-        all
-    }
-}
 
 impl Daemon {
     pub fn handle_act(&self, request: Request) -> Response {
@@ -193,12 +164,33 @@ fn apply_action_step(
     action: ActionRequest,
     errors: &mut PageErrors,
 ) -> Result<action::ActionOutcome, ProtocolError> {
-    if action.op == "navigate" {
-        navigate::apply_navigate(daemon, session_id, session, action, errors)?;
-        return Ok(action::ActionOutcome {
-            navigation: None,
-            reload: false,
-        });
+    let op = action.op.clone();
+    let reference = action.reference.clone();
+    let outcome = if action.op == "navigate" {
+        navigate::apply_navigate(daemon, session_id, session, action, errors).map(|()| {
+            action::ActionOutcome {
+                navigation: None,
+                reload: false,
+            }
+        })
+    } else {
+        action::apply_action(daemon, session_id, session, action, errors)
+    };
+    match &outcome {
+        Ok(_) => session.pending_events.push(SessionEvent::Action {
+            revision: 0,
+            op,
+            reference,
+            ok: true,
+            error: None,
+        }),
+        Err(error) => session.pending_events.push(SessionEvent::Action {
+            revision: 0,
+            op,
+            reference,
+            ok: false,
+            error: Some(format!("{}: {}", error.code, error.message)),
+        }),
     }
-    action::apply_action(daemon, session_id, session, action, errors)
+    outcome
 }

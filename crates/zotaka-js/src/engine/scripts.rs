@@ -5,7 +5,7 @@ use super::{
     MAX_EXTERNAL_SCRIPTS, NavigateOutcome, PageRuntime, ScriptSettings, internal_error,
     validate_script_resource,
 };
-use crate::host::{FetchBridge, FetchedResource, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, FetchedResource, SessionBridge};
 
 impl PageRuntime {
     pub fn load_and_run<F>(
@@ -18,24 +18,16 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
+        let mut adapted =
+            |url: &str, headers: &[(String, String)], _kind: &str, _defer: bool| match fetch(
+                url, headers,
+            ) {
+                Ok(resource) => FetchOutcome::Ready(resource),
+                Err(message) => FetchOutcome::Failed(message),
+            };
         let mut no_session =
             |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
-        self.load_and_run_with_session(url, body, settings, fetch, &mut no_session)
-    }
-
-    pub fn load_and_run_with_session<F, S>(
-        &mut self,
-        url: &str,
-        body: &[u8],
-        settings: ScriptSettings,
-        fetch: &mut F,
-        session: &mut S,
-    ) -> Result<NavigateOutcome, ProtocolError>
-    where
-        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
-        S: FnMut(SessionOp) -> SessionReply,
-    {
-        self.load_and_run_seeded_with_session(url, body, settings, 0, fetch, session)
+        self.load_and_run_seeded_with_session(url, body, settings, 0, &mut adapted, &mut no_session)
     }
 
     pub fn load_and_run_seeded_with_session<F, S>(
@@ -48,7 +40,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<NavigateOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.settings = settings;
@@ -105,7 +97,7 @@ impl PageRuntime {
                             continue;
                         }
                     };
-                    let fetched = match self.host.fetch_resource(&resolved, &[]) {
+                    let fetched = match self.host.fetch_resource(&resolved, &[], "script") {
                         Ok(fetched) => fetched,
                         Err(error) => {
                             self.host.record_network_error(error, resolved);

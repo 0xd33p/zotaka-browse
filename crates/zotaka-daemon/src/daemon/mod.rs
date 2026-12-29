@@ -1,4 +1,5 @@
 mod bridge;
+pub(crate) mod deferred;
 pub mod delta;
 mod reap;
 mod worker_ops;
@@ -105,14 +106,32 @@ impl Daemon {
                 response: self.handle_act(request),
                 shutdown: false,
             },
-            verbs::WAIT | verbs::OBSERVE | verbs::READ => DispatchOutcome {
-                response: Response::failure(
-                    ProtocolError::new(
-                        ErrorCode::Unsupported,
-                        format!("verb is not implemented yet: {}", request.verb),
-                    )
-                    .with_context(request.session.as_deref(), 0),
-                ),
+            verbs::WAIT => DispatchOutcome {
+                response: self.handle_wait(request),
+                shutdown: false,
+            },
+            verbs::OBSERVE => DispatchOutcome {
+                response: self.handle_observe(request),
+                shutdown: false,
+            },
+            verbs::READ => DispatchOutcome {
+                response: self.handle_read(request),
+                shutdown: false,
+            },
+            verbs::FIND => DispatchOutcome {
+                response: self.handle_find(request),
+                shutdown: false,
+            },
+            verbs::CONSOLE => DispatchOutcome {
+                response: self.handle_console(request),
+                shutdown: false,
+            },
+            verbs::NETWORK => DispatchOutcome {
+                response: self.handle_network(request),
+                shutdown: false,
+            },
+            verbs::DOWNLOAD => DispatchOutcome {
+                response: self.handle_download(request),
                 shutdown: false,
             },
             verbs::DAEMON_STATUS => DispatchOutcome {

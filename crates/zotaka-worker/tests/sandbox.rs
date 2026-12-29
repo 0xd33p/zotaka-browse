@@ -68,7 +68,7 @@ impl WorkerUnderTest {
 #[test]
 fn worker_process_applies_landlock_seccomp_and_confines_all_threads() {
     let worker = start_worker();
-    assert_eq!(worker.ready.protocol_version, 5);
+    assert_eq!(worker.ready.protocol_version, 6);
     assert_eq!(worker.ready.threads, 3);
     assert_eq!(worker.ready.isolate_slots, 1);
     assert!(worker.ready.js_snapshot_bytes > 0);

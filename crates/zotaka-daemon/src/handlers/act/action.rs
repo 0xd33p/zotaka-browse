@@ -1,7 +1,7 @@
 use zotaka_protocol::{ActionRequest, ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
 
-use super::PageErrors;
 use crate::daemon::Daemon;
+use crate::handlers::PageErrors;
 use crate::session::Session;
 
 pub(super) struct ActionOutcome {

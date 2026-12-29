@@ -12,6 +12,9 @@ use crate::daemon::ensure_daemon;
 use crate::session_file::{read_last_session, write_last_session};
 
 mod act;
+mod content;
+mod diagnostics;
+mod requests;
 mod session_state;
 
 pub struct CommandOutput {
@@ -25,6 +28,38 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
         Command::Open { url, session } => open(&socket_path, &url, session),
         Command::Snapshot { session } => snapshot(&socket_path, session),
         Command::Act { ops, session } => act::act(&socket_path, &ops, session),
+        Command::Wait {
+            selector,
+            text,
+            text_gone,
+            state,
+            network_quiet,
+            timeout_ms,
+            session,
+        } => requests::wait(
+            &socket_path,
+            requests::WaitFlags {
+                selector,
+                text,
+                text_gone,
+                state,
+                network_quiet,
+                timeout_ms,
+                session,
+            },
+        ),
+        Command::Observe { since, session } => requests::observe(&socket_path, since, session),
+        Command::Read { extract, session } => content::read(&socket_path, extract, session),
+        Command::Find {
+            query,
+            role,
+            max,
+            context,
+            session,
+        } => content::find(&socket_path, query, role, max, context, session),
+        Command::Console { session } => diagnostics::console(&socket_path, session),
+        Command::Network { session } => diagnostics::network(&socket_path, session),
+        Command::Download { session } => diagnostics::download(&socket_path, session),
         Command::Cookies { session } => session_state::cookies(&socket_path, session),
         Command::Storage { session } => session_state::storage(&socket_path, session),
         Command::DaemonStop => stop(&socket_path),
@@ -66,6 +101,27 @@ fn resolve_session(socket_path: &Path, session: Option<String>) -> Result<String
             )
         }),
     }
+}
+
+pub(super) fn session_client(
+    socket_path: &Path,
+    session: Option<String>,
+) -> Result<(String, Client), ProtocolError> {
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    Ok((session_id, Client::new(socket_path.to_path_buf())))
+}
+
+pub(super) fn encode_result<T: serde::Serialize>(
+    result: &T,
+    label: &str,
+) -> Result<serde_json::Value, ProtocolError> {
+    serde_json::to_value(result).map_err(|error| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            format!("failed to encode {label}: {error}"),
+        )
+    })
 }
 
 fn snapshot_with_client(

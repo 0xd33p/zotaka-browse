@@ -1,11 +1,15 @@
+use std::time::Instant;
+
 use serde_json::Value;
 use url::Url;
-use zotaka_protocol::{ActionRequest, ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
+use zotaka_protocol::{
+    ActionRequest, ErrorCode, ProtocolError, SessionEvent, WorkerRequest, WorkerResponse,
+};
 
-use super::PageErrors;
 use crate::daemon::Daemon;
 use crate::fetch;
-use crate::session::Session;
+use crate::handlers::PageErrors;
+use crate::session::{NetworkCall, Session};
 use crate::state::same_site;
 
 pub(super) fn apply_navigate(
@@ -45,11 +49,44 @@ pub(super) fn apply_navigate(
             .state
             .cookie_header(&fetch_url, true, same_site_request);
         let request_id = session.activity.begin(&fetch_url);
+        let started = Instant::now();
         let fetched = fetch::fetch(&fetch_url, cookie_header.as_deref());
         session.activity.finish(request_id);
-        let fetched = fetched?;
+        let fetched = match fetched {
+            Ok(fetched) => {
+                session.record_network(NetworkCall {
+                    method: "GET",
+                    kind: "document",
+                    url: &fetched.url,
+                    started,
+                    status: fetched.status,
+                    bytes: fetched.body.len() as u64,
+                    error: None,
+                });
+                fetched
+            }
+            Err(error) => {
+                session.record_network(NetworkCall {
+                    method: "GET",
+                    kind: "document",
+                    url: &fetch_url,
+                    started,
+                    status: 0,
+                    bytes: 0,
+                    error: Some(error.message.clone()),
+                });
+                return Err(error);
+            }
+        };
         let final_url = preserve_fragment(&fetch_url, &fetched.url);
         let body_len = fetched.body.len() as u64;
+        if let Some(filename) = fetch::attachment_filename(&fetched.headers, &final_url) {
+            for header in &fetched.set_cookies {
+                session.state.cookies.apply_set_cookie(header, &final_url);
+            }
+            session.record_download(&final_url, filename, fetched.status, body_len, started);
+            return Ok(());
+        }
         if daemon.config.disk_max_bytes > 0
             && session.disk_bytes.saturating_add(body_len) > daemon.config.disk_max_bytes
         {
@@ -87,13 +124,24 @@ pub(super) fn apply_navigate(
                 title,
                 generation,
                 page_errors,
-                console: _,
+                console,
                 reload: reload_requested,
             } => {
                 session.url = url.clone();
-                session.title = title;
+                session.title = title.clone();
                 session.generation = generation;
                 errors.navigated(page_errors);
+                let at_ms = session.origin_ms();
+                let mut console_events = session
+                    .diagnostics
+                    .record_console(generation, &console, at_ms);
+                session.pending_events.append(&mut console_events);
+                session.pending_events.push(SessionEvent::Navigation {
+                    revision: 0,
+                    url: url.clone(),
+                    title: title.clone(),
+                    generation,
+                });
                 session.disk_bytes = session.disk_bytes.saturating_add(body_len);
                 if reload_requested && reload_budget > 0 {
                     reload_budget -= 1;

@@ -1,22 +1,34 @@
 pub mod act;
+pub mod diagnostics;
 pub mod error;
+pub mod find;
 pub mod headers;
+pub mod observe;
 pub mod page;
+pub mod read;
 pub mod request;
 pub mod response;
 pub mod session;
 pub mod snapshot;
 pub mod socket;
 pub mod verbs;
+pub mod wait;
 pub mod worker;
 pub mod worker_frame;
 
 pub use act::{ActParams, ActResult, ActionRequest, Delta, DeltaChange};
+pub use diagnostics::{
+    ConsoleEntry, ConsoleResult, DownloadRecord, DownloadResult, NetworkRequest, NetworkResult,
+};
 pub use error::{ErrorCode, ProtocolError};
+pub use find::{FindMatch, FindParams, FindResult};
 pub use headers::sanitize_request_headers;
+pub use observe::{ObserveParams, ObserveResult, SessionEvent};
 pub use page::{ConsoleLevel, ConsoleMessage, PageError, PageErrorKind};
+pub use read::{ReadExtract, ReadParams, ReadResult};
 pub use request::{Request, SnapshotOptions};
 pub use response::Response;
 pub use session::{CookieInfo, CookiesResult, SessionOp, SessionReply, StorageKind, StorageResult};
-pub use snapshot::SnapshotResult;
-pub use worker::{WorkerReady, WorkerRequest, WorkerResponse, WorkerStatus};
+pub use snapshot::{SnapshotResult, is_known_role};
+pub use wait::{WaitCheck, WaitCondition, WaitParams, WaitResult};
+pub use worker::{FetchDelivery, WorkerReady, WorkerRequest, WorkerResponse, WorkerStatus};

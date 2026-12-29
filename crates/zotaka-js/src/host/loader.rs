@@ -15,6 +15,12 @@ pub struct FetchedResource {
     pub body: Vec<u8>,
 }
 
+pub enum FetchOutcome {
+    Ready(FetchedResource),
+    Pending(u64),
+    Failed(String),
+}
+
 #[derive(Clone, Copy)]
 pub struct SessionBridge {
     data: *mut (),
@@ -53,13 +59,12 @@ pub struct FetchBridge {
     function: FetchCall,
 }
 
-pub type FetchCall =
-    unsafe fn(*mut (), &str, &[(String, String)]) -> Result<FetchedResource, String>;
+pub type FetchCall = unsafe fn(*mut (), &str, &[(String, String)], &str, bool) -> FetchOutcome;
 
 impl FetchBridge {
     pub fn new<F>(fetch: &mut F) -> Self
     where
-        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
     {
         Self {
             data: fetch as *mut F as *mut (),
@@ -71,8 +76,10 @@ impl FetchBridge {
         &self,
         url: &str,
         headers: &[(String, String)],
-    ) -> Result<FetchedResource, String> {
-        unsafe { (self.function)(self.data, url, headers) }
+        kind: &str,
+        defer: bool,
+    ) -> FetchOutcome {
+        unsafe { (self.function)(self.data, url, headers, kind, defer) }
     }
 }
 
@@ -80,12 +87,14 @@ unsafe fn call_fetch<F>(
     data: *mut (),
     url: &str,
     headers: &[(String, String)],
-) -> Result<FetchedResource, String>
+    kind: &str,
+    defer: bool,
+) -> FetchOutcome
 where
-    F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+    F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
 {
     let fetch = unsafe { &mut *(data as *mut F) };
-    fetch(url, headers)
+    fetch(url, headers, kind, defer)
 }
 
 #[derive(Default)]

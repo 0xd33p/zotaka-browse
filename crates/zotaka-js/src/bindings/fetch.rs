@@ -1,7 +1,7 @@
 use v8::{FunctionCallbackArguments, ReturnValue, Value};
 
 use super::string_arg;
-use crate::host::with_host;
+use crate::host::{FetchOutcome, with_host};
 use crate::isolate::errors::{set_bool_property, set_string_property};
 
 pub(super) fn fetch_request(
@@ -11,10 +11,22 @@ pub(super) fn fetch_request(
 ) {
     let url = string_arg(scope, &args, 0);
     let headers = parse_headers(scope, &args);
-    let result = with_host(|host| host.web_fetch(&url, &headers));
+    let kind_arg = args.get(2);
+    let kind = if kind_arg.is_string() {
+        kind_arg.to_rust_string_lossy(scope)
+    } else {
+        "fetch".to_owned()
+    };
+    let result = with_host(|host| host.web_fetch(&url, &headers, &kind));
     let object = v8::Object::new(scope);
     match result {
-        Ok(resource) => {
+        FetchOutcome::Pending(request_id) => {
+            set_bool_property(scope, object, "pending", true);
+            let id_key = v8::String::new(scope, "id").expect("id key");
+            let id = v8::Number::new(scope, request_id as f64);
+            let _ = object.create_data_property(scope, id_key.into(), id.into());
+        }
+        FetchOutcome::Ready(resource) => {
             set_bool_property(scope, object, "failed", false);
             set_string_property(scope, object, "url", &resource.url);
             let status_key = v8::String::new(scope, "status").expect("status key");
@@ -39,7 +51,7 @@ pub(super) fn fetch_request(
             let headers_key = v8::String::new(scope, "headers").expect("headers key");
             let _ = object.create_data_property(scope, headers_key.into(), headers_array.into());
         }
-        Err(message) => {
+        FetchOutcome::Failed(message) => {
             set_bool_property(scope, object, "failed", true);
             set_string_property(scope, object, "error", &message);
         }
