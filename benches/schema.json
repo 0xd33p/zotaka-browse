@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/0xd33p/zotaka-browse/benches/schema.json",
+  "title": "Zotaka benchmark result document",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "harness",
+    "generated_at",
+    "machine",
+    "config",
+    "fixtures",
+    "engines",
+    "results"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "harness": { "const": "zotaka-bench" },
+    "generated_at": { "type": "string" },
+    "output_file": { "type": ["string", "null"] },
+    "machine": {
+      "type": "object",
+      "required": [
+        "hostname",
+        "cpu_model",
+        "logical_cpus",
+        "memory_bytes",
+        "kernel_release",
+        "distro",
+        "architecture",
+        "timestamp_utc",
+        "page_cache_methods",
+        "engines"
+      ],
+      "properties": {
+        "cpu_model": { "type": "string" },
+        "logical_cpus": { "type": "integer", "minimum": 1 },
+        "physical_cores": { "type": ["integer", "null"] },
+        "memory_bytes": { "type": "integer", "minimum": 0 },
+        "page_size_bytes": { "type": "integer", "minimum": 1 },
+        "kernel_release": { "type": "string" },
+        "distro": { "type": "string" },
+        "architecture": { "type": "string" },
+        "timestamp_utc": { "type": "string" },
+        "page_cache_methods": {
+          "type": "object",
+          "required": ["cold", "warm", "cold_available"],
+          "properties": {
+            "cold": { "enum": ["drop_caches", "posix_fadvise_dontneed"] },
+            "warm": { "const": "read_preload" },
+            "cold_available": { "type": "boolean" }
+          }
+        },
+        "engines": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "runs",
+        "fixtures",
+        "engines",
+        "series",
+        "pss_method",
+        "pss_sampling_interval_ms",
+        "page_cache",
+        "fixture_server",
+        "network_conditions"
+      ],
+      "properties": {
+        "runs": { "type": "integer", "minimum": 1 },
+        "throughput_pages_per_round": { "type": "integer", "minimum": 1 },
+        "throughput_concurrency": { "type": "integer", "minimum": 1 },
+        "pss_method": { "const": "smaps_rollup" },
+        "pss_sampling_interval_ms": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "series": {
+          "type": "array",
+          "items": { "enum": ["cold_cache", "warm_cache"] }
+        }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "path", "requires"],
+        "properties": {
+          "name": { "type": "string" },
+          "path": { "type": "string" },
+          "requires": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "engines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "available", "capabilities"],
+        "properties": {
+          "name": { "enum": ["chrome-headless-shell", "zotaka"] },
+          "available": { "type": "boolean" }
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "engine",
+          "fixture",
+          "series",
+          "status",
+          "reason",
+          "missing_capabilities",
+          "samples",
+          "throughput_rounds",
+          "metrics",
+          "conditions"
+        ],
+        "properties": {
+          "engine": { "enum": ["chrome-headless-shell", "zotaka"] },
+          "fixture": { "enum": ["static", "article", "spa", "form", "dom5000"] },
+          "series": { "enum": ["cold_cache", "warm_cache"] },
+          "status": { "enum": ["ok", "unsupported", "unavailable"] },
+          "reason": { "type": ["string", "null"] },
+          "missing_capabilities": { "type": "array", "items": { "type": "string" } },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "run",
+                "series",
+                "cold_start_ms",
+                "snapshot_ms",
+                "peak_pss_bytes",
+                "pss_samples",
+                "pss_sampling_interval_ms",
+                "pss_observed_max_gap_ms",
+                "pss_method",
+                "ok"
+              ],
+              "properties": {
+                "run": { "type": "integer", "minimum": 1 },
+                "series": { "enum": ["cold_cache", "warm_cache"] },
+                "cold_start_ms": { "type": "number", "minimum": 0 },
+                "snapshot_ms": { "type": "number", "minimum": 0 },
+                "peak_pss_bytes": { "type": "integer", "minimum": 0 },
+                "pss_samples": { "type": "integer", "minimum": 1 },
+                "pss_sampling_interval_ms": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+                "pss_observed_max_gap_ms": { "type": "number", "minimum": 0 },
+                "pss_method": { "const": "smaps_rollup" },
+                "snapshot_bytes": { "type": "integer", "minimum": 1 },
+                "ok": { "const": true }
+              }
+            }
+          },
+          "throughput_rounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["round", "series", "pages", "elapsed_ms", "pages_per_second", "concurrency"],
+              "properties": {
+                "round": { "type": "integer", "minimum": 1 },
+                "series": { "enum": ["cold_cache", "warm_cache"] },
+                "pages": { "type": "integer", "minimum": 1 },
+                "elapsed_ms": { "type": "number", "exclusiveMinimum": 0 },
+                "pages_per_second": { "type": "number", "exclusiveMinimum": 0 },
+                "concurrency": { "type": "integer", "minimum": 1 }
+              }
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "required": [
+              "cold_start_ms",
+              "snapshot_ms",
+              "peak_pss_bytes",
+              "throughput_pages_per_second"
+            ],
+            "properties": {
+              "cold_start_ms": { "$ref": "#/$defs/nullable_summary" },
+              "snapshot_ms": { "$ref": "#/$defs/nullable_summary" },
+              "peak_pss_bytes": { "$ref": "#/$defs/nullable_summary" },
+              "throughput_pages_per_second": { "$ref": "#/$defs/nullable_summary" }
+            }
+          },
+          "conditions": {
+            "type": "object",
+            "required": ["runs", "pss_method", "throughput"]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "summary": {
+      "type": "object",
+      "required": ["n", "min", "median", "p95", "max"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1 },
+        "min": { "type": "number" },
+        "median": { "type": "number" },
+        "p95": { "type": "number" },
+        "max": { "type": "number" },
+        "mean": { "type": "number" }
+      }
+    },
+    "nullable_summary": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/summary" }
+      ]
+    }
+  }
+}
