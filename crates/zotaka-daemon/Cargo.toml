@@ -14,9 +14,9 @@ name = "zotakad"
 path = "src/main.rs"
 
 [dependencies]
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-ureq.workspace = true
 url.workspace = true
 zotaka-core.workspace = true
 zotaka-protocol.workspace = true
