@@ -11,9 +11,7 @@ pub(super) fn layout_box(
     mut rv: ReturnValue<Value>,
 ) {
     let rect = with_host(|host| {
-        let Some(id) = handle_arg(scope, &args, 0) else {
-            return None;
-        };
+        let id = handle_arg(scope, &args, 0)?;
         let mut page = host.page.borrow_mut();
         if !page.dom().has_node(id) {
             return None;

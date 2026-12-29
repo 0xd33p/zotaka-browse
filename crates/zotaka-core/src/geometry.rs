@@ -28,7 +28,10 @@ pub(crate) fn style_properties(
         ("font-weight".to_owned(), style.font_weight.to_string()),
         ("font-family".to_owned(), style.font_family.clone()),
         ("line-height".to_owned(), line_height),
-        ("box-sizing".to_owned(), style.box_sizing.as_str().to_owned()),
+        (
+            "box-sizing".to_owned(),
+            style.box_sizing.as_str().to_owned(),
+        ),
         ("width".to_owned(), width),
         ("height".to_owned(), height),
     ]

@@ -73,7 +73,9 @@ fn layout_apis_fixture_reports_real_geometry_through_protocol() {
     assert_eq!(paragraph_text(text, "intersect="), "intersect=out,in");
     assert_eq!(paragraph_text(text, "raf="), "raf=fired");
     let box_line = paragraph_line(text, "Box");
-    assert!(box_line.contains("color=#336699;font-size=20px;display=block;background-color=#f0f0f0"));
+    assert!(
+        box_line.contains("color=#336699;font-size=20px;display=block;background-color=#f0f0f0")
+    );
     assert_eq!(snapshot_box(box_line), (0.0, 0.0, 120.0, 60.0));
     let resize_line = paragraph_line(text, "Resize");
     assert_eq!(snapshot_box(resize_line), (0.0, 60.0, 220.0, 40.0));
@@ -115,7 +117,11 @@ fn callback_exceptions_are_typed_page_errors_without_worker_crash() {
     let pid = status["worker_pid"].as_i64().expect("worker pid") as i32;
     assert!(process_alive(pid));
     let result = snapshot(&daemon, &act.session);
-    assert!(result.snapshot.contains("- heading \"Callbacks fail softly\""));
+    assert!(
+        result
+            .snapshot
+            .contains("- heading \"Callbacks fail softly\"")
+    );
     assert_eq!(result.page_errors, act.page_errors);
     assert_eq!(daemon_status(&daemon)["metrics"]["worker_crashes"], 0);
 }
@@ -201,7 +207,11 @@ fn heap_exhaustion_in_raf_callback_returns_heap_limit_and_worker_stays_alive() {
     assert!(process_alive(pid));
     assert_eq!(daemon_status(&daemon)["metrics"]["worker_crashes"], 0);
     let result = snapshot(&daemon, &act.session);
-    assert!(result.snapshot.contains("- heading \"Heap callback survives\""));
+    assert!(
+        result
+            .snapshot
+            .contains("- heading \"Heap callback survives\"")
+    );
     assert_eq!(result.page_errors, act.page_errors);
 
     let recovered = navigate(&daemon, Some(&act.session), &server.url("/js-rewrite.html"))
