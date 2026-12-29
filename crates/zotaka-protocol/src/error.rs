@@ -28,7 +28,10 @@ impl ErrorCode {
     pub fn default_retryable(self) -> bool {
         matches!(
             self,
-            Self::Timeout | Self::WorkerCrashed | Self::DaemonUnavailable
+            Self::Timeout
+                | Self::WorkerCrashed
+                | Self::DaemonUnavailable
+                | Self::QuotaExceeded
         )
     }
 }
@@ -49,6 +52,8 @@ pub struct ProtocolError {
     pub retryable: bool,
     pub session: Option<String>,
     pub generation: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_after: Option<u64>,
 }
 
 impl ProtocolError {
@@ -59,11 +64,17 @@ impl ProtocolError {
             retryable: code.default_retryable(),
             session: None,
             generation: 0,
+            retry_after: None,
         }
     }
 
     pub fn retryable(mut self, retryable: bool) -> Self {
         self.retryable = retryable;
+        self
+    }
+
+    pub fn retry_after(mut self, seconds: u64) -> Self {
+        self.retry_after = Some(seconds);
         self
     }
 
