@@ -1,12 +1,13 @@
 use crate::dom::{Dom, NodeId};
 
+use super::classify::input_type_of;
+use super::non_empty_attribute;
+
 pub(crate) fn accessible_name(dom: &Dom, id: NodeId, role: &str) -> String {
     if let Some(name) = labelled_by(dom, id) {
         return name;
     }
-    if let Some(name) = dom.attribute(id, "aria-label")
-        && !name.trim().is_empty()
-    {
+    if let Some(name) = non_empty_attribute(dom, id, "aria-label") {
         return name;
     }
     if role == "img" {
@@ -52,11 +53,7 @@ pub(crate) fn accessible_name(dom: &Dom, id: NodeId, role: &str) -> String {
 }
 
 fn input_name(dom: &Dom, id: NodeId) -> String {
-    let input_type = dom
-        .attribute(id, "type")
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
+    let input_type = input_type_of(dom, id);
     match input_type.as_str() {
         "submit" => dom
             .attribute(id, "value")

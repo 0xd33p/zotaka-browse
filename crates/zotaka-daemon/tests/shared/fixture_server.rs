@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-const FIXTURE_HTML: &str = include_str!("../../fixtures/fixture.html");
+const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
 
 pub struct FixtureServer {
     address: SocketAddr,

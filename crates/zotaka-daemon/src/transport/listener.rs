@@ -1,17 +1,16 @@
 use std::fs;
 use std::io;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
 use std::thread;
 
 use serde_json::Value;
-use zotaka_protocol::socket::RUNTIME_DIR_NAME;
 use zotaka_protocol::{ErrorCode, ProtocolError, Request, Response};
 
+use super::frame::{self, FrameError};
 use crate::daemon::Daemon;
-use crate::transport::{self, FrameError};
 
 pub fn run(socket_path: std::path::PathBuf) -> io::Result<()> {
     prepare_socket(&socket_path)?;
@@ -43,34 +42,42 @@ pub fn run(socket_path: std::path::PathBuf) -> io::Result<()> {
 fn prepare_socket(socket_path: &Path) -> io::Result<()> {
     if let Some(parent) = socket_path.parent()
         && !parent.as_os_str().is_empty()
+        && !parent.exists()
     {
-        if !parent.exists() {
-            fs::create_dir_all(parent)?;
-            fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
-        } else if parent.file_name().and_then(|name| name.to_str()) == Some(RUNTIME_DIR_NAME) {
-            fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
-        }
+        fs::create_dir_all(parent)?;
+        fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
     }
-    if socket_path.exists() {
-        match UnixStream::connect(socket_path) {
-            Ok(_) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::AddrInUse,
-                    "daemon is already running at this socket",
-                ));
-            }
-            Err(_) => fs::remove_file(socket_path)?,
-        }
+    let Ok(metadata) = fs::symlink_metadata(socket_path) else {
+        return Ok(());
+    };
+    if !metadata.file_type().is_socket() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "socket path exists and is not a socket",
+        ));
     }
-    Ok(())
+    let owner_uid = fs::metadata("/proc/self").map(|meta| meta.uid()).ok();
+    if owner_uid != Some(metadata.uid()) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "existing socket is not owned by the current user",
+        ));
+    }
+    match UnixStream::connect(socket_path) {
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::AddrInUse,
+            "daemon is already running at this socket",
+        )),
+        Err(_) => fs::remove_file(socket_path),
+    }
 }
 
 fn handle_connection(stream: UnixStream, daemon: Arc<Daemon>) {
-    let line = match transport::read_request_line(&stream) {
+    let line = match frame::read_request_line(&stream) {
         Ok(line) => line,
         Err(error) => {
             if let Some(error) = frame_error(error) {
-                let _ = transport::write_response(&stream, &Response::failure(error));
+                let _ = frame::write_response(&stream, &Response::failure(error));
             }
             return;
         }
@@ -78,12 +85,12 @@ fn handle_connection(stream: UnixStream, daemon: Arc<Daemon>) {
     let request = match parse_request(&line) {
         Ok(request) => request,
         Err(error) => {
-            let _ = transport::write_response(&stream, &Response::failure(error));
+            let _ = frame::write_response(&stream, &Response::failure(error));
             return;
         }
     };
     let outcome = daemon.dispatch(request);
-    let _ = transport::write_response(&stream, &outcome.response);
+    let _ = frame::write_response(&stream, &outcome.response);
     if outcome.shutdown {
         daemon.request_shutdown();
     }
@@ -103,7 +110,7 @@ fn frame_error(error: FrameError) -> Option<ProtocolError> {
             ErrorCode::MalformedJson,
             "request is not valid UTF-8",
         )),
-        FrameError::Io(_) => None,
+        FrameError::Io => None,
     }
 }
 

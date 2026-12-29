@@ -102,6 +102,14 @@ fn malformed_request_params_return_typed_error() {
         json!({ "ops": [ { "op": "navigate", "args": {} } ] }),
     ));
     assert_eq!(error_of(missing_url).code, ErrorCode::MalformedRequest);
+    let bad_act = daemon.request(&Request::new(
+        verbs::ACT,
+        Some(act.session.clone()),
+        json!({ "ops": [] }),
+    ));
+    let bad_act_error = error_of(bad_act);
+    assert_eq!(bad_act_error.code, ErrorCode::MalformedRequest);
+    assert_eq!(bad_act_error.session.as_deref(), Some(act.session.as_str()));
     let unsupported_action = daemon.request(&Request::new(
         verbs::ACT,
         None,

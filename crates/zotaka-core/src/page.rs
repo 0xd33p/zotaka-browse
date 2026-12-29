@@ -1,8 +1,7 @@
-use std::collections::HashMap;
-
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
-use crate::dom::{Dom, NodeId, parse_html};
+use crate::dom::{Dom, parse_html};
+use crate::refs::Refs;
 use crate::snapshot;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,8 +17,7 @@ pub struct Page {
     title: String,
     generation: u64,
     dom: Dom,
-    refs: HashMap<NodeId, u64>,
-    next_ref: u64,
+    refs: Refs,
 }
 
 impl Default for Page {
@@ -35,8 +33,7 @@ impl Page {
             title: String::new(),
             generation: 0,
             dom: parse_html(""),
-            refs: HashMap::new(),
-            next_ref: 0,
+            refs: Refs::new(),
         }
     }
 
@@ -70,7 +67,7 @@ impl Page {
     }
 
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
-        let tree = snapshot::render(&self.dom, options, &mut self.refs, &mut self.next_ref)?;
+        let tree = snapshot::render(&self.dom, options, &mut self.refs)?;
         let text = format!(
             "url: {}\ntitle: {}\ngeneration: {}\n{}",
             self.url, self.title, self.generation, tree

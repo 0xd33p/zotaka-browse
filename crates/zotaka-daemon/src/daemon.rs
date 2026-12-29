@@ -117,15 +117,21 @@ impl Daemon {
     }
 
     fn handle_act(&self, request: Request) -> Response {
+        let session_context = request.session.clone();
         let params: ActParams = match parse_params(&request.params, "act") {
             Ok(params) => params,
-            Err(error) => return Response::failure(error),
+            Err(error) => {
+                return Response::failure(error.with_context(session_context.as_deref(), 0));
+            }
         };
         if params.ops.is_empty() {
-            return Response::failure(ProtocolError::new(
-                ErrorCode::MalformedRequest,
-                "act requires at least one operation",
-            ));
+            return Response::failure(
+                ProtocolError::new(
+                    ErrorCode::MalformedRequest,
+                    "act requires at least one operation",
+                )
+                .with_context(session_context.as_deref(), 0),
+            );
         }
         let (session_id, session_arc, created) = match request.session {
             Some(id) => {

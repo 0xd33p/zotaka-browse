@@ -1,14 +1,14 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use zotaka_daemon::server;
+use zotaka_daemon::transport;
 use zotaka_protocol::socket::resolve_socket_path;
 
 fn main() -> ExitCode {
     match parse_args() {
         Ok(socket_flag) => {
             let socket_path = resolve_socket_path(socket_flag);
-            match server::run(socket_path) {
+            match transport::run(socket_path) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("zotakad: {error}");

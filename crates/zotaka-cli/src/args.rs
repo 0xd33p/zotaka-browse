@@ -33,6 +33,15 @@ struct RawFlags {
     positional: Vec<String>,
 }
 
+impl RawFlags {
+    fn options(&self) -> Options {
+        Options {
+            json: self.json,
+            socket: self.socket.clone(),
+        }
+    }
+}
+
 pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, String> {
     let Some(command) = args.next() else {
         return Err(USAGE.to_owned());
@@ -43,15 +52,13 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             if flags.positional.len() != 1 {
                 return Err(format!("zotaka: open requires one URL\n{USAGE}"));
             }
+            let options = flags.options();
             Ok(Invocation {
                 command: Command::Open {
                     url: flags.positional[0].clone(),
                     session: flags.session,
                 },
-                options: Options {
-                    json: flags.json,
-                    socket: flags.socket,
-                },
+                options,
             })
         }
         "snapshot" => {
@@ -61,14 +68,12 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
                     "zotaka: snapshot takes no positional arguments\n{USAGE}"
                 ));
             }
+            let options = flags.options();
             Ok(Invocation {
                 command: Command::Snapshot {
                     session: flags.session,
                 },
-                options: Options {
-                    json: flags.json,
-                    socket: flags.socket,
-                },
+                options,
             })
         }
         "daemon" => {
@@ -86,10 +91,7 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             }
             Ok(Invocation {
                 command: Command::DaemonStop,
-                options: Options {
-                    json: flags.json,
-                    socket: flags.socket,
-                },
+                options: flags.options(),
             })
         }
         "help" | "--help" | "-h" => Err(USAGE.to_owned()),

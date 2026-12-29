@@ -2,6 +2,7 @@ mod args;
 mod client;
 mod commands;
 mod daemon;
+mod session_file;
 
 use std::process::ExitCode;
 
