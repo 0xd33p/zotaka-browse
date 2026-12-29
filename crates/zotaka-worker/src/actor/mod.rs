@@ -1,8 +1,7 @@
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel};
 use std::thread::{self, JoinHandle};
 
-use zotaka_core::Page;
 use zotaka_js::{
     ActOutcome, FetchOutcome, NavigateOutcome, PageRuntime, ReadOutcome, ScriptSettings,
     SnapshotOutcome, WaitStepOutcome, Watchdog,
@@ -42,6 +41,10 @@ pub enum ActorCommand {
     OpenPage,
     Shutdown,
 }
+
+mod bridges;
+
+use bridges::{create_page, session_bridge, subresource_fetch};
 
 pub enum ActorEvent {
     Fetch {
@@ -237,49 +240,4 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
             }
         }
     }
-}
-
-fn subresource_fetch(
-    events: Sender<ActorEvent>,
-) -> impl FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome {
-    move |target: &str, headers: &[(String, String)], kind: &str, defer: bool| {
-        let (reply_sender, reply_receiver) = sync_channel(1);
-        let sent = events.send(ActorEvent::Fetch {
-            url: target.to_owned(),
-            headers: headers.to_vec(),
-            kind: kind.to_owned(),
-            defer,
-            reply: reply_sender,
-        });
-        if sent.is_err() {
-            return FetchOutcome::Failed("worker event channel closed".to_owned());
-        }
-        reply_receiver
-            .recv()
-            .unwrap_or_else(|_| FetchOutcome::Failed("worker fetch channel closed".to_owned()))
-    }
-}
-
-fn session_bridge(events: Sender<ActorEvent>) -> impl FnMut(SessionOp) -> SessionReply {
-    move |op| {
-        let (reply_sender, reply_receiver) = sync_channel(1);
-        let sent = events.send(ActorEvent::Session {
-            op,
-            reply: reply_sender,
-        });
-        if sent.is_err() {
-            return SessionReply::Error("worker event channel closed".to_owned());
-        }
-        reply_receiver
-            .recv()
-            .unwrap_or_else(|_| SessionReply::Error("worker session channel closed".to_owned()))
-    }
-}
-
-fn create_page(watchdog: Arc<dyn Watchdog>) -> Result<(PageRuntime, u32), String> {
-    let mut runtime = PageRuntime::new(Page::new(), watchdog);
-    let create_us = runtime
-        .prepare()
-        .map_err(|error| format!("failed to create isolate for page: {error}"))?;
-    Ok((runtime, create_us))
 }

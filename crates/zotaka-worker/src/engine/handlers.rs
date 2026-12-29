@@ -1,13 +1,11 @@
 use zotaka_js::ScriptSettings;
-use zotaka_protocol::{
-    ErrorCode, FetchDelivery, ReadExtract, SnapshotOptions, WaitCheck, WorkerResponse,
-};
+use zotaka_protocol::{ErrorCode, SnapshotOptions, WorkerResponse};
 
 use super::{BridgeCallback, WorkerEngine};
 use crate::actor::ActorCommand;
 use crate::actor::ActorEvent;
 
-fn isolate_unavailable() -> WorkerResponse {
+pub(super) fn isolate_unavailable() -> WorkerResponse {
     WorkerResponse::Error {
         code: ErrorCode::Internal,
         message: "isolate thread unavailable".to_owned(),
@@ -144,79 +142,6 @@ impl WorkerEngine {
             _ => WorkerResponse::Error {
                 code: ErrorCode::Internal,
                 message: "unexpected isolate response to action".to_owned(),
-            },
-        }
-    }
-
-    pub(super) fn wait_step(
-        &mut self,
-        check: &WaitCheck,
-        deliveries: &[FetchDelivery],
-        bridge: BridgeCallback,
-    ) -> WorkerResponse {
-        let command = ActorCommand::WaitStep {
-            page: self.active,
-            check: check.clone(),
-            deliveries: deliveries.to_vec(),
-        };
-        if !self.send_command(command) {
-            return isolate_unavailable();
-        }
-        match self.wait_event(bridge) {
-            ActorEvent::WaitStepped {
-                result: Ok(outcome),
-            } => WorkerResponse::WaitStepped {
-                met: outcome.met,
-                check_error: outcome.check_error,
-                url: outcome.url,
-                title: outcome.title,
-                generation: outcome.generation,
-                page_errors: outcome.page_errors,
-                console: outcome.console,
-            },
-            ActorEvent::WaitStepped { result: Err(error) } => WorkerResponse::Error {
-                code: error.code,
-                message: error.message,
-            },
-            ActorEvent::Failed(message) => WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message,
-            },
-            _ => WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "unexpected isolate response to wait step".to_owned(),
-            },
-        }
-    }
-
-    pub(super) fn read(&mut self, extract: ReadExtract, bridge: BridgeCallback) -> WorkerResponse {
-        let command = ActorCommand::Read {
-            page: self.active,
-            extract,
-        };
-        if !self.send_command(command) {
-            return isolate_unavailable();
-        }
-        match self.wait_event(bridge) {
-            ActorEvent::Read {
-                result: Ok(outcome),
-            } => WorkerResponse::Read {
-                url: outcome.url,
-                title: outcome.title,
-                generation: outcome.generation,
-                content: outcome.content,
-            },
-            ActorEvent::Read { result: Err(error) } => WorkerResponse::Error {
-                code: error.code,
-                message: error.message,
-            },
-            ActorEvent::Failed(message) => WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message,
-            },
-            _ => WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "unexpected isolate response to read".to_owned(),
             },
         }
     }

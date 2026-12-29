@@ -7,9 +7,10 @@ use zotaka_protocol::{
 };
 
 use crate::daemon::Daemon;
+use crate::diagnostics::NetworkCall;
 use crate::fetch;
 use crate::handlers::PageErrors;
-use crate::session::{NetworkCall, Session};
+use crate::session::Session;
 use crate::state::same_site;
 
 pub(super) fn apply_navigate(

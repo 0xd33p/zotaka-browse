@@ -24,7 +24,7 @@ pub(super) fn console(
                 format!(
                     "#{} {} {} ({}ms)",
                     entry.id,
-                    level_name(entry.level),
+                    entry.level.as_name(),
                     entry.message,
                     entry.at_ms
                 )
@@ -108,14 +108,4 @@ pub(super) fn download(
             .join("\n")
     };
     Ok(CommandOutput { json, human })
-}
-
-fn level_name(level: zotaka_protocol::ConsoleLevel) -> &'static str {
-    match level {
-        zotaka_protocol::ConsoleLevel::Log => "log",
-        zotaka_protocol::ConsoleLevel::Info => "info",
-        zotaka_protocol::ConsoleLevel::Warn => "warn",
-        zotaka_protocol::ConsoleLevel::Error => "error",
-        zotaka_protocol::ConsoleLevel::Debug => "debug",
-    }
 }

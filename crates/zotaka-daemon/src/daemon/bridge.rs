@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use zotaka_protocol::{ProtocolError, SessionEvent, SessionOp, SessionReply};
 
-use crate::diagnostics::{Diagnostics, DownloadDraft, NetworkDraft, elapsed_ms, network_event};
+use crate::diagnostics::{Diagnostics, NetworkCall, record_download_entry, record_network_call};
 use crate::fetch::{self, FetchedResource, attachment_filename};
 use crate::session::NetworkActivity;
 use crate::state::{SessionState, same_site};
@@ -41,46 +41,51 @@ pub(super) fn finish_subresource_fetch(
     started: Instant,
     result: Result<FetchedResource, ProtocolError>,
 ) -> Result<FetchedSubresource, String> {
-    let started_ms = elapsed_ms(ctx.origin, started);
-    let duration_ms = started.elapsed().as_millis() as u64;
     match result {
         Err(error) => {
             let message = error.message;
-            let record = ctx.diagnostics.record_network(NetworkDraft {
-                url: url.to_owned(),
-                method: "GET".to_owned(),
-                kind: kind.to_owned(),
-                status: 0,
-                bytes: 0,
-                started_ms,
-                duration_ms,
-                error: Some(message.clone()),
-            });
-            ctx.pending_events.push(network_event(&record));
+            record_network_call(
+                ctx.diagnostics,
+                ctx.pending_events,
+                ctx.origin,
+                NetworkCall {
+                    method: "GET",
+                    kind,
+                    url,
+                    started,
+                    status: 0,
+                    bytes: 0,
+                    error: Some(message.clone()),
+                },
+            );
             Err(message)
         }
         Ok(fetched) => {
             let body_len = fetched.body.len() as u64;
-            let record = ctx.diagnostics.record_network(NetworkDraft {
-                url: fetched.url.clone(),
-                method: "GET".to_owned(),
-                kind: kind.to_owned(),
-                status: fetched.status,
-                bytes: body_len,
-                started_ms,
-                duration_ms,
-                error: None,
-            });
-            ctx.pending_events.push(network_event(&record));
-            if let Some(filename) = attachment_filename(&fetched.headers, &fetched.url) {
-                ctx.diagnostics.record_download(DownloadDraft {
-                    url: fetched.url.clone(),
-                    filename,
+            record_network_call(
+                ctx.diagnostics,
+                ctx.pending_events,
+                ctx.origin,
+                NetworkCall {
+                    method: "GET",
+                    kind,
+                    url: &fetched.url,
+                    started,
                     status: fetched.status,
                     bytes: body_len,
-                    started_ms,
-                    duration_ms,
-                });
+                    error: None,
+                },
+            );
+            if let Some(filename) = attachment_filename(&fetched.headers, &fetched.url) {
+                record_download_entry(
+                    ctx.diagnostics,
+                    ctx.origin,
+                    started,
+                    &fetched.url,
+                    filename,
+                    fetched.status,
+                    body_len,
+                );
             }
             if ctx.disk_max_bytes > 0
                 && ctx.disk_bytes.saturating_add(body_len) > ctx.disk_max_bytes
