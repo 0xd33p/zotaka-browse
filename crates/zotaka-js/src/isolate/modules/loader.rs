@@ -1,7 +1,7 @@
 use zotaka_protocol::{PageError, PageErrorKind};
 
 use super::super::errors::{capture_error, throw_tagged};
-use crate::engine::{MAX_MODULES, MAX_SCRIPT_BYTES};
+use crate::engine::validate_script_resource;
 use crate::host::Host;
 
 pub(super) enum ModuleFailure {
@@ -13,6 +13,10 @@ pub(super) fn module_hash(module: v8::Local<v8::Module>) -> i32 {
     module.get_identity_hash().get()
 }
 
+fn cache_failure(host: &Host, module_url: &str, error: &PageError) {
+    host.cache_module_failure(module_url, error);
+}
+
 pub(super) fn compile_and_register<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     host: &Host,
@@ -20,15 +24,6 @@ pub(super) fn compile_and_register<'s>(
     meta_url: &str,
     source: &str,
 ) -> Result<v8::Local<'s, v8::Module>, ModuleFailure> {
-    if host.loader.borrow().module_count >= MAX_MODULES {
-        return Err(ModuleFailure::Error(
-            PageError::new(
-                PageErrorKind::Network,
-                format!("module limit exceeded: {MAX_MODULES} per navigation"),
-            )
-            .at(Some(module_url.to_owned()), None, None),
-        ));
-    }
     let compiled = {
         v8::tc_scope!(let tc, scope);
         let source_string = v8::String::new(tc, source).expect("module source");
@@ -65,11 +60,17 @@ pub(super) fn compile_and_register<'s>(
             }
         }
     };
-    let module = compiled?;
+    let module = match compiled {
+        Ok(module) => module,
+        Err(ModuleFailure::Error(error)) => {
+            cache_failure(host, module_url, &error);
+            return Err(ModuleFailure::Error(error));
+        }
+        Err(ModuleFailure::Terminated) => return Err(ModuleFailure::Terminated),
+    };
     let global = v8::Global::new(scope, module);
     {
         let mut loader = host.loader.borrow_mut();
-        loader.module_count += 1;
         loader
             .module_hashes
             .insert(module_hash(module), module_url.to_owned());
@@ -96,44 +97,27 @@ pub(super) fn load_dependency<'s>(
     if let Some(module) = cached {
         return Ok(module);
     }
-    if host.loader.borrow().module_count >= MAX_MODULES {
-        return Err(ModuleFailure::Error(
-            PageError::new(
-                PageErrorKind::Network,
-                format!("module limit exceeded: {MAX_MODULES} per navigation"),
-            )
-            .at(Some(module_url.to_owned()), None, None),
-        ));
+    if let Some(error) = host.cached_module_failure(module_url) {
+        return Err(ModuleFailure::Error(error));
     }
-    let resource = host.fetch_resource(module_url, &[]).map_err(|message| {
-        ModuleFailure::Error(
-            PageError::new(
+    if let Err(error) = host.reserve_module_attempt(module_url) {
+        return Err(ModuleFailure::Error(error));
+    }
+    let resource = match host.fetch_resource(module_url, &[]) {
+        Ok(resource) => resource,
+        Err(message) => {
+            let error = PageError::new(
                 PageErrorKind::Network,
                 format!("failed to fetch module {module_url}: {message}"),
             )
-            .at(Some(module_url.to_owned()), None, None),
-        )
-    })?;
-    if resource.status != 0 && !(200..300).contains(&resource.status) {
-        return Err(ModuleFailure::Error(
-            PageError::new(
-                PageErrorKind::Network,
-                format!(
-                    "failed to fetch module {module_url}: http status {}",
-                    resource.status
-                ),
-            )
-            .at(Some(module_url.to_owned()), None, None),
-        ));
-    }
-    if resource.body.len() > MAX_SCRIPT_BYTES {
-        return Err(ModuleFailure::Error(
-            PageError::new(
-                PageErrorKind::Network,
-                format!("module exceeds {MAX_SCRIPT_BYTES} bytes: {module_url}"),
-            )
-            .at(Some(module_url.to_owned()), None, None),
-        ));
+            .at(Some(module_url.to_owned()), None, None);
+            cache_failure(host, module_url, &error);
+            return Err(ModuleFailure::Error(error));
+        }
+    };
+    if let Err(error) = validate_script_resource(&resource, "module", module_url) {
+        cache_failure(host, module_url, &error);
+        return Err(ModuleFailure::Error(error));
     }
     let source = String::from_utf8_lossy(&resource.body);
     compile_and_register(scope, host, module_url, module_url, &source)

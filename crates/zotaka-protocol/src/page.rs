@@ -23,6 +23,31 @@ pub struct PageError {
     pub column: Option<u32>,
 }
 
+impl PageErrorKind {
+    pub fn as_name(self) -> &'static str {
+        match self {
+            Self::Exception => "exception",
+            Self::SyntaxError => "syntax_error",
+            Self::Timeout => "timeout",
+            Self::HeapLimit => "heap_limit",
+            Self::Network => "network",
+            Self::Unsupported => "unsupported",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "exception" => Some(Self::Exception),
+            "syntax_error" => Some(Self::SyntaxError),
+            "timeout" => Some(Self::Timeout),
+            "heap_limit" => Some(Self::HeapLimit),
+            "network" => Some(Self::Network),
+            "unsupported" => Some(Self::Unsupported),
+            _ => None,
+        }
+    }
+}
+
 impl PageError {
     pub fn new(kind: PageErrorKind, message: impl Into<String>) -> Self {
         Self {

@@ -1,8 +1,8 @@
-use url::Url;
 use v8::{FunctionCallbackArguments, ReturnValue, Value};
 
-use super::{string_arg, throw_error};
+use super::string_arg;
 use crate::host::with_host;
+use crate::isolate::errors::{set_bool_property, set_string_property};
 
 pub(super) fn fetch_request(
     scope: &mut v8::PinScope,
@@ -15,13 +15,13 @@ pub(super) fn fetch_request(
     let object = v8::Object::new(scope);
     match result {
         Ok(resource) => {
-            set_bool(scope, object, "failed", false);
-            set_string(scope, object, "url", &resource.url);
+            set_bool_property(scope, object, "failed", false);
+            set_string_property(scope, object, "url", &resource.url);
             let status_key = v8::String::new(scope, "status").expect("status key");
             let status = v8::Integer::new_from_unsigned(scope, u32::from(resource.status));
             let _ = object.create_data_property(scope, status_key.into(), status.into());
-            set_string(scope, object, "statusText", &resource.status_text);
-            set_string(
+            set_string_property(scope, object, "statusText", &resource.status_text);
+            set_string_property(
                 scope,
                 object,
                 "body",
@@ -40,54 +40,11 @@ pub(super) fn fetch_request(
             let _ = object.create_data_property(scope, headers_key.into(), headers_array.into());
         }
         Err(message) => {
-            set_bool(scope, object, "failed", true);
-            set_string(scope, object, "error", &message);
+            set_bool_property(scope, object, "failed", true);
+            set_string_property(scope, object, "error", &message);
         }
     }
     rv.set(object.into());
-}
-
-pub(super) fn resolve_url(
-    scope: &mut v8::PinScope,
-    args: FunctionCallbackArguments,
-    mut rv: ReturnValue<Value>,
-) {
-    let reference = string_arg(scope, &args, 0);
-    let resolved = with_host(|host| {
-        let page_url = host.page.borrow().url().to_owned();
-        let base = Url::parse(&page_url).map_err(|error| format!("invalid page URL: {error}"))?;
-        let joined = base
-            .join(&reference)
-            .map_err(|error| format!("invalid URL {reference:?}: {error}"))?;
-        if !matches!(joined.scheme(), "http" | "https") {
-            return Err(format!("unsupported URL scheme: {}", joined.scheme()));
-        }
-        Ok(joined.to_string())
-    });
-    match resolved {
-        Ok(url) => {
-            let value = v8::String::new(scope, &url).expect("resolved url");
-            rv.set(value.into());
-        }
-        Err(message) => throw_error(scope, &message),
-    }
-}
-
-pub(super) fn resolve_import(
-    scope: &mut v8::PinScope,
-    args: FunctionCallbackArguments,
-    mut rv: ReturnValue<Value>,
-) {
-    let specifier = string_arg(scope, &args, 0);
-    let referrer = string_arg(scope, &args, 1);
-    let resolved = with_host(|host| host.resolve_module(&specifier, &referrer));
-    match resolved {
-        Ok(url) => {
-            let value = v8::String::new(scope, &url).expect("resolved module url");
-            rv.set(value.into());
-        }
-        Err(message) => throw_error(scope, &message),
-    }
 }
 
 fn parse_headers(scope: &v8::PinScope, args: &FunctionCallbackArguments) -> Vec<(String, String)> {
@@ -117,16 +74,4 @@ fn parse_headers(scope: &v8::PinScope, args: &FunctionCallbackArguments) -> Vec<
         }
     }
     headers
-}
-
-fn set_bool(scope: &v8::PinScope, object: v8::Local<v8::Object>, name: &str, value: bool) {
-    let key = v8::String::new(scope, name).expect("property key");
-    let boolean = v8::Boolean::new(scope, value);
-    let _ = object.create_data_property(scope, key.into(), boolean.into());
-}
-
-fn set_string(scope: &v8::PinScope, object: v8::Local<v8::Object>, name: &str, value: &str) {
-    let key = v8::String::new(scope, name).expect("property key");
-    let text = v8::String::new(scope, value).expect("property value");
-    let _ = object.create_data_property(scope, key.into(), text.into());
 }

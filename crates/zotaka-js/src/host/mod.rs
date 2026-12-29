@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
 use std::time::Instant;
@@ -9,8 +8,11 @@ use zotaka_protocol::{
     ConsoleLevel, ConsoleMessage, PageError, PageErrorKind, sanitize_request_headers,
 };
 
-use crate::engine::{FetchedResource, MAX_FETCH_REQUESTS};
 use crate::importmap::ImportMap;
+
+mod loader;
+
+pub use loader::{FetchBridge, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES};
 
 pub const SIGNAL_NONE: u8 = 0;
 pub const SIGNAL_TIMEOUT: u8 = 1;
@@ -18,57 +20,15 @@ pub const SIGNAL_HEAP: u8 = 2;
 
 pub const CONSOLE_RETENTION_LIMIT: usize = 100;
 
-pub type FetchCall =
-    unsafe fn(*mut (), &str, &[(String, String)]) -> Result<FetchedResource, String>;
-
-#[derive(Clone, Copy)]
-pub struct FetchBridge {
-    data: *mut (),
-    call: FetchCall,
-}
-
-impl FetchBridge {
-    pub fn new<F>(fetch: &mut F) -> Self
-    where
-        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
-    {
-        Self {
-            data: fetch as *mut F as *mut (),
-            call: call_fetch::<F>,
-        }
-    }
-}
-
-unsafe fn call_fetch<F>(
-    data: *mut (),
-    url: &str,
-    headers: &[(String, String)],
-) -> Result<FetchedResource, String>
-where
-    F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
-{
-    let fetch = unsafe { &mut *(data as *mut F) };
-    fetch(url, headers)
-}
-
-#[derive(Default)]
-pub struct ModuleState {
-    pub modules: HashMap<String, v8::Global<v8::Module>>,
-    pub module_hashes: HashMap<i32, String>,
-    pub module_meta: HashMap<String, String>,
-    pub import_map: ImportMap,
-    pub module_count: usize,
-    pub fetch_requests: usize,
-    pub pending_rejections: HashMap<i32, PageError>,
-}
-
 pub struct Host {
     pub page: RefCell<Page>,
     pub errors: RefCell<Vec<PageError>>,
     pub console: RefCell<Vec<ConsoleMessage>>,
     pub signal: Arc<AtomicU8>,
     pub snapshot_loaded: Cell<bool>,
-    pub loader: RefCell<ModuleState>,
+    pub loader: RefCell<LoaderState>,
+    fetch_requests: Cell<usize>,
+    pending_rejections: RefCell<Vec<(i32, PageError)>>,
     fetch: Cell<Option<FetchBridge>>,
     origin: Instant,
 }
@@ -81,7 +41,9 @@ impl Host {
             console: RefCell::new(Vec::new()),
             signal: Arc::new(AtomicU8::new(SIGNAL_NONE)),
             snapshot_loaded: Cell::new(false),
-            loader: RefCell::new(ModuleState::default()),
+            loader: RefCell::new(LoaderState::default()),
+            fetch_requests: Cell::new(0),
+            pending_rejections: RefCell::new(Vec::new()),
             fetch: Cell::new(None),
             origin: Instant::now(),
         }
@@ -100,18 +62,17 @@ impl Host {
         loader.modules.clear();
         loader.module_hashes.clear();
         loader.module_meta.clear();
-        loader.pending_rejections.clear();
+        loader.module_failures.clear();
+        drop(loader);
+        self.pending_rejections.borrow_mut().clear();
     }
 
     pub fn reset_navigation(&self) {
+        self.clear_loader_modules();
         let mut loader = self.loader.borrow_mut();
-        loader.modules.clear();
-        loader.module_hashes.clear();
-        loader.module_meta.clear();
-        loader.pending_rejections.clear();
         loader.import_map = ImportMap::default();
-        loader.module_count = 0;
-        loader.fetch_requests = 0;
+        loader.module_attempts = 0;
+        self.fetch_requests.set(0);
     }
 
     pub fn fetch_resource(
@@ -123,7 +84,7 @@ impl Host {
             return Err("network access is unavailable".to_owned());
         };
         let headers = sanitize_request_headers(headers);
-        unsafe { (bridge.call)(bridge.data, url, &headers) }
+        bridge.invoke(url, &headers)
     }
 
     pub fn web_fetch(
@@ -131,16 +92,42 @@ impl Host {
         url: &str,
         headers: &[(String, String)],
     ) -> Result<FetchedResource, String> {
-        {
-            let mut loader = self.loader.borrow_mut();
-            if loader.fetch_requests >= MAX_FETCH_REQUESTS {
-                return Err(format!(
-                    "fetch request limit exceeded: {MAX_FETCH_REQUESTS} per navigation"
-                ));
-            }
-            loader.fetch_requests += 1;
+        let requests = self.fetch_requests.get();
+        if requests >= MAX_FETCH_REQUESTS {
+            return Err(format!(
+                "fetch request limit exceeded: {MAX_FETCH_REQUESTS} per navigation"
+            ));
         }
+        self.fetch_requests.set(requests + 1);
         self.fetch_resource(url, headers)
+    }
+
+    pub fn reserve_module_attempt(&self, module_url: &str) -> Result<(), PageError> {
+        let mut loader = self.loader.borrow_mut();
+        if loader.module_attempts >= MAX_MODULES {
+            return Err(PageError::new(
+                PageErrorKind::Network,
+                format!("module limit exceeded: {} per navigation", MAX_MODULES),
+            )
+            .at(Some(module_url.to_owned()), None, None));
+        }
+        loader.module_attempts += 1;
+        Ok(())
+    }
+
+    pub fn cached_module_failure(&self, module_url: &str) -> Option<PageError> {
+        self.loader
+            .borrow()
+            .module_failures
+            .get(module_url)
+            .cloned()
+    }
+
+    pub fn cache_module_failure(&self, module_url: &str, error: &PageError) {
+        self.loader
+            .borrow_mut()
+            .module_failures
+            .insert(module_url.to_owned(), error.clone());
     }
 
     pub fn resolve_module(&self, specifier: &str, referrer: &str) -> Result<String, String> {
@@ -148,28 +135,28 @@ impl Host {
     }
 
     pub fn record_pending_rejection(&self, promise_hash: i32, error: PageError) {
-        self.loader
-            .borrow_mut()
-            .pending_rejections
-            .insert(promise_hash, error);
+        let mut pending = self.pending_rejections.borrow_mut();
+        if let Some(entry) = pending.iter_mut().find(|(hash, _)| *hash == promise_hash) {
+            entry.1 = error;
+        } else {
+            pending.push((promise_hash, error));
+        }
     }
 
     pub fn remove_pending_rejection(&self, promise_hash: i32) {
-        self.loader
+        self.pending_rejections
             .borrow_mut()
-            .pending_rejections
-            .remove(&promise_hash);
+            .retain(|(hash, _)| *hash != promise_hash);
     }
 
     pub fn commit_pending_rejections(&self) {
         let pending: Vec<PageError> = {
-            let mut loader = self.loader.borrow_mut();
-            if loader.pending_rejections.is_empty() {
+            let mut pending = self.pending_rejections.borrow_mut();
+            if pending.is_empty() {
                 return;
             }
-            loader
-                .pending_rejections
-                .drain()
+            std::mem::take(&mut *pending)
+                .into_iter()
                 .map(|(_, error)| error)
                 .collect()
         };

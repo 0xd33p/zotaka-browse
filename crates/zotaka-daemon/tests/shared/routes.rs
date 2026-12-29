@@ -32,6 +32,8 @@ const ESM_BARE_MISSING_HTML: &str = include_str!("../fixtures/esm-bare-missing.h
 const ESM_MISSING_HTML: &str = include_str!("../fixtures/esm-missing.html");
 const ESM_BAD_IMPORT_HTML: &str = include_str!("../fixtures/esm-bad-import.html");
 const ESM_BAD_IMPORT_JS: &str = include_str!("../fixtures/esm-bad-import.js");
+const ESM_BAD_SYNTAX_HTML: &str = include_str!("../fixtures/esm-bad-syntax.html");
+const ESM_BAD_SYNTAX_JS: &str = include_str!("../fixtures/esm-bad-syntax.js");
 const ESM_SYNTAX_HTML: &str = include_str!("../fixtures/esm-syntax.html");
 const ESM_SYNTAX_JS: &str = include_str!("../fixtures/esm-syntax.js");
 const ESM_THROW_HTML: &str = include_str!("../fixtures/esm-throw.html");
@@ -131,6 +133,8 @@ pub fn respond(path: &str, cookie: &str, headers: &[(String, String)]) -> RouteR
         "/esm-missing.html" => html(ESM_MISSING_HTML),
         "/esm-bad-import.html" => html(ESM_BAD_IMPORT_HTML),
         "/esm-bad-import.js" => javascript(ESM_BAD_IMPORT_JS),
+        "/esm-bad-syntax.html" => html(ESM_BAD_SYNTAX_HTML),
+        "/esm-bad-syntax.js" => javascript(ESM_BAD_SYNTAX_JS),
         "/esm-syntax.html" => html(ESM_SYNTAX_HTML),
         "/esm-syntax.js" => javascript(ESM_SYNTAX_JS),
         "/esm-throw.html" => html(ESM_THROW_HTML),

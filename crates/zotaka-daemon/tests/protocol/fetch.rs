@@ -89,6 +89,11 @@ fn xhr_get_json_headers_404_and_abort_work() {
         "- paragraph \"header=yes\"",
         "- paragraph \"missing=404\"",
         "- paragraph \"abort=true:false:4\"",
+        "- paragraph \"text=true\"",
+        "- paragraph \"missingHeader=true\"",
+        "- paragraph \"listener=true\"",
+        "- paragraph \"states=1,4\"",
+        "- paragraph \"error=true:0:4\"",
     ] {
         assert!(
             result.snapshot.contains(expected),

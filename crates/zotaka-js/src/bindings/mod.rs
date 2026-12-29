@@ -8,6 +8,7 @@ mod fetch;
 mod geometry;
 mod nodes;
 mod query;
+mod urls;
 
 macro_rules! register {
     ($scope:expr, $native:expr, $name:literal, $func:expr) => {{
@@ -64,8 +65,8 @@ pub fn install<'s>(
         errors::callback_error
     );
     register!(scope, native, "fetch_request", fetch::fetch_request);
-    register!(scope, native, "resolve_url", fetch::resolve_url);
-    register!(scope, native, "resolve_import", fetch::resolve_import);
+    register!(scope, native, "resolve_url", urls::resolve_url);
+    register!(scope, native, "resolve_import", urls::resolve_import);
     let attach_key = v8::String::new(scope, "__zotakaAttach").expect("attach key");
     if let Some(value) = global.get(scope, attach_key.into())
         && let Ok(attach) = v8::Local::<v8::Function>::try_from(value)
