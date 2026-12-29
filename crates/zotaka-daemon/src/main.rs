@@ -1,14 +1,17 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use zotaka_daemon::config::{ConfigError, DaemonConfig, apply_argument};
 use zotaka_daemon::transport;
 use zotaka_protocol::socket::resolve_socket_path;
 
+const USAGE: &str = "usage: zotakad [--socket PATH] [--max-tabs N] [--idle-timeout-ms N] [--memory-max-bytes N] [--disk-max-bytes N] [--warm-spares N] [--pids-max N] [--state-dir PATH]";
+
 fn main() -> ExitCode {
     match parse_args() {
-        Ok(socket_flag) => {
+        Ok((socket_flag, config)) => {
             let socket_path = resolve_socket_path(socket_flag);
-            match transport::run(socket_path) {
+            match transport::run(socket_path, config) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(error) => {
                     eprintln!("zotakad: {error}");
@@ -23,24 +26,36 @@ fn main() -> ExitCode {
     }
 }
 
-fn parse_args() -> Result<Option<PathBuf>, String> {
+fn parse_args() -> Result<(Option<PathBuf>, DaemonConfig), String> {
     let mut args = std::env::args().skip(1);
     let mut socket = None;
+    let mut config = DaemonConfig::new();
     while let Some(argument) = args.next() {
         match argument.as_str() {
-            "--socket" => {
-                let value = args
-                    .next()
-                    .ok_or_else(|| "zotakad: --socket requires a path".to_owned())?;
-                socket = Some(PathBuf::from(value));
+            "--help" | "-h" => return Err(USAGE.to_owned()),
+            flag if flag.starts_with("--") => {
+                let inline = flag.split_once('=').map(|(_, value)| value.to_owned());
+                let name = flag.split('=').next().unwrap_or(flag);
+                let value = match inline {
+                    Some(value) => Some(value),
+                    None => args.next(),
+                };
+                apply_argument(&mut config, &mut socket, name, value).map_err(config_message)?;
             }
-            "--help" | "-h" => {
-                return Err("usage: zotakad [--socket PATH]".to_owned());
-            }
-            other => {
-                return Err(format!("zotakad: unknown argument: {other}"));
-            }
+            other => return Err(format!("zotakad: unknown argument: {other}")),
         }
     }
-    Ok(socket)
+    Ok((socket, config))
+}
+
+fn config_message(error: ConfigError) -> String {
+    match error {
+        ConfigError::UnknownArgument(argument) => {
+            format!("zotakad: unknown argument: {argument}\n{USAGE}")
+        }
+        ConfigError::MissingValue(flag) => {
+            format!("zotakad: {flag} requires a value\n{USAGE}")
+        }
+        ConfigError::InvalidValue(message) => format!("zotakad: {message}\n{USAGE}"),
+    }
 }

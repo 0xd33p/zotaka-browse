@@ -1699,12 +1699,12 @@ dependencies = [
 name = "zotaka-daemon"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "reqwest",
  "serde",
  "serde_json",
  "tempfile",
  "url",
- "zotaka-core",
  "zotaka-protocol",
 ]
 

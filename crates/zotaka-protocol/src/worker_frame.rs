@@ -36,9 +36,7 @@ pub fn write_frame<W: Write, T: Serialize>(writer: &mut W, value: &T) -> Result<
     writer
         .write_all(&(payload.len() as u32).to_be_bytes())
         .map_err(|_| FrameError::Io)?;
-    writer
-        .write_all(&payload)
-        .map_err(|_| FrameError::Io)?;
+    writer.write_all(&payload).map_err(|_| FrameError::Io)?;
     writer.flush().map_err(|_| FrameError::Io)
 }
 
@@ -53,9 +51,7 @@ pub fn read_frame<R: Read, T: DeserializeOwned>(reader: &mut R) -> Result<T, Fra
 
 fn read_length<R: Read>(reader: &mut R) -> Result<usize, FrameError> {
     let mut header = [0u8; 4];
-    reader
-        .read_exact(&mut header)
-        .map_err(|_| FrameError::Io)?;
+    reader.read_exact(&mut header).map_err(|_| FrameError::Io)?;
     let length = u32::from_be_bytes(header) as usize;
     if length == 0 {
         return Err(FrameError::Empty);
