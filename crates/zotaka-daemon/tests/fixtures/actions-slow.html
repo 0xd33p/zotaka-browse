@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Slow</title>
+  </head>
+  <body>
+    <h1>Slow Fetch</h1>
+    <p id="status">pending</p>
+    <button id="slow" type="button">Load slowly</button>
+    <script>
+      (function () {
+        document.getElementById("slow").addEventListener("click", function () {
+          fetch("/slow")
+            .then(function (response) {
+              return response.json();
+            })
+            .then(function (data) {
+              document.getElementById("status").textContent = "done=" + data.done;
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>

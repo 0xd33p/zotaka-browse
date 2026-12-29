@@ -84,8 +84,11 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         .map(|(_, value)| value.clone())
         .unwrap_or_default();
     let raw_path = request_line.split_whitespace().nth(1).unwrap_or("/");
-    let path = raw_path.split('?').next().unwrap_or("/");
-    let response = match respond(path, &cookie, &headers) {
+    let (path, query) = match raw_path.split_once('?') {
+        Some((path, query)) => (path, query),
+        None => (raw_path, ""),
+    };
+    let response = match respond(path, query, &cookie, &headers) {
         RouteResponse::Close => return Ok(()),
         RouteResponse::Response(response) => response,
     };

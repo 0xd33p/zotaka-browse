@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Delta</title>
+  </head>
+  <body>
+    <h1>Delta</h1>
+    <p id="status">Before</p>
+    <ul id="list">
+      <li id="keep">Keep</li>
+      <li id="gone">Gone</li>
+    </ul>
+    <button id="add" type="button">Add item</button>
+    <button id="remove" type="button">Remove item</button>
+    <button id="change" type="button">Change status</button>
+    <script>
+      (function () {
+        document.getElementById("add").addEventListener("click", function () {
+          const item = document.createElement("li");
+          item.id = "added";
+          item.textContent = "Added";
+          document.getElementById("list").appendChild(item);
+        });
+        document.getElementById("remove").addEventListener("click", function () {
+          const gone = document.getElementById("gone");
+          if (gone) gone.parentNode.removeChild(gone);
+        });
+        document.getElementById("change").addEventListener("click", function () {
+          document.getElementById("status").textContent = "After";
+        });
+      })();
+    </script>
+  </body>
+</html>

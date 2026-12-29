@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Actions Form</title>
+  </head>
+  <body>
+    <h1>Settings Form</h1>
+    <form id="settings-form" action="/actions-result" method="get">
+      <p>
+        <label for="first">First name</label>
+        <input id="first" name="first" type="text">
+      </p>
+      <p>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email">
+      </p>
+      <p>
+        <label for="plan">Plan</label>
+        <select id="plan" name="plan">
+          <option value="free">Free</option>
+          <option value="pro">Pro</option>
+        </select>
+      </p>
+      <p>
+        <label for="tags">Tags</label>
+        <select id="tags" name="tags" multiple>
+          <option value="one">One</option>
+          <option value="two">Two</option>
+          <option value="three">Three</option>
+        </select>
+      </p>
+      <p>
+        <label><input id="newsletter" name="newsletter" type="checkbox"> Newsletter</label>
+      </p>
+      <input type="hidden" name="token" value="secret">
+      <input type="hidden" name="ignored" value="x" disabled>
+      <p>
+        <button id="save" name="save" value="1" type="submit">Save</button>
+      </p>
+    </form>
+  </body>
+</html>

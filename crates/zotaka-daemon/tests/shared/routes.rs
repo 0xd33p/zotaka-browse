@@ -63,6 +63,12 @@ const STORAGE_PROBE_HTML: &str = include_str!("../fixtures/storage-probe.html");
 const STORAGE_READ_HTML: &str = include_str!("../fixtures/storage-read.html");
 const STORAGE_CLEAR_HTML: &str = include_str!("../fixtures/storage-clear.html");
 const STORAGE_QUOTA_HTML: &str = include_str!("../fixtures/storage-quota.html");
+const ACTIONS_FORM_HTML: &str = include_str!("../fixtures/actions-form.html");
+const ACTIONS_EVENTS_HTML: &str = include_str!("../fixtures/actions-events.html");
+const ACTIONS_BLOCKED_HTML: &str = include_str!("../fixtures/actions-blocked.html");
+const ACTIONS_DELTA_HTML: &str = include_str!("../fixtures/actions-delta.html");
+const ACTIONS_SLOW_HTML: &str = include_str!("../fixtures/actions-slow.html");
+const ACTIONS_POST_HTML: &str = include_str!("../fixtures/actions-post.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureResponse {
@@ -110,8 +116,79 @@ fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a s
         .map(|(_, value)| value.as_str())
 }
 
-pub fn respond(path: &str, cookie: &str, headers: &[(String, String)]) -> RouteResponse {
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                output.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[index + 1..index + 3]).unwrap_or("");
+                match u8::from_str_radix(hex, 16) {
+                    Ok(value) => {
+                        output.push(value);
+                        index += 3;
+                    }
+                    Err(_) => {
+                        output.push(bytes[index]);
+                        index += 1;
+                    }
+                }
+            }
+            byte => {
+                output.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&output).into_owned()
+}
+
+fn html_escape(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn actions_result_page(query: &str) -> String {
+    let mut paragraphs = String::new();
+    for pair in query.split('&').filter(|pair| !pair.is_empty()) {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        paragraphs.push_str(&format!(
+            "<p>{}={}</p>",
+            html_escape(&percent_decode(name)),
+            html_escape(&percent_decode(value))
+        ));
+    }
+    format!(
+        "<html><head><title>Actions Result</title></head><body><h1>Submitted</h1>{paragraphs}</body></html>"
+    )
+}
+
+pub fn respond(
+    path: &str,
+    query: &str,
+    cookie: &str,
+    headers: &[(String, String)],
+) -> RouteResponse {
     match path {
+        "/actions-form.html" => html(ACTIONS_FORM_HTML),
+        "/actions-events.html" => html(ACTIONS_EVENTS_HTML),
+        "/actions-blocked.html" => html(ACTIONS_BLOCKED_HTML),
+        "/actions-delta.html" => html(ACTIONS_DELTA_HTML),
+        "/actions-slow.html" => html(ACTIONS_SLOW_HTML),
+        "/actions-post.html" => html(ACTIONS_POST_HTML),
+        "/actions-result" => html(&actions_result_page(query)),
+        "/slow" => {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            json("{\"done\":true}")
+        }
         "/" | "/fixture.html" => html(FIXTURE_HTML),
         "/styled.html" => html(STYLED_HTML),
         "/cascade.html" => html(CASCADE_HTML),
