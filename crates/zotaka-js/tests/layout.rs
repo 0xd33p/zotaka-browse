@@ -45,8 +45,14 @@ fn paragraph_text<'a>(snapshot: &'a str, prefix: &str) -> &'a str {
 #[test]
 fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
     let mut runtime = runtime_with(LAYOUT, ScriptSettings::default());
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
-    assert!(snapshot.page_errors.is_empty(), "{:?}", snapshot.page_errors);
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
     let text = &snapshot.text;
     assert_eq!(
         paragraph_text(text, "rect="),
@@ -68,7 +74,9 @@ fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
     assert_eq!(paragraph_text(text, "intersect="), "intersect=out,in");
     assert_eq!(paragraph_text(text, "raf="), "raf=fired");
     let box_line = paragraph_line(text, "Box");
-    assert!(box_line.contains("color=#336699;font-size=20px;display=block;background-color=#f0f0f0"));
+    assert!(
+        box_line.contains("color=#336699;font-size=20px;display=block;background-color=#f0f0f0")
+    );
     assert!(box_line.contains("[box=0,0 120x60]"), "{box_line}");
     let resize_line = paragraph_line(text, "Resize");
     assert!(resize_line.contains("[box=0,60 220x40]"), "{resize_line}");
@@ -87,7 +95,10 @@ fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
     let rest = &shift_line[start..];
     let y_end = rest.find(' ').expect("shift y end");
     let shift_y = &rest[..y_end];
-    assert_eq!(shift_y, after, "relayout should match snapshot: {shift_line}");
+    assert_eq!(
+        shift_y, after,
+        "relayout should match snapshot: {shift_line}"
+    );
     assert!(shift_line.contains("100x20]"), "{shift_line}");
     assert!(snapshot.text.contains("title: Layout APIs Fixture"));
 }
@@ -95,7 +106,9 @@ fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
 #[test]
 fn observer_and_raf_callback_exceptions_are_typed_page_errors() {
     let mut runtime = runtime_with(LAYOUT_ERRORS, ScriptSettings::default());
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
     assert_eq!(snapshot.page_errors.len(), 2, "{:?}", snapshot.page_errors);
     assert!(
         snapshot
@@ -104,16 +117,12 @@ fn observer_and_raf_callback_exceptions_are_typed_page_errors() {
             .all(|error| error.kind == PageErrorKind::Exception)
     );
     assert!(
-        snapshot.page_errors[0]
-            .message
-            .contains("raf boom"),
+        snapshot.page_errors[0].message.contains("raf boom"),
         "{:?}",
         snapshot.page_errors
     );
     assert!(
-        snapshot.page_errors[1]
-            .message
-            .contains("resize boom"),
+        snapshot.page_errors[1].message.contains("resize boom"),
         "{:?}",
         snapshot.page_errors
     );
@@ -127,7 +136,9 @@ fn heap_exhaustion_in_raf_callback_is_heap_limit_and_page_survives() {
         heap_max_bytes: 16 * 1024 * 1024,
     };
     let mut runtime = runtime_with(LAYOUT_HEAP, settings);
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
     assert_eq!(snapshot.page_errors.len(), 1, "{:?}", snapshot.page_errors);
     assert_eq!(snapshot.page_errors[0].kind, PageErrorKind::HeapLimit);
     assert!(snapshot.text.contains("heading \"Heap callback survives\""));
@@ -158,8 +169,14 @@ fn unobserve_disconnect_and_cancel_raf_prevent_callbacks() {
       target.style.width = "80px";
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
-    assert!(snapshot.page_errors.is_empty(), "{:?}", snapshot.page_errors);
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
     let out_line = paragraph_line(&snapshot.text, "clean");
     assert!(out_line.contains("paragraph \"clean\""), "{out_line}");
     let target_line = paragraph_line(&snapshot.text, "Target");
@@ -178,9 +195,18 @@ fn bounding_rect_edges_and_offset_properties_are_consistent() {
       document.getElementById("out").textContent = "edges=" + [rect.left, rect.top, rect.right, rect.bottom, second.offsetLeft, second.offsetTop, second.getClientRects().length].join(",");
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
-    assert!(snapshot.page_errors.is_empty(), "{:?}", snapshot.page_errors);
-    assert_eq!(paragraph_text(&snapshot.text, "edges="), "edges=0,30,40,40,0,30,1");
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
+    assert_eq!(
+        paragraph_text(&snapshot.text, "edges="),
+        "edges=0,30,40,40,0,30,1"
+    );
 }
 
 #[test]
@@ -205,8 +231,14 @@ fn append_remove_and_text_mutations_update_rect_and_snapshot() {
       out.textContent = "values=" + [start, added, removed, texted].join(",");
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
-    let snapshot = runtime.snapshot(&SnapshotOptions::default()).expect("snapshot");
-    assert!(snapshot.page_errors.is_empty(), "{:?}", snapshot.page_errors);
+    let snapshot = runtime
+        .snapshot(&SnapshotOptions::default())
+        .expect("snapshot");
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
     let output = paragraph_text(&snapshot.text, "values=");
     let numbers: Vec<f64> = output
         .strip_prefix("values=")

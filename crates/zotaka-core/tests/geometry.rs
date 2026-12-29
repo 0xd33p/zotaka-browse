@@ -23,7 +23,10 @@ fn geometry_and_computed_style_match_the_cascade_before_snapshot() {
     let mut page = page_with(STYLED);
     let hero = page.dom().find_by_id("hero").unwrap();
     let box_ = page.layout_box(hero).expect("hero box");
-    assert_eq!((box_.x, box_.y, box_.width, box_.height), (0.0, 0.0, 300.0, 120.0));
+    assert_eq!(
+        (box_.x, box_.y, box_.width, box_.height),
+        (0.0, 0.0, 300.0, 120.0)
+    );
     let values = page.computed_style_properties(hero).expect("hero style");
     assert_eq!(property(&values, "color"), "rgb(51, 102, 153)");
     assert_eq!(property(&values, "font-size"), "20px");
@@ -72,7 +75,10 @@ fn dom_removal_moves_following_box_and_updates_snapshot() {
     assert_eq!(page.layout_box(b).unwrap().y, 100.0);
     assert!(page.dom_mut().remove_child(body, a));
     let moved = page.layout_box(b).unwrap();
-    assert_eq!((moved.x, moved.y, moved.width, moved.height), (0.0, 0.0, 100.0, 20.0));
+    assert_eq!(
+        (moved.x, moved.y, moved.width, moved.height),
+        (0.0, 0.0, 100.0, 20.0)
+    );
     let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap().text;
     let line = snapshot
         .lines()
