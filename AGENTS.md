@@ -2,14 +2,14 @@
 
 ## Goal
 
-Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most reliable browser for AI agents, with its own engine and a native desktop window where a human watches what agents click and type. See [docs/PLAN.md](docs/PLAN.md).
+Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most reliable browser for AI agents, with its own engine and a native desktop window where a human watches what agents click and type. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## General rules
 
 - English is the primary language in all code.
 - Respond to the user in their language.
 - Before editing a file, understand its format/pattern to keep content consistent.
-- When writing code, name the same concept consistently across every slice and layer (domain, API, UI, tests) using the domain language in `docs/PLAN.md`.
+- When writing code, name the same concept consistently across every slice and layer (domain, API, UI, tests) using the domain language in `docs/ARCHITECTURE.md`.
 - When you see a diff of a `.md` file in another language, rewrite it in English.
 - Commit messages must follow `<icon> <action> <result> <related>` in sentence case (capitalize only the first word after the icon; keep proper nouns as-is) with an icon from `commitlint.config.ts` and at most 60 characters.
 - Never bypass git hooks with `--no-verify` or `LEFTHOOK=0`; fix the reported lint error instead.
@@ -19,12 +19,13 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 
 - **Linux only** (x64 + arm64, Wayland + X11). No Windows/macOS code paths, no GTK/WebKit/Electron runtime.
 - The Rust workspace (`crates/zotaka-*`: protocol, core, js, layout, daemon, cli, app) and `bench/` arrive with Phase 0; today the tree holds `docs/` only.
-- `docs/PLAN.md` holds the architecture, performance budgets, roadmap, and domain language. `docs/research/` holds the dated research reports the plan cites.
+- `docs/ARCHITECTURE.md` holds the architecture, protocol contract, performance budgets, roadmap, and domain language. `docs/FEATURES.md` holds the acceptance checklist. `docs/research/` holds the dated research reports the architecture cites.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
 
 ## Documentation
 
-- [docs/PLAN.md](docs/PLAN.md) — architecture, performance budgets, roadmap, and domain language.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture, protocol contract, performance budgets, roadmap, and domain language.
+- [docs/FEATURES.md](docs/FEATURES.md) — feature-by-feature acceptance checklist and current status.
 - [docs/research/](docs/research) — dated research reports (engine landscape, competitors, architecture/reliability, performance budgets, Linux GUI shell).
 
 ### Documentation maintenance
@@ -36,7 +37,8 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 
 | Document | Owns |
 | --- | --- |
-| `docs/PLAN.md` | Architecture, performance budgets, roadmap, domain language, durable decisions |
+| `docs/ARCHITECTURE.md` | System architecture, protocol contract, operations, security, performance budgets, domain language, durable decisions |
+| `docs/FEATURES.md` | Feature-by-feature acceptance checklist and current status |
 | `docs/research/*.md` | Dated research reports with sources |
 | `docs/agents/*.md` | Issue-tracker, triage-label, and domain workflow instructions for agents |
 | `AGENTS.md` | Agent working rules, commands, and documentation routing |
@@ -75,4 +77,4 @@ The five default triage labels are configured: `needs-triage`, `needs-info`, `re
 
 ### Domain docs
 
-Single-context layout: `docs/PLAN.md` holds the current system shape and domain language; `docs/adr/` holds qualifying decisions when needed. See `docs/agents/domain.md`.
+Single-context layout: `docs/ARCHITECTURE.md` holds the current system shape and domain language; `docs/adr/` holds qualifying decisions when needed. See `docs/agents/domain.md`.

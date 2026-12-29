@@ -1,0 +1,287 @@
+# Architecture Overview
+
+Zotaka Browse is a Linux-only browser for AI agents with its own Rust engine, a per-session worker daemon, a five-verb agent protocol, and a native desktop window (`zotaka-app`) where a human watches what agents click and type. This document is a living map that gives agents and contributors a quick, comprehensive understanding of the codebase; update it as the system evolves.
+
+> **Scope:** System architecture, protocol contract, operations, security, performance budgets, domain language, and durable decisions; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance). Dated research reports with sources live in [docs/research/](research/).
+
+## Contents
+
+| Section | What it covers |
+| --- | --- |
+| [1. Project Structure](#1-project-structure) | Repository layout and planned crates |
+| [2. High-Level System Diagram](#2-high-level-system-diagram) | Components and data flow |
+| [3. Core Components](#3-core-components) | Daemon, worker, agent protocol, CLI, MCP, desktop app |
+| [4. Data Stores](#4-data-stores) | Session state and caches |
+| [5. External Integrations](#5-external-integrations--apis) | Web platform, Chrome compatibility fallback |
+| [6. Deployment & Infrastructure](#6-deployment--infrastructure) | Build, packaging, Linux integration |
+| [7. Security Considerations](#7-security-considerations) | Sandboxing, isolation, trust boundary, quotas |
+| [8. Development & Testing](#8-development--testing) | Checks, benchmarks, quality gates, adding a feature |
+| [9. Roadmap & Budgets](#9-roadmap--budgets) | Phases, performance targets, compatibility blockers |
+| [10. Project Identification](#10-project-identification) | Project metadata |
+| [11. Glossary / Acronyms](#11-glossary--acronyms) | Canonical terms and acronyms |
+| [12. Architectural Decisions](#12-architectural-decisions) | Durable trade-offs |
+
+## 1. Project Structure
+
+The repository is docs-only until Phase 0; this is the layout the workspace lands in. Numbers in parentheses are the milestone that creates each piece ([Roadmap](#9-roadmap--budgets)).
+
+```text
+.
+├── crates/                       # Rust workspace (M1)
+│   ├── zotaka-protocol/          # Five-verb protocol, message types, typed errors
+│   ├── zotaka-core/              # HTML load, DOM, CSS cascade, layout, snapshot
+│   ├── zotaka-js/                # V8 isolate host, startup snapshot, watchers
+│   ├── zotaka-daemon/            # zotakad: sessions, workers, network broker
+│   ├── zotaka-cli/               # zotaka: agent CLI
+│   └── zotaka-app/               # zotaka-app: egui/eframe desktop window
+├── bench/                        # Benchmark harness and fixtures (M1)
+├── docs/
+│   ├── ARCHITECTURE.md           # This document
+│   ├── FEATURES.md               # Acceptance checklist
+│   ├── agents/                   # Workflow instructions for agents
+│   └── research/                 # Dated research reports with sources
+├── .github/workflows/            # Commitlint CI; Rust/bench CI from M1
+├── AGENTS.md
+├── commitlint.config.ts, lefthook.yml, package.json, bun.lock
+└── rust-toolchain.toml, rustfmt.toml
+```
+
+## 2. High-Level System Diagram
+
+```text
+  agent (LLM)                                human
+      │                                         │
+   zotaka CLI / MCP adapter                 zotaka-app (egui window)
+      │  JSON five-verb protocol                │  same protocol + frame stream
+      └───────────────┬─────────────────────────┘
+                      ▼
+        zotakad — daemon, outside sandbox
+        • owns sessions, quotas, warm worker pool
+        • network broker: cookies, TLS/HTTP2, HTTP cache
+        • spawns and supervises workers
+                      │  postcard control messages + shared memory frames
+          ┌───────────┴───────────┐
+          ▼                       ▼
+   worker (sandboxed)       worker (sandboxed)
+   = 1 session              = 1 session
+   • own thread, one V8 isolate, DOM arena
+   • Stylo cascade + Taffy/Parley layout
+   • no paint unless a human is watching
+```
+
+## 3. Core Components
+
+### 3.1 Daemon (`zotakad`)
+
+- **Session ownership**: one worker process per session (not per tab), one thread and one V8 isolate inside it. A warm spare worker is kept ready so the common path is attach + navigate, not spawn.
+- **Network broker**: every worker reaches the network only through the daemon, which holds the per-session cookie jar and storage, enforces quotas, and keeps one shared HTTP cache. No worker talks to the network directly.
+- **Supervision**: worker death (crash or OOM, exit 137) is a typed, retryable session event; the daemon is never in the blast radius. All spawning happens in the daemon because sandboxes cannot fork.
+- **Transport**: JSON five-verb protocol to clients over a Unix socket in `$XDG_RUNTIME_DIR/zotaka` (stdio for one-shot CLI is allowed); `postcard` length-prefixed control messages and shared-memory (`memfd`, `zerocopy`) payloads between daemon and worker; bounded queues everywhere.
+- **Object model**: `App → Browser(isolate) → Session(cookies/storage) → Page → Frame`, the same shape Lightpanda uses.
+
+### 3.2 Worker (engine)
+
+- **HTML**: `html5ever` parse into an own arena DOM (reset on navigation); `cssparser`, `selectors`, `stylo` for cascade and computed style; `taffy` + `parley` (HarfRust) for layout and text.
+- **JS**: V8 through `deno_core`/`v8` with a build-time startup snapshot (context creation 40 ms → <2 ms), one isolate per page on its own thread, `TerminateExecution` watchdog per script, heap cap through `ResourceConstraints`, V8's near-heap-limit callback instead of an abort.
+- **Rendering**: agent mode paints nothing. `tiny-skia` (CPU) renders boxes, backgrounds, text, and images from layout for screenshots and the watch window; a GPU path (`vello`/`wgpu`) is a later option.
+- **Accessibility**: `accesskit` node tree is the base for the agent-facing snapshot.
+- **No paint means no compositor**: layout must stay real because layout APIs (`getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `rAF`) gate most real sites.
+
+### 3.3 Agent protocol contract
+
+The primary surface. CLI and MCP are thin clients; every verb is one JSON message and returns one JSON result.
+
+| Verb | Input | Result |
+| --- | --- | --- |
+| `snapshot` | options: `interactive`, `visible`, `compact`, `depth`, `scope`, `json` | Compact text tree of the accessibility tree with `ref`s, a `generation` per document, URL, title |
+| `act` | ordered batch of `{op, ref, args}` (`click`, `type`, `select`, `check`, `hover`, `scroll`, `key`, `navigate`) | Post-state: delta since previous revision, URL, title, `settled`, `pendingRequests`, `pageErrors`; executes left to right, stops on first error with the state reached |
+| `wait` | `{condition}`: selector, text, gone, network quiet, state | `{settled, pendingRequests, pageErrors}`; bounded quiet window plus in-flight request tracking, never a silent fixed sleep |
+| `observe` | `{since revision}` | Delta of snapshot and events since a revision: actions taken, navigations, console and network events |
+| `read` | `{extract}`: markdown, visible text, or schema | Page content for reading, no refs |
+
+- **Refs** name a live DOM node, carry the document generation, are never recycled, and fail with a typed error (`stale_ref`, `covered`, `disabled`, `navigating`, `not_found`) that includes the current `generation`. Fallback by unique role+name only when unambiguous; otherwise the caller must take a fresh snapshot.
+- **Errors** are a stable English `code` plus `message`, `retryable`, `session`, and `generation`; the protocol never panics on malformed input.
+- **Snapshots default to compact**, interactive and visible; whole-page dumps are opt-in. `screenshot --annotate` overlays numbered labels mapping to refs for the vision fallback when the tree is incomplete (canvas, WebGL, closed shadow root, blocked iframe).
+- **Diagnostics** are typed JSON with IDs and timings: `console`, `network` (request ID, status, timings, bodies within retention limits), `cookies`, `storage`, `download`. Request interception (mock, abort, header, offline) is configured before first navigation.
+
+### 3.4 CLI, MCP adapter, desktop app
+
+- **CLI (`zotaka`)**: `open`, `snapshot`, `act`, `wait`, `observe`, `read`, `find`, `screenshot`, `console`, `network`, `cookies`, `storage`, `download`, `watch`; one short shell call per step, the daemon keeps the session alive.
+- **MCP adapter**: 4–6 tools (`browser_snapshot`, `browser_act`, `browser_wait`, `browser_read`, `browser_screenshot`) with `structuredContent`, per-session header over HTTP, and a tool selector so hosts can expose less.
+- **CDP endpoint**: a compatibility endpoint for Playwright/Puppeteer/Chrome DevTools MCP; it is distribution, not the agent surface.
+- **Desktop app (`zotaka-app`)**: egui/eframe 0.38 with the `wgpu` backend (fallback `glow` if binary size wins); thin client, no page DOM or JS inside. Viewport uses one reused `TextureHandle` updated with `set(ColorImage)`, latest-frame-wins slot of capacity one; frames arrive as RGBA (1280×800 = 4.1 MB, 640×360 = 0.9 MB). Timeline lists every action; the viewport highlights the element acted on. Takeover maps pointer/keyboard through the letterboxed image rectangle only when explicitly enabled. Stable `app_id` matches the `.desktop` basename; window position is never persisted (Wayland forbids it).
+
+## 4. Data Stores
+
+- **Session state**: cookie jar, `localStorage`, `sessionStorage`, and history live with the session; fresh incognito-style context per task by default, persisted only on explicit request. Nothing is shared with a host browser profile.
+- **HTTP cache**: one cache owned by the daemon, keyed to remain session-safe; no browser-grade Rust crate exists yet, so the cache is ours.
+- **No database**: sessions are in-memory and ephemeral; a close or idle timeout saves state only when asked and reaps otherwise.
+- **Disk**: only recordings/screenshots the caller asks for, under XDG data directories.
+
+## 5. External Integrations / APIs
+
+- **Web platform**: HTTP/1.1–2 through `hyper`/`reqwest` + `rustls`; TLS cipher suites, ALPN, HTTP/2 stream counts, and header order must match Chrome or logins fail with 403 (Lesson from Ladybird). HTTP/3 only if a target site needs it.
+- **JS runtime**: V8 is a build dependency, statically linked with a custom startup snapshot; one engineer-week spike measures the Linux build cost.
+- **Compatibility fallback**: a `PageBackend` trait with the own engine as default and an opt-in `chrome-headless-shell` backend behind CDP for pages the own engine cannot render (labelled, never default). It costs ~184 MB PSS, which is why it stays opt-in.
+- **Anti-bot**: Cloudflare challenges do not pass in Servo 0.9 or Ladybird today; the snapshot reports blocked/challenge pages instead of pretending success.
+
+## 6. Deployment & Infrastructure
+
+- **Platform**: Linux only, x64 + arm64, Wayland and X11. No Windows/macOS code paths; no GTK, WebKitGTK, or Electron runtime.
+- **Artefacts**: static tarball → `.deb` and AppImage (cargo-packager) → AUR/Flatpak later. The full install (app + daemon + CLI) targets ≤ 30 MiB.
+- **Desktop entry**: `.desktop` file and icon whose basename equals the app's `app_id`; launches `zotaka-app`.
+- **Runtime dependencies** (Debian names): `libwayland-client0`, `libxkbcommon0`; X11: `libx11-6`, `libxkbcommon-x11-0`, `libxcursor1`, `libxrandr2`, `libxi6`; wgpu: `libvulkan1` plus Mesa ICD (llvmpipe/lavapipe when no GPU); `fonts-noto-cjk` as Recommends. No CPU-only renderer exists in eframe, so software rendering needs Mesa.
+- **Flatpak later**: `--socket=wayland --socket=fallback-x11 --share=ipc --device=dri`, `--filesystem=xdg-run/zotaka` for the daemon socket, `--talk-name=org.a11y.Bus` for screen readers; a sandboxed app cannot spawn the host daemon.
+- **Toolchain**: `rust-toolchain.toml` pins stable with `clippy` and `rustfmt`; edition 2024. Rust checks (`cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`) run in that order in CI once the workspace lands.
+- **Configuration**: daemon socket path and quotas come from flags and environment variables; an example file lands with the daemon.
+
+## 7. Security Considerations
+
+- **Trust boundary**: page content, page JS, and WebMCP-style page tools are untrusted; page JS and model-written code never read secrets. Secrets are injected at action time.
+- **Sandbox**: workers run under namespaces + Landlock + seccomp-bpf (probe Landlock ABI at runtime, degrade to Landlock-only where user namespaces are unavailable, as inside containers). All spawning stays in the daemon.
+- **Isolation by construction**: one process per session, per-session cookie jar/storage, strict tab ownership, explicit `session close`, idle timeout save-then-reap.
+- **Quotas**: per-session memory/disk/network caps; workers run under cgroup v2 `memory.max` and `pids.max`; fleet layer answers 429 with `Retry-After`.
+- **CSP/CORS**: the engine enforces the same policy family as mainstream browsers (decided at the engine, not the site); COOP/COEP support is partial and called out.
+- **IPC hardening**: typed decoders with explicit error enums; malformed input cannot panic the daemon.
+- **Secrets**: session storage may hold credentials only when the caller asks for persistence; default sessions are incognito.
+
+## 8. Development & Testing
+
+### Checks
+
+Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lefthook` locally and `.github/workflows/commitlint.yml` in CI. Rust checks are added to AGENTS.md and CI in Phase 0.
+
+### Benchmarking
+
+`bench/` holds fixture pages (static, article, SPA, form, 5000-node DOM), a local server, per-engine containers with pinned sha256, and `./bench --json` producing raw per-run samples plus a machine spec in every file. Memory is PSS of the process tree (`smaps_rollup` or cgroup `memory.peak`), peaks sampled at ≤10 ms, cold and warm page cache reported separately, loopback and injected-RTT runs. Never benchmark in shared CI. Claims are conditional sentences that name the machine, the fixture, and the sample size, and the losing axis is published.
+
+### Conformance and correctness
+
+- WPT pass count tracked per commit, with the trend and failure classes published.
+- Differential harness: same URL → compare DOM text, accessibility tree, and layout boxes against a pinned Chromium.
+- `cargo-fuzz` on every byte-parsing surface (CSS, protocol, image decoders); `proptest` on serialisation round-trips; `rr` for intermittent failures.
+- Soak: 1000 sessions with no leaked workers or memory growth; worker death is retried once.
+- Acceptance criteria for every feature live in [FEATURES.md](FEATURES.md).
+
+### Adding a feature
+
+1. Name the concept in the glossary if it is new, using the domain vocabulary.
+2. Add the acceptance rows to [FEATURES.md](FEATURES.md) first.
+3. Implement the thinnest vertical path (protocol → daemon → worker → CLI/app) with the tests that can fail.
+4. Add the bench fixture if performance can regress.
+5. Tick the rows only after trying it against the code.
+
+## 9. Roadmap & Budgets
+
+### Phases
+
+| Phase | Window | Scope |
+| --- | --- | --- |
+| **M1** | weeks 0–8 | Workspace, protocol, bench harness; static + styled page; V8 + layout APIs; ES modules, fetch, session state; actions with refs/settle; wait/observe/read; screenshot rasterizer; `zotaka-app` window with viewport, timeline, highlight; worker-per-session, warm spare, sandbox; MCP adapter; `.deb` + AppImage |
+| **M2** | months 3–18 | Live frame stream and takeover; paint path (tiny-skia → Vello/wgpu); CSS breadth, shadow DOM, iframes, workers, Canvas 2D, CSP/CORS, WebCrypto, HTTP cache, Chrome-parity TLS/HTTP2; CDP endpoint; crash containment process-per-site; WPT runner and differential harness in CI; Chrome compatibility backend |
+| **M3** | years 1–3 | Broad popular-site fidelity: full SPA routing, complex CSS, WebGL, WebAssembly, virtualised lists, editors; public task-success runs at 1/25/100 sessions |
+
+Not in scope: Windows, macOS, service workers (omitted deliberately, sites that require them report a typed error), pixel-accurate rendering in agent mode.
+
+### Performance budgets
+
+| Metric | Target | Reference point |
+| --- | --- | --- |
+| Cold start, static page (spawn → snapshot) | p50 ≤ 20 ms, p95 ≤ 50 ms | chrome-headless-shell 77–274 ms |
+| Cold start, JS page | p50 ≤ 100 ms | — |
+| Warm click → DOM visible | p50 ≤ 10 ms | none published |
+| PSS per idle session | p50 ≤ 20 MB, p95 ≤ 30 MB | Lightpanda 21–27 MB, Chrome 184 MB |
+| Sessions per GB | ≥ 32 | Lightpanda ~36, Chrome ~5 |
+| Binary | ≤ 30 MiB | Lightpanda 62 MiB, Chrome 150 MiB |
+| Static throughput, 8 vCPU, 25 workers | ≥ 200 pages/s | Lightpanda 194 pages/s |
+
+A 20 ms cold start is only reachable with no JS engine init on the static path and a pre-forked worker pool; warm-worker latency is published separately.
+
+### Compatibility blockers
+
+1. **Layout APIs** — layout cannot be skipped; only paint.
+2. **`Intl`** — requires V8 or SpiderMonkey; QuickJS and Boa are excluded.
+3. **ES modules, import maps, fetch/XHR, history, storage, cookies SameSite, forms, shadow DOM, MutationObserver**.
+4. **CSP/COOP/CORS** and **Chrome-parity TLS/HTTP2 fingerprints** — required for logins.
+5. **Anti-bot challenges** — expected to fail; reported explicitly.
+6. **Service workers** — omitted.
+
+### Known risks
+
+- An own engine is expensive: Lightpanda needed 3 years and 10k commits for ~89% WPT (paint skipped), Blitz 2.4 years for 11.1% WPT without JS, Servo 14 years for 76.7%. A 1–5 person team should expect an agent browser for SSR/login/simple SPA in 6 months, broad popular-site fidelity in 1–3 years, never Chrome-parity quickly.
+- V8 packaging on Linux with a custom snapshot is unmeasured (one engineer-week spike).
+- The top-N site list that defines "popular" is not chosen yet; it is required before any monthly compatibility claim.
+- Anti-bot behavior is legal- and site-policy-sensitive; the lab needs its own harness.
+
+## 10. Project Identification
+
+- **Project Name:** Zotaka Browse
+- **Primary Contact/Team:** Repository maintainers
+- **Date of Last Update:** 2026-12-30
+
+## 11. Glossary / Acronyms
+
+### Domain language
+
+**Session**: One isolated browser identity: its cookie jar, storage, history, and one worker process; a task gets a fresh session unless it asks to persist one.
+_Avoid_: context, profile, browser instance.
+
+**Page**: One document inside a Session, with one DOM, one V8 isolate, and its own generation counter.
+_Avoid_: tab, window, document (as a noun for the object).
+
+**Frame**: A nested browsing context inside a Page.
+_Avoid_: iframe (as a generic noun).
+
+**Worker**: The sandboxed process that hosts one Session's engine (DOM, JS, layout).
+_Avoid_: renderer, browser process, tab process.
+
+**Daemon** (`zotakad`): The unsandboxed supervisor that owns sessions, the network broker, spawning, and supervision.
+_Avoid_: server, host process.
+
+**Snapshot**: The compact accessibility-tree text (plus refs and generation) that the agent reads to understand the Page.
+_Avoid_: DOM dump, aria snapshot, tree dump.
+
+**Ref**: The opaque handle in a Snapshot that names a live DOM node, bound to its document Generation.
+_Avoid_: element id, selector, locator.
+
+**Generation**: The counter that changes when a Page is replaced by a navigation, invalidating earlier Refs.
+_Avoid_: epoch, version, revision.
+
+**Action**: One operation in an `act` batch (click, type, select, check, hover, scroll, key, navigate), addressed by Ref.
+_Avoid_: command, step, event.
+
+**Settle**: The bounded wait after an Action until the Page is quiet (no pending requests, no pending layout) before the result returns.
+_Avoid_: wait for idle, sleep, timeout.
+
+**Watch**: A human viewing a Session in `zotaka-app`: event timeline plus a rendered viewport, with pixels only while someone is watching.
+_Avoid_: live view, screencast, stream (for the feature).
+
+**Backend**: The engine implementation behind the Page interface: the own engine by default, an opt-in `chrome-headless-shell` compatibility backend otherwise.
+_Avoid_: driver, adapter.
+
+**Transport**: The client-facing channel of the five-verb protocol: Unix socket in `$XDG_RUNTIME_DIR/zotaka` or stdio.
+_Avoid_: API, endpoint, bus.
+
+### Acronyms
+
+| Term | Meaning |
+| --- | --- |
+| CDP | Chrome DevTools Protocol |
+| DOM | Document Object Model |
+| M1/M2/M3 | Milestones in [Roadmap](#9-roadmap--budgets) |
+| PSS | Proportional Set Size (memory measure) |
+| SPA | Single-Page Application |
+| WPT | Web Platform Tests |
+
+## 12. Architectural Decisions
+
+- **Own engine in Rust**: assembled from proven crates (`html5ever`, `stylo`, `taffy`, `parley`, `accesskit`) rather than embedding Servo or Blink; the DOM and Web APIs are ours. Servo is not embedded (monthly breaking semver, no 1.0, 0/31 service-worker WPT, no security guarantees); its crates are reused. See [docs/research/01-engine-landscape.md](research/01-engine-landscape.md).
+- **V8 through `deno_core`/`v8`** with a build-time startup snapshot; QuickJS and Boa are rejected on `Intl` and speed; SpiderMonkey is the documented fallback if V8 packaging hurts.
+- **Agent mode paints nothing**: layout is mandatory, paint is on demand (screenshot, Watch). This is the core of the lightness claim.
+- **Process model**: one worker per Session with a warm spare, not per tab; process-per-site containment is a later strengthening. The daemon owns spawning, the network, and the cache.
+- **Protocol first**: the five verbs are the contract; CLI and MCP are clients; CDP is only a compatibility endpoint. Snapshots default compact and visible; refs carry a generation and never recycle.
+- **Watch is event-first**: the timeline is always free; pixels only while a human watches. `zotaka-app` is a thin egui client and holds no page DOM or JS.
+- **Linux only** (x64 + arm64, Wayland + X11); no GTK/WebKit/Electron runtime; `.deb` + AppImage packaging.
+- **PageBackend trait**: the own engine is the default backend; `chrome-headless-shell` is an opt-in labelled fallback so reliability does not wait on CSS coverage.
+- **Licence**: MIT; permissive local-first core (competitors are AGPL/SSPL).
+- **Metrics day one**: `bench/` exists before claims; PSS over RSS, warm pool, both cold and warm cache, raw JSON published.
