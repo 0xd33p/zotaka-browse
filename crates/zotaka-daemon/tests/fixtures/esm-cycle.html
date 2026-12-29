@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cycle</title>
+  </head>
+  <body>
+    <p id="cycle">pending</p>
+    <script type="module">
+      import { a } from "./esm-cycle-a.js";
+      import { readA } from "./esm-cycle-b.js";
+      document.getElementById("cycle").textContent = "cycle:" + a + ":" + readA();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>ESM Features</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "app-lib": "/esm-lib.js",
+          "pkg/": "/esm-pkg/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <p id="static">pending</p>
+    <p id="dynamic">pending</p>
+    <p id="meta">pending</p>
+    <p id="resolved">pending</p>
+    <p id="classic">pending</p>
+    <p id="inline">pending</p>
+    <script>
+      import("/esm-classic-dynamic.js").then(function (mod) {
+        document.getElementById("classic").textContent = "classic:" + mod.classic;
+      });
+    </script>
+    <script type="module" src="/esm-features.js"></script>
+    <script type="module">
+      import { heading } from "./esm-data.js";
+      document.getElementById("inline").textContent = "inline:" + heading;
+    </script>
+  </body>
+</html>

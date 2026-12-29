@@ -61,33 +61,44 @@ fn main() -> ExitCode {
             Err(zotaka_protocol::worker_frame::FrameError::Io) => return ExitCode::SUCCESS,
             Err(_) => return ExitCode::FAILURE,
         };
-        let mut fetch = |url: &str| -> Result<FetchedResource, String> {
-            fetch_sequence += 1;
-            let request_id = fetch_sequence;
-            write_frame(
-                &mut writer,
-                &WorkerResponse::Fetch {
-                    request_id,
-                    url: url.to_owned(),
-                },
-            )
-            .map_err(|error| format!("failed to request subresource: {}", error.message()))?;
-            let reply: WorkerRequest = read_frame(&mut reader).map_err(|error| {
-                format!("failed to read subresource reply: {}", error.message())
-            })?;
-            match reply {
-                WorkerRequest::FetchResult {
-                    request_id: id,
-                    url,
-                    body,
-                    error,
-                } if id == request_id => match error {
-                    Some(message) => Err(message),
-                    None => Ok(FetchedResource { url, body }),
-                },
-                _ => Err("unexpected message while waiting for subresource".to_owned()),
-            }
-        };
+        let mut fetch =
+            |url: &str, headers: &[(String, String)]| -> Result<FetchedResource, String> {
+                fetch_sequence += 1;
+                let request_id = fetch_sequence;
+                write_frame(
+                    &mut writer,
+                    &WorkerResponse::Fetch {
+                        request_id,
+                        url: url.to_owned(),
+                        headers: headers.to_vec(),
+                    },
+                )
+                .map_err(|error| format!("failed to request subresource: {}", error.message()))?;
+                let reply: WorkerRequest = read_frame(&mut reader).map_err(|error| {
+                    format!("failed to read subresource reply: {}", error.message())
+                })?;
+                match reply {
+                    WorkerRequest::FetchResult {
+                        request_id: id,
+                        url,
+                        status,
+                        status_text,
+                        headers,
+                        body,
+                        error,
+                    } if id == request_id => match error {
+                        Some(message) => Err(message),
+                        None => Ok(FetchedResource {
+                            url,
+                            status,
+                            status_text,
+                            headers,
+                            body,
+                        }),
+                    },
+                    _ => Err("unexpected message while waiting for subresource".to_owned()),
+                }
+            };
         let response = engine.handle(request, &mut fetch);
         let shutdown = matches!(response, WorkerResponse::Bye);
         if write_frame(&mut writer, &response).is_err() {

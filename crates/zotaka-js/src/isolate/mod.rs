@@ -4,7 +4,9 @@ use std::sync::{Arc, Once};
 
 use zotaka_protocol::{PageError, PageErrorKind};
 
+mod errors;
 mod exec;
+mod modules;
 
 use crate::bindings;
 use crate::host::{Host, HostGuard, SIGNAL_HEAP, SIGNAL_NONE};
@@ -86,6 +88,7 @@ impl IsolateState {
             &*heap_watch as *const HeapWatch as *mut c_void,
         );
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
+        modules::install_callbacks(&mut isolate);
         let guard = HostGuard::enter(host);
         let (context, snapshot_loaded) = {
             v8::scope!(let scope, &mut isolate);

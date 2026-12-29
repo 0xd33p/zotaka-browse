@@ -4,15 +4,18 @@ use std::time::Instant;
 use zotaka_core::Page;
 use zotaka_protocol::{ConsoleMessage, ErrorCode, PageError, ProtocolError, SnapshotOptions};
 
-use crate::host::Host;
+use crate::host::{FetchBridge, Host};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
 mod lifecycle;
+mod modules;
 mod scripts;
 mod timers;
 
 pub const MAX_EXTERNAL_SCRIPTS: usize = 16;
+pub const MAX_MODULES: usize = 32;
+pub const MAX_FETCH_REQUESTS: usize = 32;
 pub const MAX_SCRIPT_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_TIMER_FIRINGS: usize = 256;
 pub const TIMER_BUDGET_MS: u64 = 500;
@@ -37,6 +40,9 @@ impl Default for ScriptSettings {
 
 pub struct FetchedResource {
     pub url: String,
+    pub status: u16,
+    pub status_text: String,
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
 
@@ -94,7 +100,23 @@ impl PageRuntime {
         &mut self,
         options: &SnapshotOptions,
     ) -> Result<SnapshotOutcome, ProtocolError> {
+        let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
+            Err("network access is unavailable".to_owned())
+        };
+        self.snapshot_with_fetch(options, &mut no_fetch)
+    }
+
+    pub fn snapshot_with_fetch<F>(
+        &mut self,
+        options: &SnapshotOptions,
+        fetch: &mut F,
+    ) -> Result<SnapshotOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+    {
+        self.host.set_fetch(Some(FetchBridge::new(fetch)));
         self.flush_lifecycle();
+        self.host.set_fetch(None);
         let snapshot = self.host.page.borrow_mut().snapshot(options)?;
         Ok(SnapshotOutcome {
             url: snapshot.url,
@@ -111,6 +133,7 @@ impl PageRuntime {
         if self.isolate.is_some() && self.heap_limit == heap_max {
             return Ok(self.page_create_us.unwrap_or(0));
         }
+        self.host.clear_loader_modules();
         self.isolate = None;
         let started = Instant::now();
         let state = IsolateState::create(&self.host, heap_max)?;
@@ -125,6 +148,7 @@ impl PageRuntime {
         if let Some(state) = self.isolate.as_mut() {
             state.cancel_termination();
         }
+        self.host.clear_loader_modules();
         self.isolate = None;
         self.host
             .record_error(termination_error(signal, self.settings.timeout_ms));

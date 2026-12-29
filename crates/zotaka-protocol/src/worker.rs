@@ -4,7 +4,7 @@ use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::request::SnapshotOptions;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 2;
+pub const WORKER_PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -22,6 +22,9 @@ pub enum WorkerRequest {
     FetchResult {
         request_id: u64,
         url: String,
+        status: u16,
+        status_text: String,
+        headers: Vec<(String, String)>,
         body: Vec<u8>,
         error: Option<String>,
     },
@@ -53,6 +56,7 @@ pub enum WorkerResponse {
     Fetch {
         request_id: u64,
         url: String,
+        headers: Vec<(String, String)>,
     },
     Status(WorkerStatus),
     Error {

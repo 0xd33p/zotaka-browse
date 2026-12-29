@@ -4,6 +4,7 @@ use super::{Dom, NodeId};
 pub struct ScriptElement {
     pub src: Option<String>,
     pub module: bool,
+    pub importmap: bool,
     pub inline: String,
 }
 
@@ -35,6 +36,7 @@ impl Dom {
             .trim()
             .to_ascii_lowercase();
         let module = kind == "module";
+        let importmap = kind == "importmap";
         let classic = kind.is_empty()
             || matches!(
                 kind.as_str(),
@@ -45,14 +47,17 @@ impl Dom {
                     | "application/x-javascript"
                     | "text/jscript"
             );
-        if !module && !classic {
+        if !module && !importmap && !classic {
             return None;
         }
-        let src = self
-            .attribute(id, "src")
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty());
-        let inline = if src.is_none() && !module {
+        let src = if importmap {
+            None
+        } else {
+            self.attribute(id, "src")
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+        };
+        let inline = if src.is_none() {
             self.raw_text(id)
         } else {
             String::new()
@@ -60,6 +65,7 @@ impl Dom {
         Some(ScriptElement {
             src,
             module,
+            importmap,
             inline,
         })
     }

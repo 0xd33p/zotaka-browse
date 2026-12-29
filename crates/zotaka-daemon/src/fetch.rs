@@ -2,10 +2,11 @@ use std::io::{ErrorKind, Read};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use reqwest::blocking::{Client, Response};
+use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::redirect::Policy;
 use url::Url;
-use zotaka_protocol::{ErrorCode, ProtocolError};
+use zotaka_protocol::{ErrorCode, ProtocolError, sanitize_request_headers};
 
 pub struct FetchedPage {
     pub url: String,
@@ -13,7 +14,76 @@ pub struct FetchedPage {
     pub set_cookies: Vec<String>,
 }
 
+pub struct FetchedResource {
+    pub url: String,
+    pub status: u16,
+    pub status_text: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+    pub set_cookies: Vec<String>,
+}
+
 pub fn fetch(raw_url: &str, cookie_header: Option<&str>) -> Result<FetchedPage, ProtocolError> {
+    let resource = fetch_resource(raw_url, cookie_header, &[])?;
+    let status = resource.status;
+    if !(200..300).contains(&status) {
+        let retryable = status >= 500 || matches!(status, 408 | 429);
+        return Err(fetch_error(
+            format!("fetch failed: http status: {status}"),
+            retryable,
+        ));
+    }
+    Ok(FetchedPage {
+        url: resource.url,
+        body: resource.body,
+        set_cookies: resource.set_cookies,
+    })
+}
+
+pub fn fetch_resource(
+    raw_url: &str,
+    cookie_header: Option<&str>,
+    request_headers: &[(String, String)],
+) -> Result<FetchedResource, ProtocolError> {
+    let parsed = parse_url(raw_url)?;
+    let mut request = client()?.get(parsed.as_str());
+    if let Some(cookie_header) = cookie_header {
+        request = request.header("Cookie", cookie_header);
+    }
+    request = apply_headers(request, request_headers)?;
+    let response = request.send().map_err(map_reqwest_error)?;
+    let status = response.status();
+    let status_text = status.canonical_reason().unwrap_or_default().to_owned();
+    let final_url = response.url().to_string();
+    let set_cookies = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok().map(str::to_owned))
+        .collect();
+    let headers = response
+        .headers()
+        .iter()
+        .filter(|(name, _)| !name.as_str().eq_ignore_ascii_case("set-cookie"))
+        .filter_map(|(name, value)| {
+            value
+                .to_str()
+                .ok()
+                .map(|value| (name.as_str().to_owned(), value.to_owned()))
+        })
+        .collect();
+    let body = read_body(response)?;
+    Ok(FetchedResource {
+        url: final_url,
+        status: status.as_u16(),
+        status_text,
+        headers,
+        body,
+        set_cookies,
+    })
+}
+
+fn parse_url(raw_url: &str) -> Result<Url, ProtocolError> {
     let parsed = Url::parse(raw_url).map_err(|error| {
         ProtocolError::new(ErrorCode::MalformedRequest, format!("invalid URL: {error}"))
     })?;
@@ -24,33 +94,29 @@ pub fn fetch(raw_url: &str, cookie_header: Option<&str>) -> Result<FetchedPage, 
             format!("unsupported URL scheme: {scheme}"),
         ));
     }
-    let mut request = client()?.get(parsed.as_str());
-    if let Some(cookie_header) = cookie_header {
-        request = request.header("Cookie", cookie_header);
+    Ok(parsed)
+}
+
+fn apply_headers(
+    mut request: RequestBuilder,
+    request_headers: &[(String, String)],
+) -> Result<RequestBuilder, ProtocolError> {
+    for (name, value) in sanitize_request_headers(request_headers) {
+        let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
+            ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                format!("invalid request header name: {name}"),
+            )
+        })?;
+        let header_value = HeaderValue::from_str(&value).map_err(|_| {
+            ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                format!("invalid request header value for {name}"),
+            )
+        })?;
+        request = request.header(header_name, header_value);
     }
-    let response = request.send().map_err(map_reqwest_error)?;
-    let status = response.status();
-    if !status.is_success() {
-        let code = status.as_u16();
-        let retryable = code >= 500 || matches!(code, 408 | 429);
-        return Err(fetch_error(
-            format!("fetch failed: http status: {code}"),
-            retryable,
-        ));
-    }
-    let final_url = response.url().to_string();
-    let set_cookies = response
-        .headers()
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|value| value.to_str().ok().map(str::to_owned))
-        .collect();
-    let body = read_body(response)?;
-    Ok(FetchedPage {
-        url: final_url,
-        body,
-        set_cookies,
-    })
+    Ok(request)
 }
 
 fn client() -> Result<&'static Client, ProtocolError> {

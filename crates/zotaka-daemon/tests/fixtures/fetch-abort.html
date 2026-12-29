@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Abort Loading</title>
+  </head>
+  <body>
+    <div id="result"></div>
+    <script type="module">
+      const controller = new AbortController();
+      const events = [];
+      controller.signal.addEventListener("abort", function () {
+        events.push("listener");
+      });
+      controller.signal.onabort = function () {
+        events.push("onabort");
+      };
+      controller.abort("custom-reason");
+      const already = controller.signal;
+      let firstReason = "";
+      try {
+        await fetch("/fetch-data.json", { signal: already });
+      } catch (error) {
+        firstReason = String(error);
+      }
+      const secondController = new AbortController();
+      const pending = fetch("/fetch-data.json", { signal: secondController.signal });
+      secondController.abort();
+      let secondReason = "";
+      try {
+        await pending;
+      } catch (error) {
+        secondReason = error.name + ":" + error.message;
+      }
+      const lines = [
+        "aborted=" + already.aborted,
+        "reason=" + already.reason,
+        "event=" + events.join(","),
+        "first=" + firstReason,
+        "second=" + secondReason,
+      ];
+      for (const line of lines) {
+        const row = document.createElement("p");
+        row.textContent = line;
+        document.getElementById("result").appendChild(row);
+      }
+      document.title = "Abort Done";
+    </script>
+  </body>
+</html>

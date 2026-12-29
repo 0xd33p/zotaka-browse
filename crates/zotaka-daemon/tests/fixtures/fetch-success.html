@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Fetch Loading</title>
+  </head>
+  <body>
+    <div id="results"></div>
+    <script type="module">
+      const first = await fetch("/fetch-data.json", { headers: { "X-Test": "alpha" } });
+      const data = await first.json();
+      const textResponse = await fetch("/fetch-data.json");
+      const text = await textResponse.text();
+      const missing = await fetch("/missing.json");
+      const echoResponse = await fetch("/echo-headers", {
+        headers: new Headers({ "X-Test": "header-value" }),
+      });
+      const echoed = await echoResponse.json();
+      const lines = [
+        "ok=" + first.ok,
+        "status=" + first.status,
+        "statusText=" + first.statusText,
+        "json=" + data.title + ":" + data.count,
+        "text=" + (text.indexOf("Fetch Data") >= 0),
+        "header=" + first.headers.get("X-Fixture"),
+        "type=" + first.headers.get("Content-Type"),
+        "missing=" + missing.ok + ":" + missing.status,
+        "echo=" + echoed.xTest,
+      ];
+      for (const line of lines) {
+        const row = document.createElement("p");
+        row.textContent = line;
+        document.getElementById("results").appendChild(row);
+      }
+      document.title = "Fetch Done";
+    </script>
+  </body>
+</html>
