@@ -54,7 +54,7 @@ impl Element for CssElement<'_> {
     type Impl = CssSelectorImpl;
 
     fn opaque(&self) -> OpaqueElement {
-        OpaqueElement::new(self.dom.node_ref(self.id))
+        OpaqueElement::new(self.dom.node(self.id))
     }
 
     fn parent_element(&self) -> Option<Self> {

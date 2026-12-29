@@ -58,7 +58,7 @@ fn build_element(
     for child in dom.children(id) {
         if let Some(text) = dom.text_of(child) {
             if flex_or_grid {
-                if let Some(node) = text_leaf(&text, vec![child], id, styles, built) {
+                if let Some(node) = text_leaf(&text, vec![child], id, built) {
                     children.push(node);
                 }
             } else {
@@ -83,7 +83,6 @@ fn build_element(
                 &mut inline_text,
                 &mut inline_nodes,
                 id,
-                styles,
                 built,
                 &mut children,
             );
@@ -98,7 +97,6 @@ fn build_element(
         &mut inline_text,
         &mut inline_nodes,
         id,
-        styles,
         built,
         &mut children,
     );
@@ -118,7 +116,6 @@ fn flush_inline(
     text: &mut String,
     nodes: &mut Vec<NodeId>,
     style_node: NodeId,
-    styles: &StyleMap,
     built: &mut BuiltTree,
     children: &mut Vec<taffy::NodeId>,
 ) {
@@ -129,7 +126,7 @@ fn flush_inline(
     }
     let taken = std::mem::take(text);
     let mapped = std::mem::take(nodes);
-    if let Some(node) = text_leaf(&taken, mapped, style_node, styles, built) {
+    if let Some(node) = text_leaf(&taken, mapped, style_node, built) {
         children.push(node);
     }
 }
@@ -138,7 +135,6 @@ fn text_leaf(
     raw: &str,
     mapped_nodes: Vec<NodeId>,
     style_node: NodeId,
-    _styles: &StyleMap,
     built: &mut BuiltTree,
 ) -> Option<taffy::NodeId> {
     let text = collapse(raw);

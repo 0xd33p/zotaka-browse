@@ -1,6 +1,6 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
-use super::format::{box_full_text, hidden, style_text, text_layout_text};
+use super::format::{box_full_text, is_display_none, style_text, text_layout_text};
 use super::roles::{self, RoleInfo, RoleKind};
 use crate::css::StyleMap;
 use crate::dom::{Dom, NodeId, collapse_whitespace};
@@ -63,7 +63,7 @@ impl Renderer<'_> {
         if !self.dom.is_element(id) {
             return;
         }
-        if hidden(self.styles.get(&id)) {
+        if is_display_none(self.styles.get(&id)) {
             return;
         }
         if let Some(limit) = self.options.depth
