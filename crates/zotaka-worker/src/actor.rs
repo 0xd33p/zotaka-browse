@@ -59,7 +59,7 @@ pub fn spawn(watchdog: Arc<dyn Watchdog>) -> Result<(ActorHandle, JoinHandle<()>
     let handle = thread::Builder::new()
         .name("zotaka-isolate".to_owned())
         .spawn(move || {
-            crate::sandbox::confine_thread();
+            let _ = crate::sandbox::confine_thread();
             run(command_receiver, event_sender, watchdog);
         })
         .map_err(|error| format!("failed to spawn isolate thread: {error}"))?;
@@ -76,7 +76,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
     let mut pages: Vec<PageRuntime> = Vec::new();
     while let Ok(command) = commands.recv() {
         match command {
-            ActorCommand::Init => match create_page(watchdog.clone(), &pages) {
+            ActorCommand::Init => match create_page(watchdog.clone()) {
                 Ok((runtime, create_us)) => {
                     let snapshot_loaded = runtime.snapshot_loaded();
                     pages.push(runtime);
@@ -129,7 +129,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 };
                 let _ = events.send(ActorEvent::Snapshotted { result });
             }
-            ActorCommand::OpenPage => match create_page(watchdog.clone(), &pages) {
+            ActorCommand::OpenPage => match create_page(watchdog.clone()) {
                 Ok((runtime, create_us)) => {
                     let snapshot_loaded = runtime.snapshot_loaded();
                     pages.push(runtime);
@@ -152,10 +152,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
     }
 }
 
-fn create_page(
-    watchdog: Arc<dyn Watchdog>,
-    _pages: &[PageRuntime],
-) -> Result<(PageRuntime, u32), String> {
+fn create_page(watchdog: Arc<dyn Watchdog>) -> Result<(PageRuntime, u32), String> {
     let mut runtime = PageRuntime::new(Page::new(), watchdog);
     let create_us = runtime
         .prepare()

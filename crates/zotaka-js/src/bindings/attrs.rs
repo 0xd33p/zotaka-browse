@@ -30,6 +30,9 @@ pub(super) fn get_attribute(
             return String::new();
         };
         let page = host.page.borrow();
+        if !page.dom().has_node(id) {
+            return String::new();
+        }
         page.dom().attribute(id, &name).unwrap_or_default()
     });
     let value = v8::String::new(scope, &value).expect("string");

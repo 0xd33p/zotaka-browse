@@ -14,7 +14,13 @@ pub(super) fn query_selector(
         return;
     };
     let selector = string_arg(scope, &args, 1);
-    let result = with_host(|host| host.page.borrow().dom().query_selector(root, &selector));
+    let result = with_host(|host| {
+        let page = host.page.borrow();
+        if !page.dom().has_node(root) {
+            return Ok(None);
+        }
+        page.dom().query_selector(root, &selector)
+    });
     match result {
         Ok(found) => rv.set_int32(found.map_or(-1, |id| id.0 as i32)),
         Err(message) => throw_error(scope, &message),
@@ -32,7 +38,13 @@ pub(super) fn query_selector_all(
         return;
     };
     let selector = string_arg(scope, &args, 1);
-    let result = with_host(|host| host.page.borrow().dom().query_selector_all(root, &selector));
+    let result = with_host(|host| {
+        let page = host.page.borrow();
+        if !page.dom().has_node(root) {
+            return Ok(Vec::new());
+        }
+        page.dom().query_selector_all(root, &selector)
+    });
     match result {
         Ok(found) => {
             let array = v8::Array::new(scope, found.len() as i32);

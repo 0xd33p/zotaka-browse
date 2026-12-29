@@ -5,6 +5,13 @@ use super::{FetchCallback, WorkerEngine};
 use crate::actor::ActorCommand;
 use crate::actor::ActorEvent;
 
+fn isolate_unavailable() -> WorkerResponse {
+    WorkerResponse::Error {
+        code: ErrorCode::Internal,
+        message: "isolate thread unavailable".to_owned(),
+    }
+}
+
 impl WorkerEngine {
     pub(super) fn navigate(
         &mut self,
@@ -24,11 +31,8 @@ impl WorkerEngine {
             body: body.to_vec(),
             settings,
         };
-        if self.actor.commands.send(command).is_err() {
-            return WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "isolate thread unavailable".to_owned(),
-            };
+        if !self.send_command(command) {
+            return isolate_unavailable();
         }
         match self.wait_event(fetch) {
             ActorEvent::Navigated {
@@ -66,11 +70,8 @@ impl WorkerEngine {
             page: self.active,
             options: options.clone(),
         };
-        if self.actor.commands.send(command).is_err() {
-            return WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "isolate thread unavailable".to_owned(),
-            };
+        if !self.send_command(command) {
+            return isolate_unavailable();
         }
         match self.wait_event(fetch) {
             ActorEvent::Snapshotted {
@@ -102,11 +103,8 @@ impl WorkerEngine {
     }
 
     pub(super) fn open_page(&mut self, fetch: FetchCallback) -> WorkerResponse {
-        if self.actor.commands.send(ActorCommand::OpenPage).is_err() {
-            return WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "isolate thread unavailable".to_owned(),
-            };
+        if !self.send_command(ActorCommand::OpenPage) {
+            return isolate_unavailable();
         }
         match self.wait_event(fetch) {
             ActorEvent::PageOpened {

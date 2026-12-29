@@ -33,6 +33,9 @@ fn main() -> ExitCode {
     let threads = thread_count();
     engine.set_threads(threads);
     let sandbox_report = sandbox::apply();
+    if sandbox::thread_confine_failed() {
+        return ExitCode::FAILURE;
+    }
     let probe_report = probes::run();
     let ready = WorkerReady {
         protocol_version: zotaka_protocol::worker::WORKER_PROTOCOL_VERSION,

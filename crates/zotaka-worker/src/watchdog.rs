@@ -27,7 +27,7 @@ impl WatchdogHandle {
         let handle = thread::Builder::new()
             .name("zotaka-watchdog".to_owned())
             .spawn(move || {
-                crate::sandbox::confine_thread();
+                let _ = crate::sandbox::confine_thread();
                 run(receiver);
             })
             .map_err(|error| format!("failed to spawn watchdog thread: {error}"))?;
@@ -72,6 +72,16 @@ struct Armed {
     deadline: Instant,
 }
 
+impl Armed {
+    fn new(token: WatchdogToken, timeout_ms: u64, signal: Arc<AtomicU8>) -> Self {
+        Self {
+            token,
+            signal,
+            deadline: Instant::now() + Duration::from_millis(timeout_ms),
+        }
+    }
+}
+
 fn run(receiver: Receiver<Command>) {
     let mut armed: Option<Armed> = None;
     loop {
@@ -93,13 +103,7 @@ fn run(receiver: Receiver<Command>) {
                     token,
                     timeout_ms,
                     signal,
-                }) => {
-                    armed = Some(Armed {
-                        token,
-                        signal,
-                        deadline: Instant::now() + Duration::from_millis(timeout_ms),
-                    });
-                }
+                }) => armed = Some(Armed::new(token, timeout_ms, signal)),
                 Ok(Command::Disarm) => armed = None,
                 Ok(Command::Stop) => return,
                 Err(RecvTimeoutError::Timeout) => {}
@@ -111,13 +115,7 @@ fn run(receiver: Receiver<Command>) {
                     token,
                     timeout_ms,
                     signal,
-                }) => {
-                    armed = Some(Armed {
-                        token,
-                        signal,
-                        deadline: Instant::now() + Duration::from_millis(timeout_ms),
-                    });
-                }
+                }) => armed = Some(Armed::new(token, timeout_ms, signal)),
                 Ok(Command::Disarm) => {}
                 Ok(Command::Stop) => return,
                 Err(_) => return,

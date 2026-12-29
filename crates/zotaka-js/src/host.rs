@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
 
 use zotaka_core::Page;
-use zotaka_protocol::{ConsoleLevel, ConsoleMessage, PageError};
+use zotaka_protocol::{ConsoleLevel, ConsoleMessage, PageError, PageErrorKind};
 
 pub const SIGNAL_NONE: u8 = 0;
 pub const SIGNAL_TIMEOUT: u8 = 1;
@@ -16,7 +16,6 @@ pub struct Host {
     pub errors: RefCell<Vec<PageError>>,
     pub console: RefCell<Vec<ConsoleMessage>>,
     pub signal: Arc<AtomicU8>,
-    pub url: RefCell<String>,
     pub snapshot_loaded: Cell<bool>,
 }
 
@@ -27,13 +26,20 @@ impl Host {
             errors: RefCell::new(Vec::new()),
             console: RefCell::new(Vec::new()),
             signal: Arc::new(AtomicU8::new(SIGNAL_NONE)),
-            url: RefCell::new(String::new()),
             snapshot_loaded: Cell::new(false),
         }
     }
 
     pub fn record_error(&self, error: PageError) {
         self.errors.borrow_mut().push(error);
+    }
+
+    pub fn record_network_error(&self, message: String, source: String) {
+        self.record_error(PageError::new(PageErrorKind::Network, message).at(
+            Some(source),
+            None,
+            None,
+        ));
     }
 
     pub fn record_console(&self, level: ConsoleLevel, message: String) {
