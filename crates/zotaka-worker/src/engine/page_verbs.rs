@@ -65,7 +65,7 @@ impl WorkerEngine {
                 height: outcome.height,
                 png: outcome.png,
                 annotations: outcome.annotations,
-                next_ref: outcome.refs_next,
+                next_ref: outcome.next_ref,
             },
             ActorEvent::Screenshotted { result: Err(error) } => WorkerResponse::Error {
                 code: error.code,

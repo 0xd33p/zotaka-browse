@@ -102,7 +102,7 @@ Code: repository root
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
-| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 79.6 / 51.2 ms and PSS 24.6 / 25.5 MiB (PSS p50 target 20 MB), static throughput 47.3 / 46.6 pages/s trailing Chrome 69.3 / 69.9, binary size 81.53 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
+| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 79.6 / 51.2 ms and PSS 24.6 / 25.5 MiB (PSS p50 target 20 MB), static throughput 47.3 / 46.6 pages/s trailing Chrome 69.3 / 69.9, binary size 81.54 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
 | ❌ | WPT tracking | Run the WPT subset job | Pass count and failure classes published per commit; trend diff in the report |
 | ❌ | Differential vs Chromium | Run the differential harness on the fixture corpus | DOM text, accessibility tree, and layout boxes compared with pinned Chromium; differences listed |
 | ❌ | Fuzzing and property tests | `cargo fuzz` targets and proptest suite in CI | CSS parser, protocol decoder, and image decoders have fuzz targets; round-trips have property tests |

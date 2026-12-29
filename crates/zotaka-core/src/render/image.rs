@@ -8,6 +8,7 @@ use crate::dom::NodeId;
 use crate::layout::LayoutBox;
 
 pub(crate) const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
+pub(crate) const MAX_IMAGES_PER_SCREENSHOT: usize = 32;
 
 pub(super) fn draw_image(
     canvas: &mut Pixmap,
@@ -17,6 +18,15 @@ pub(super) fn draw_image(
     box_: &LayoutBox,
     fetch_image: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>,
 ) {
+    let left = box_.x + style.border.left + length_px(style.padding.left);
+    let top = box_.y + style.border.top + length_px(style.padding.top);
+    let right = box_.x + box_.width - style.border.right - length_px(style.padding.right);
+    let bottom = box_.y + box_.height - style.border.bottom - length_px(style.padding.bottom);
+    let width = right - left;
+    let height = bottom - top;
+    if width <= 0.0 || height <= 0.0 {
+        return;
+    }
     let Some(source) = painter
         .dom
         .attribute(id, "src")
@@ -29,6 +39,9 @@ pub(super) fn draw_image(
         return;
     };
     if !painter.images.contains_key(&resolved) {
+        if painter.images.len() >= MAX_IMAGES_PER_SCREENSHOT {
+            return;
+        }
         let decoded = fetch_image(&resolved)
             .ok()
             .filter(|bytes| bytes.len() <= MAX_IMAGE_BYTES)
@@ -38,15 +51,6 @@ pub(super) fn draw_image(
     let Some(Some(image)) = painter.images.get(&resolved) else {
         return;
     };
-    let left = box_.x + style.border.left + length_px(style.padding.left);
-    let top = box_.y + style.border.top + length_px(style.padding.top);
-    let right = box_.x + box_.width - style.border.right - length_px(style.padding.right);
-    let bottom = box_.y + box_.height - style.border.bottom - length_px(style.padding.bottom);
-    let width = right - left;
-    let height = bottom - top;
-    if width <= 0.0 || height <= 0.0 {
-        return;
-    }
     blit_scaled(canvas, image, left, top, width, height);
 }
 

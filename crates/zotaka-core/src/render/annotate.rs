@@ -5,10 +5,11 @@ use super::fill_rect;
 use super::text::draw_label;
 use crate::css::StyleMap;
 use crate::css::style::Display;
-use crate::dom::{Dom, NodeId, collapse_whitespace};
+use crate::dom::{Dom, NodeId};
 use crate::layout::LayoutMap;
 use crate::refs::Refs;
-use crate::snapshot::roles;
+use crate::snapshot::roles::RoleKind;
+use crate::snapshot::{compact_name, roles};
 
 const BADGE_BACKGROUND: [u8; 4] = [211, 47, 47, 255];
 const BADGE_TEXT: [u8; 4] = [255, 255, 255, 255];
@@ -64,29 +65,33 @@ fn collect(
     targets: &mut Vec<Target>,
 ) {
     if dom.is_element(node) {
-        let visible = styles
+        if styles
             .get(&node)
-            .is_some_and(|style| style.display != Display::None);
-        if visible {
-            let info = roles::classify(dom, node);
-            if roles::is_interactive(info.role)
-                && let Some(bounds) = layout.boxes.get(&node).copied()
-                && bounds.width > 0.0
-                && bounds.height > 0.0
-            {
-                let name = collapse_whitespace(&roles::accessible_name(dom, node, info.role));
-                targets.push(Target {
-                    node,
-                    role: info.role,
-                    name,
-                    bounds: ScreenshotBox {
-                        x: bounds.x,
-                        y: bounds.y,
-                        width: bounds.width,
-                        height: bounds.height,
-                    },
-                });
-            }
+            .is_some_and(|style| style.display == Display::None)
+        {
+            return;
+        }
+        let info = roles::classify(dom, node);
+        if info.kind == RoleKind::Skip {
+            return;
+        }
+        if roles::is_interactive(info.role)
+            && let Some(bounds) = layout.boxes.get(&node).copied()
+            && bounds.width > 0.0
+            && bounds.height > 0.0
+        {
+            let name = compact_name(&roles::accessible_name(dom, node, info.role));
+            targets.push(Target {
+                node,
+                role: info.role,
+                name,
+                bounds: ScreenshotBox {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                },
+            });
         }
     }
     for child in dom.children(node) {

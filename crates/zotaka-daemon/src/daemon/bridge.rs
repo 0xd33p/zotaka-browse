@@ -29,7 +29,8 @@ pub(super) fn fetch_subresource(
     let cookie_header = ctx.state.cookie_header(url, false, same_site);
     let request_id = ctx.activity.begin(url);
     let started = Instant::now();
-    let fetched = fetch::fetch_resource(url, cookie_header.as_deref(), headers);
+    let max_body = (kind == "image").then_some(fetch::MAX_IMAGE_BYTES);
+    let fetched = fetch::fetch_resource_limited(url, cookie_header.as_deref(), headers, max_body);
     ctx.activity.finish(request_id);
     finish_subresource_fetch(ctx, url, kind, started, fetched)
 }

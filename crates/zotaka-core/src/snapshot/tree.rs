@@ -9,6 +9,15 @@ use crate::refs::Refs;
 
 const NAME_LIMIT: usize = 120;
 
+pub(crate) fn compact_name(text: &str) -> String {
+    let collapsed = collapse_whitespace(text);
+    if collapsed.chars().count() <= NAME_LIMIT {
+        return collapsed;
+    }
+    let truncated: String = collapsed.chars().take(NAME_LIMIT - 3).collect();
+    format!("{truncated}...")
+}
+
 pub(crate) fn render_tree(
     dom: &Dom,
     options: &SnapshotOptions,
@@ -191,12 +200,11 @@ impl Renderer<'_> {
     }
 
     fn normalize(&self, text: &str) -> String {
-        let collapsed = collapse_whitespace(text);
-        if !self.options.compact || collapsed.chars().count() <= NAME_LIMIT {
-            return collapsed;
+        if self.options.compact {
+            compact_name(text)
+        } else {
+            collapse_whitespace(text)
         }
-        let truncated: String = collapsed.chars().take(NAME_LIMIT - 3).collect();
-        format!("{truncated}...")
     }
 
     fn ref_for(&mut self, id: NodeId) -> u64 {

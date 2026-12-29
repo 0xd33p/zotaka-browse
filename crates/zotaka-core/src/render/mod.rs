@@ -199,23 +199,17 @@ fn fill_rect(canvas: &mut Pixmap, x: f32, y: f32, width: f32, height: f32, rgba:
 }
 
 fn blend_pixel(canvas: &mut Pixmap, x: i32, y: i32, rgba: [u8; 4], coverage: f32) {
-    let (width, height) = (canvas.width() as i32, canvas.height() as i32);
-    if x < 0 || y < 0 || x >= width || y >= height {
-        return;
-    }
     let scale = (rgba[3] as f32 / 255.0) * coverage.clamp(0.0, 1.0);
     if scale <= 0.0 {
         return;
     }
-    let offset = ((y as u32 * canvas.width() + x as u32) * 4) as usize;
-    let data = canvas.data_mut();
-    let dst = &mut data[offset..offset + 4];
-    let inv = 1.0 - scale;
-    for channel in 0..4 {
-        dst[channel] = (rgba[channel] as f32 * scale + dst[channel] as f32 * inv)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-    }
+    let source = [
+        (rgba[0] as f32 * scale).round().clamp(0.0, 255.0) as u8,
+        (rgba[1] as f32 * scale).round().clamp(0.0, 255.0) as u8,
+        (rgba[2] as f32 * scale).round().clamp(0.0, 255.0) as u8,
+        (255.0 * scale).round().clamp(0.0, 255.0) as u8,
+    ];
+    blend_premultiplied_pixel(canvas, x, y, source);
 }
 
 fn blend_premultiplied_pixel(canvas: &mut Pixmap, x: i32, y: i32, source: [u8; 4]) {
