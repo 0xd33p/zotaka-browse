@@ -73,6 +73,16 @@ impl Color {
             format!("#{:02x}{:02x}{:02x}{:02x}", self.r, self.g, self.b, self.a)
         }
     }
+
+    pub fn to_css(self) -> String {
+        if self.a == 255 {
+            return format!("rgb({}, {}, {})", self.r, self.g, self.b);
+        }
+        let alpha = f32::from(self.a) / 255.0;
+        let text = format!("{alpha:.3}");
+        let alpha = text.trim_end_matches('0').trim_end_matches('.');
+        format!("rgba({}, {}, {}, {alpha})", self.r, self.g, self.b)
+    }
 }
 
 impl fmt::Display for Color {
