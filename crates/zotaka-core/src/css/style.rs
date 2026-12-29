@@ -38,12 +38,32 @@ pub enum BoxSizing {
     BorderBox,
 }
 
+impl BoxSizing {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ContentBox => "content-box",
+            Self::BorderBox => "border-box",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Position {
     Static,
     Relative,
     Absolute,
     Fixed,
+}
+
+impl Position {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Static => "static",
+            Self::Relative => "relative",
+            Self::Absolute => "absolute",
+            Self::Fixed => "fixed",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

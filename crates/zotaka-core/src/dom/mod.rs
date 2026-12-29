@@ -14,15 +14,28 @@ pub use scripts::ScriptElement;
 pub struct Dom {
     nodes: Vec<Node>,
     document: NodeId,
+    revision: u64,
 }
 
 impl Dom {
     pub(crate) fn from_parts(nodes: Vec<Node>, document: NodeId) -> Self {
-        Self { nodes, document }
+        Self {
+            nodes,
+            document,
+            revision: 0,
+        }
     }
 
     pub fn document(&self) -> NodeId {
         self.document
+    }
+
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub(crate) fn touch(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 
     pub(crate) fn node(&self, id: NodeId) -> &Node {

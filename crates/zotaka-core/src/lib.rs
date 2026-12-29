@@ -1,8 +1,11 @@
 mod css;
 pub mod dom;
+mod geometry;
 mod layout;
 pub mod page;
 mod refs;
 mod snapshot;
 
+pub use css::{VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+pub use layout::LayoutBox;
 pub use page::{Page, Snapshot};

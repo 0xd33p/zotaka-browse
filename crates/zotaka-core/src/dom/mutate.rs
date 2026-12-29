@@ -10,6 +10,7 @@ impl Dom {
         if local.is_empty() {
             return None;
         }
+        self.touch();
         let name = QualName::new(None, ns!(html), LocalName::from(local.as_str()));
         Some(self.alloc(Node::new(NodeData::Element {
             name,
@@ -20,12 +21,14 @@ impl Dom {
     }
 
     pub fn create_text(&mut self, text: &str) -> NodeId {
+        self.touch();
         self.alloc(Node::new(NodeData::Text(std::cell::RefCell::new(
             text.to_owned(),
         ))))
     }
 
     pub fn create_comment(&mut self, text: &str) -> NodeId {
+        self.touch();
         self.alloc(Node::new(NodeData::Comment(text.to_owned())))
     }
 
@@ -36,6 +39,7 @@ impl Dom {
         if !self.is_element(parent) && parent != self.document() {
             return false;
         }
+        self.touch();
         self.detach(child);
         self.node_mut(parent).children.borrow_mut().push(child);
         self.node_mut(child).parent.set(Some(parent));
@@ -52,6 +56,7 @@ impl Dom {
 
     pub fn detach(&mut self, child: NodeId) {
         if let Some(parent) = self.node_mut(child).parent.take() {
+            self.touch();
             self.node_mut(parent)
                 .children
                 .borrow_mut()
@@ -60,6 +65,7 @@ impl Dom {
     }
 
     pub fn set_text_content(&mut self, id: NodeId, text: &str) {
+        self.touch();
         match &self.node(id).data {
             NodeData::Text(existing) => {
                 existing.borrow_mut().clear();
@@ -77,6 +83,10 @@ impl Dom {
     }
 
     pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) {
+        if !matches!(self.node(id).data, NodeData::Element { .. }) {
+            return;
+        }
+        self.touch();
         let NodeData::Element { attrs, .. } = &self.node(id).data else {
             return;
         };
@@ -89,6 +99,10 @@ impl Dom {
     }
 
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) {
+        if !matches!(self.node(id).data, NodeData::Element { .. }) {
+            return;
+        }
+        self.touch();
         let NodeData::Element { attrs, .. } = &self.node(id).data else {
             return;
         };
@@ -96,6 +110,7 @@ impl Dom {
     }
 
     pub fn clear_children(&mut self, parent: NodeId) {
+        self.touch();
         let children = std::mem::take(&mut *self.node_mut(parent).children.borrow_mut());
         for child in children {
             self.node_mut(child).parent.set(None);
@@ -103,6 +118,7 @@ impl Dom {
     }
 
     pub fn set_inner_html(&mut self, id: NodeId, html: &str) {
+        self.touch();
         self.clear_children(id);
         let wrapper = format!("<body>{html}</body>");
         let fragment = parse_html(&wrapper);
@@ -113,6 +129,7 @@ impl Dom {
     }
 
     pub fn set_document_title(&mut self, title: &str) {
+        self.touch();
         if let Some(existing) = self.find_element("title") {
             self.set_text_content(existing, title);
             return;

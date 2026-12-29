@@ -1,8 +1,9 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
-use crate::css;
-use crate::dom::{Dom, parse_html};
-use crate::layout::{self, TextEngine};
+use crate::css::{self, StyleMap};
+use crate::dom::{Dom, NodeId, parse_html};
+use crate::geometry;
+use crate::layout::{self, LayoutBox, LayoutMap, TextEngine};
 use crate::refs::Refs;
 use crate::snapshot;
 
@@ -14,12 +15,19 @@ pub struct Snapshot {
     pub text: String,
 }
 
+struct RenderCache {
+    revision: u64,
+    styles: StyleMap,
+    layout: LayoutMap,
+}
+
 pub struct Page {
     url: String,
     generation: u64,
     dom: Dom,
     refs: Refs,
     text_engine: Option<TextEngine>,
+    render: Option<RenderCache>,
 }
 
 impl Default for Page {
@@ -36,6 +44,7 @@ impl Page {
             dom: parse_html(""),
             refs: Refs::new(),
             text_engine: None,
+            render: None,
         }
     }
 
@@ -51,6 +60,7 @@ impl Page {
         self.generation += 1;
         self.dom = dom;
         self.refs.clear();
+        self.render = None;
         Ok(())
     }
 
@@ -74,11 +84,31 @@ impl Page {
         self.generation
     }
 
+    pub fn layout_box(&mut self, id: NodeId) -> Option<LayoutBox> {
+        self.ensure_render();
+        self.render
+            .as_ref()
+            .and_then(|cache| cache.layout.boxes.get(&id).copied())
+    }
+
+    pub fn computed_style_properties(&mut self, id: NodeId) -> Option<Vec<(String, String)>> {
+        self.ensure_render();
+        let cache = self.render.as_ref()?;
+        let style = cache.styles.get(&id)?;
+        let layout_box = cache.layout.boxes.get(&id).copied();
+        Some(geometry::style_properties(style, layout_box))
+    }
+
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
-        let styles = css::compute_styles(&self.dom);
-        let engine = self.text_engine.get_or_insert_with(TextEngine::new);
-        let layout_map = layout::compute_layout(&self.dom, &styles, engine);
-        let tree = snapshot::render(&self.dom, options, &mut self.refs, &styles, &layout_map)?;
+        self.ensure_render();
+        let cache = self.render.as_ref().expect("render cache");
+        let tree = snapshot::render(
+            &self.dom,
+            options,
+            &mut self.refs,
+            &cache.styles,
+            &cache.layout,
+        )?;
         let title = self.dom.title();
         let text = format!(
             "url: {}\ntitle: {}\ngeneration: {}\n{}",
@@ -90,5 +120,24 @@ impl Page {
             generation: self.generation,
             text,
         })
+    }
+
+    fn ensure_render(&mut self) {
+        let revision = self.dom.revision();
+        if self
+            .render
+            .as_ref()
+            .is_some_and(|cache| cache.revision == revision)
+        {
+            return;
+        }
+        let styles = css::compute_styles(&self.dom);
+        let engine = self.text_engine.get_or_insert_with(TextEngine::new);
+        let layout = layout::compute_layout(&self.dom, &styles, engine);
+        self.render = Some(RenderCache {
+            revision,
+            styles,
+            layout,
+        });
     }
 }

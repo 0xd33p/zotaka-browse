@@ -9,5 +9,6 @@ mod ua;
 pub(crate) mod value;
 mod vars;
 
-pub(crate) use compute::{VIEWPORT_HEIGHT, VIEWPORT_WIDTH, compute_styles};
+pub use compute::{VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+pub(crate) use compute::compute_styles;
 pub(crate) use style::{ComputedStyle, LineHeight, StyleMap};
