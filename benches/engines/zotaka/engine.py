@@ -55,10 +55,10 @@ class ZotakaEngine:
             "daemon_binary": binary_info(self.daemon_binary),
             "capabilities": config.ENGINE_CAPABILITY_NOTES[self.name],
             "limitations": [
-                "no JavaScript engine yet (static HTML only)",
+                "ES modules, import maps, and fetch are not implemented yet (SPA fixture skipped)",
                 "external link stylesheets are not fetched yet",
                 "actions limited to navigate",
-                "SPA fixture skipped until JavaScript and fetch land",
+                "layout APIs are not implemented yet",
             ],
         }
         if worker.is_file():
@@ -148,6 +148,7 @@ class ZotakaEngine:
                 "session_start": session_status.get("start"),
                 "warm_start_ms": daemon_metrics.get("warm_start_ms"),
                 "cold_worker_start_ms": daemon_metrics.get("cold_start_ms"),
+                "page_creation_ms": _round_optional(session_status.get("page_create_ms")),
                 "ok": True,
                 **sampler_result,
             }
@@ -259,6 +260,12 @@ class ZotakaEngine:
                 except Exception:
                     pass
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def _round_optional(value):
+    if not isinstance(value, (int, float)):
+        return None
+    return round(float(value), 3)
 
 
 def stop_daemon(socket_path: Path, daemon_process: subprocess.Popen | None) -> None:

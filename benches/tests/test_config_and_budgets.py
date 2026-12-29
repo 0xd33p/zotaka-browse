@@ -78,6 +78,8 @@ class ConfigTest(unittest.TestCase):
         result = schema["properties"]["results"]["items"]
         for field in ("engine", "fixture", "series", "status", "samples", "metrics"):
             self.assertIn(field, result["properties"])
+        sample = result["properties"]["samples"]["items"]["properties"]
+        self.assertIn("page_creation_ms", sample)
 
 
 if __name__ == "__main__":

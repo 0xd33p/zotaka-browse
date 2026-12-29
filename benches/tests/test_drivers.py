@@ -102,6 +102,8 @@ class ZotakaDriverTest(unittest.TestCase):
         self.assertEqual(sample["pss_method"], "smaps_rollup")
         self.assertGreater(sample["snapshot_bytes"], 0)
         self.assertEqual(sample["snapshot_generation"], 1)
+        self.assertIsNotNone(sample["page_creation_ms"])
+        self.assertGreater(sample["page_creation_ms"], 0)
 
     def test_throughput_round_reuses_sessions(self):
         fixture = config.fixture_by_name("static")
