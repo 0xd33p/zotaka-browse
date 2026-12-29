@@ -147,8 +147,7 @@ impl Daemon {
             .as_ref()
             .is_some_and(|error| error.code == ErrorCode::WorkerCrashed)
         {
-            let error = failure.expect("checked failure");
-            return Err(error.with_context(Some(session_id), session.generation));
+            return Err(failure.expect("checked failure"));
         }
 
         let observed = observe::observe_state(
@@ -164,18 +163,26 @@ impl Daemon {
             Ok(result) => result,
             Err(error) => {
                 if let Some(failure) = failure {
-                    return Err(failure.with_context(Some(session_id), session.generation));
+                    return Err(with_error_context(failure, session_id, session.generation));
                 }
-                return Err(error.with_context(Some(session_id), session.generation));
+                return Err(with_error_context(error, session_id, session.generation));
             }
         };
         match failure {
             None => Ok(result),
             Some(error) => {
-                let error = error.with_context(Some(session_id), result.generation);
+                let error = with_error_context(error, session_id, result.generation);
                 Err(error.state(result))
             }
         }
+    }
+}
+
+fn with_error_context(error: ProtocolError, session_id: &str, generation: u64) -> ProtocolError {
+    if error.session.is_some() {
+        error
+    } else {
+        error.with_context(Some(session_id), generation)
     }
 }
 

@@ -30,44 +30,6 @@ fn post_form_submit_fires_submit_then_returns_typed_unsupported_with_state() {
 }
 
 #[test]
-fn refs_stay_unique_after_worker_crash_and_respawn() {
-    let server = FixtureServer::start();
-    let (_dir, daemon) = start_daemon();
-    let opened = open(&daemon, &server.url("/actions-form.html"));
-    let before = snapshot(&daemon, &opened.session);
-    let old_refs = crate::support::refs_in(&before.snapshot);
-    let old_save = find_ref(&before.snapshot, "button", "Save");
-    let status = crate::support::session_status(&daemon, &opened.session);
-    let pid = status["worker_pid"].as_i64().expect("worker pid") as i32;
-    crate::support::kill_signal(pid, "9");
-    assert!(crate::support::wait_until(Duration::from_secs(2), || {
-        !crate::support::process_alive(pid)
-    }));
-    let crashed = error_of(daemon.request(&crate::support::snapshot_request(&opened.session)));
-    assert_eq!(crashed.code, ErrorCode::WorkerCrashed);
-    let stale = error_of(act(
-        &daemon,
-        &opened.session,
-        json!([{ "op": "click", "ref": old_save }]),
-    ));
-    assert_eq!(stale.code, ErrorCode::StaleRef);
-    assert_eq!(stale.generation, 0);
-    let navigated = navigate(
-        &daemon,
-        Some(&opened.session),
-        &server.url("/actions-form.html"),
-    )
-    .into_result::<ActResult>()
-    .expect("navigate after crash");
-    assert_eq!(navigated.generation, 1);
-    let after = snapshot(&daemon, &opened.session);
-    let new_refs = crate::support::refs_in(&after.snapshot);
-    assert!(!new_refs.is_empty());
-    assert!(new_refs.is_disjoint(&old_refs));
-    assert!(new_refs.iter().min().unwrap() > old_refs.iter().max().unwrap());
-}
-
-#[test]
 fn malformed_actions_and_arguments_return_typed_errors() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();

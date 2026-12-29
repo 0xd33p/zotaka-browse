@@ -89,3 +89,32 @@ fn refs_stay_unique_after_worker_crash_and_respawn() {
     assert!(new_refs.is_disjoint(&old_refs));
     assert!(new_refs.iter().min().unwrap() > old_refs.iter().max().unwrap());
 }
+
+#[test]
+fn worker_crash_during_action_keeps_pre_crash_generation() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = start_daemon();
+    let opened = open(&daemon, &server.url("/actions-form.html"));
+    let text = snapshot_of(&daemon, &opened.session);
+    let save = find_ref(&text, "button", "Save");
+    let status = crate::support::session_status(&daemon, &opened.session);
+    let pid = status["worker_pid"].as_i64().expect("worker pid") as i32;
+    crate::support::kill_signal(pid, "9");
+    assert!(crate::support::wait_until(Duration::from_secs(2), || {
+        !crate::support::process_alive(pid)
+    }));
+    let error = error_of(act(
+        &daemon,
+        &opened.session,
+        json!([{ "op": "click", "ref": save }]),
+    ));
+    assert_eq!(error.code, ErrorCode::WorkerCrashed);
+    assert!(error.retryable);
+    assert_eq!(error.session.as_deref(), Some(opened.session.as_str()));
+    assert_eq!(error.generation, 1);
+    assert!(error.state.is_none());
+    let recovered = crate::support::session_status(&daemon, &opened.session);
+    assert_eq!(recovered["generation"], 0);
+    let retried = snapshot_of(&daemon, &opened.session);
+    assert!(retried.contains("generation: 0"));
+}
