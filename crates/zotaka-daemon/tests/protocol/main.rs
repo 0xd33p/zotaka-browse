@@ -13,4 +13,5 @@ mod session_state;
 mod snapshot;
 mod styled;
 mod support;
+mod verbs;
 mod workers;

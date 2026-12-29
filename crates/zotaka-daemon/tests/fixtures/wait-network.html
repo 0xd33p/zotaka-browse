@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Wait Network Fixture</title>
+  </head>
+  <body>
+    <h1>Wait Network</h1>
+    <p id="status">idle</p>
+    <script>
+      function startFetch() {
+        fetch("/very-slow")
+          .then(function (response) {
+            return response.json();
+          })
+          .then(function (data) {
+            document.getElementById("status").textContent = "Loaded " + data.done;
+          });
+      }
+      setTimeout(function () {
+        setTimeout(startFetch, 260);
+      }, 260);
+    </script>
+  </body>
+</html>

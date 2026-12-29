@@ -69,6 +69,15 @@ const ACTIONS_BLOCKED_HTML: &str = include_str!("../fixtures/actions-blocked.htm
 const ACTIONS_DELTA_HTML: &str = include_str!("../fixtures/actions-delta.html");
 const ACTIONS_SLOW_HTML: &str = include_str!("../fixtures/actions-slow.html");
 const ACTIONS_POST_HTML: &str = include_str!("../fixtures/actions-post.html");
+const WAIT_HTML: &str = include_str!("../fixtures/wait.html");
+const WAIT_NETWORK_HTML: &str = include_str!("../fixtures/wait-network.html");
+const ARTICLE_HTML: &str = include_str!("../fixtures/article.html");
+const FIND_HTML: &str = include_str!("../fixtures/find.html");
+const OBSERVE_HTML: &str = include_str!("../fixtures/observe.html");
+const DIAGNOSTICS_HTML: &str = include_str!("../fixtures/diagnostics.html");
+const CONSOLE_BULK_HTML: &str = include_str!("../fixtures/console-bulk.html");
+const NETWORK_BULK_HTML: &str = include_str!("../fixtures/network-bulk.html");
+const DOWNLOAD_HTML: &str = include_str!("../fixtures/download.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureResponse {
@@ -189,6 +198,25 @@ pub fn respond(
             std::thread::sleep(std::time::Duration::from_millis(150));
             json("{\"done\":true}")
         }
+        "/very-slow" => {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            json("{\"done\":true}")
+        }
+        "/wait.html" => html(WAIT_HTML),
+        "/wait-network.html" => html(WAIT_NETWORK_HTML),
+        "/article.html" => html(ARTICLE_HTML),
+        "/find.html" => html(FIND_HTML),
+        "/observe.html" => html(OBSERVE_HTML),
+        "/diagnostics.html" => html(DIAGNOSTICS_HTML),
+        "/console-bulk.html" => html(CONSOLE_BULK_HTML),
+        "/network-bulk.html" => html(NETWORK_BULK_HTML),
+        "/download.html" => html(DOWNLOAD_HTML),
+        "/download" => RouteResponse::Response(FixtureResponse {
+            status: "200 OK",
+            content_type: "application/octet-stream",
+            body: b"download body".to_vec(),
+            extra_headers: "Content-Disposition: attachment; filename=\"report.txt\"\r\n".to_owned(),
+        }),
         "/" | "/fixture.html" => html(FIXTURE_HTML),
         "/styled.html" => html(STYLED_HTML),
         "/cascade.html" => html(CASCADE_HTML),

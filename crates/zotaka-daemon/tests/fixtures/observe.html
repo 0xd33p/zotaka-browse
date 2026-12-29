@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Observe Fixture</title>
+  </head>
+  <body>
+    <h1>Observe</h1>
+    <p id="status">idle</p>
+    <button id="go" type="button">Go</button>
+    <script>
+      document.getElementById("go").addEventListener("click", function () {
+        console.log("clicked");
+        fetch("/fetch-data.json")
+          .then(function (response) {
+            return response.json();
+          })
+          .then(function () {
+            document.getElementById("status").textContent = "changed";
+          });
+      });
+    </script>
+  </body>
+</html>
