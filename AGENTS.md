@@ -60,7 +60,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 ```
 
-Do not bypass `rust-toolchain.toml`.
+Do not bypass `rust-toolchain.toml`. The first Rust build downloads the prebuilt V8 static archive for the pinned `v8` crate from GitHub releases, links it into `zotaka-worker` and the snapshot builder in `zotaka-js`, and generates the embedded V8 startup snapshot; allow several minutes on a cold cache.
 
 Bench harness, from the repository root (never run in shared CI):
 
