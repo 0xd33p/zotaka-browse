@@ -14,6 +14,7 @@ use crate::session_file::{read_last_session, write_last_session};
 mod act;
 mod diagnostics;
 mod read_find;
+mod screenshot;
 mod session_state;
 mod wait_observe;
 
@@ -57,6 +58,11 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
             context,
             session,
         } => read_find::find(&socket_path, query, role, max, context, session),
+        Command::Screenshot {
+            annotate,
+            out,
+            session,
+        } => screenshot::screenshot(&socket_path, annotate, out, session),
         Command::Console { session } => diagnostics::console(&socket_path, session),
         Command::Network { session } => diagnostics::network(&socket_path, session),
         Command::Download { session } => diagnostics::download(&socket_path, session),

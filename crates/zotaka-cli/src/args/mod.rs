@@ -8,6 +8,7 @@ pub const USAGE: &str = "usage:
   zotaka observe --since REV [--json] [--session ID] [--socket PATH]
   zotaka read [--extract markdown|text] [--json] [--session ID] [--socket PATH]
   zotaka find [<query>] [--role ROLE] [--max N] [--context N] [--json] [--session ID] [--socket PATH]
+  zotaka screenshot [--annotate] [--out PATH] [--json] [--session ID] [--socket PATH]
   zotaka console [--json] [--session ID] [--socket PATH]
   zotaka network [--json] [--session ID] [--socket PATH]
   zotaka download [--json] [--session ID] [--socket PATH]
@@ -54,6 +55,11 @@ pub enum Command {
         role: Option<String>,
         max: Option<String>,
         context: Option<String>,
+        session: Option<String>,
+    },
+    Screenshot {
+        annotate: bool,
+        out: Option<String>,
         session: Option<String>,
     },
     Console {
