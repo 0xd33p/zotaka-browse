@@ -9,6 +9,7 @@ mod module_errors;
 mod modules;
 mod quotas;
 mod sandbox;
+mod screenshot;
 mod session_state;
 mod snapshot;
 mod styled;
