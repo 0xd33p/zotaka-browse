@@ -1,0 +1,47 @@
+use serde_json::{Value, json};
+use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
+
+#[test]
+fn error_envelope_serializes_required_fields_and_codes() {
+    let required = [
+        (ErrorCode::StaleRef, "stale_ref"),
+        (ErrorCode::Covered, "covered"),
+        (ErrorCode::Disabled, "disabled"),
+        (ErrorCode::Navigating, "navigating"),
+        (ErrorCode::NotFound, "not_found"),
+        (ErrorCode::Timeout, "timeout"),
+        (ErrorCode::SandboxDenied, "sandbox_denied"),
+        (ErrorCode::QuotaExceeded, "quota_exceeded"),
+        (ErrorCode::WorkerCrashed, "worker_crashed"),
+        (ErrorCode::Unsupported, "unsupported"),
+        (ErrorCode::FetchFailed, "fetch_failed"),
+        (ErrorCode::ParseFailed, "parse_failed"),
+        (ErrorCode::MalformedJson, "malformed_json"),
+        (ErrorCode::MalformedRequest, "malformed_request"),
+        (ErrorCode::UnknownVerb, "unknown_verb"),
+    ];
+    for (code, expected) in required {
+        let error = ProtocolError::new(code, "boom");
+        let value = serde_json::to_value(&error).unwrap();
+        let object = value.as_object().unwrap();
+        assert_eq!(object.len(), 5);
+        for field in ["code", "message", "retryable", "session", "generation"] {
+            assert!(object.contains_key(field), "missing field {field}");
+        }
+        assert_eq!(value["code"], expected);
+        assert_eq!(value["message"], "boom");
+        assert_eq!(value["session"], Value::Null);
+        assert_eq!(value["generation"], 0);
+    }
+}
+
+#[test]
+fn snapshot_options_default_to_compact_interactive_visible() {
+    let options: SnapshotOptions = serde_json::from_value(json!({})).unwrap();
+    assert!(options.interactive);
+    assert!(options.visible);
+    assert!(options.compact);
+    assert_eq!(options.depth, None);
+    assert_eq!(options.scope, None);
+    assert!(!options.json);
+}

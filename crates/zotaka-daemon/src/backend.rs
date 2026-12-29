@@ -19,6 +19,12 @@ impl LocalPageHost {
     }
 }
 
+impl Default for LocalPageHost {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PageHost for LocalPageHost {
     fn navigate(&mut self, url: &str, body: &[u8]) -> Result<(), ProtocolError> {
         self.page.load(url, body)

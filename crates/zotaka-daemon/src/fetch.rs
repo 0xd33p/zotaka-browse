@@ -20,7 +20,7 @@ pub fn fetch(raw_url: &str) -> Result<FetchedPage, ProtocolError> {
             format!("unsupported URL scheme: {scheme}"),
         ));
     }
-    let response = ureq::get(raw_url)
+    let response = ureq::get(parsed.as_str())
         .config()
         .timeout_global(Some(Duration::from_secs(10)))
         .build()

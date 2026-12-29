@@ -44,7 +44,6 @@ fn open(
 }
 
 fn snapshot(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
-    ensure_daemon(socket_path)?;
     let session_id = match session {
         Some(session) => session,
         None => read_last_session(socket_path).ok_or_else(|| {
@@ -54,6 +53,7 @@ fn snapshot(socket_path: &Path, session: Option<String>) -> Result<CommandOutput
             )
         })?,
     };
+    ensure_daemon(socket_path)?;
     let client = Client::new(socket_path.to_path_buf());
     snapshot_with_client(&client, session_id)
 }
