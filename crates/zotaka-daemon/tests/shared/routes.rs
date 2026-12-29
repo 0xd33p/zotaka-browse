@@ -4,6 +4,8 @@ const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
 const STYLED_HTML: &str = include_str!("../fixtures/styled.html");
 const SCREENSHOT_HTML: &str = include_str!("../fixtures/screenshot.html");
 const PIXEL_PNG: &[u8] = include_bytes!("../fixtures/pixel.png");
+const SCREENSHOT_OVERSIZED_HTML: &str = include_str!("../fixtures/screenshot-oversized.html");
+const OVERSIZED_IMAGE_BYTES: usize = 2 * 1024 * 1024 + 1;
 const CASCADE_HTML: &str = include_str!("../fixtures/cascade.html");
 const JS_REWRITE_HTML: &str = include_str!("../fixtures/js-rewrite.html");
 const JS_ORDER_HTML: &str = include_str!("../fixtures/js-order.html");
@@ -222,6 +224,13 @@ pub fn respond(
         "/" | "/fixture.html" => html(FIXTURE_HTML),
         "/styled.html" => html(STYLED_HTML),
         "/screenshot.html" => html(SCREENSHOT_HTML),
+        "/screenshot-oversized.html" => html(SCREENSHOT_OVERSIZED_HTML),
+        "/oversized-image.png" => RouteResponse::Response(FixtureResponse {
+            status: "200 OK",
+            content_type: "image/png",
+            body: vec![0u8; OVERSIZED_IMAGE_BYTES],
+            extra_headers: String::new(),
+        }),
         "/pixel.png" => RouteResponse::Response(FixtureResponse {
             status: "200 OK",
             content_type: "image/png",

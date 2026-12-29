@@ -8,6 +8,8 @@ use reqwest::redirect::Policy;
 use url::Url;
 use zotaka_protocol::{ErrorCode, ProtocolError, sanitize_request_headers};
 
+pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
+
 pub struct FetchedPage {
     pub url: String,
     pub status: u16,
@@ -49,6 +51,15 @@ pub fn fetch_resource(
     cookie_header: Option<&str>,
     request_headers: &[(String, String)],
 ) -> Result<FetchedResource, ProtocolError> {
+    fetch_resource_limited(raw_url, cookie_header, request_headers, None)
+}
+
+pub fn fetch_resource_limited(
+    raw_url: &str,
+    cookie_header: Option<&str>,
+    request_headers: &[(String, String)],
+    max_body_bytes: Option<usize>,
+) -> Result<FetchedResource, ProtocolError> {
     let parsed = parse_url(raw_url)?;
     let mut request = client()?.get(parsed.as_str());
     if let Some(cookie_header) = cookie_header {
@@ -76,7 +87,7 @@ pub fn fetch_resource(
                 .map(|value| (name.as_str().to_owned(), value.to_owned()))
         })
         .collect();
-    let body = read_body(response)?;
+    let body = read_body_limited(response, max_body_bytes)?;
     Ok(FetchedResource {
         url: final_url,
         status: status.as_u16(),
@@ -177,16 +188,38 @@ fn client() -> Result<&'static Client, ProtocolError> {
         .map_err(|message| fetch_error(format!("failed to build HTTP client: {message}"), false))
 }
 
-fn read_body(mut response: Response) -> Result<Vec<u8>, ProtocolError> {
+fn read_body_limited(
+    mut response: Response,
+    max_body_bytes: Option<usize>,
+) -> Result<Vec<u8>, ProtocolError> {
+    let Some(limit) = max_body_bytes else {
+        let mut body = Vec::new();
+        response.read_to_end(&mut body).map_err(map_body_error)?;
+        return Ok(body);
+    };
     let mut body = Vec::new();
-    response.read_to_end(&mut body).map_err(|error| {
-        let retryable = matches!(
-            error.kind(),
-            ErrorKind::TimedOut | ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset
-        );
-        fetch_error(format!("failed to read response body: {error}"), retryable)
-    })?;
-    Ok(body)
+    let mut chunk = [0u8; 16 * 1024];
+    loop {
+        let read = response.read(&mut chunk).map_err(map_body_error)?;
+        if read == 0 {
+            return Ok(body);
+        }
+        if body.len().saturating_add(read) > limit {
+            return Err(fetch_error(
+                format!("response body exceeds {limit} bytes limit"),
+                false,
+            ));
+        }
+        body.extend_from_slice(&chunk[..read]);
+    }
+}
+
+fn map_body_error(error: std::io::Error) -> ProtocolError {
+    let retryable = matches!(
+        error.kind(),
+        ErrorKind::TimedOut | ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset
+    );
+    fetch_error(format!("failed to read response body: {error}"), retryable)
 }
 
 fn map_reqwest_error(error: reqwest::Error) -> ProtocolError {
