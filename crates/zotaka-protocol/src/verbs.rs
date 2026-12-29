@@ -8,3 +8,5 @@ pub const DAEMON_STATUS: &str = "daemon.status";
 pub const SESSION_CLOSE: &str = "session.close";
 pub const SESSION_STATUS: &str = "session.status";
 pub const PAGE_OPEN: &str = "page.open";
+pub const COOKIES: &str = "cookies";
+pub const STORAGE: &str = "storage";

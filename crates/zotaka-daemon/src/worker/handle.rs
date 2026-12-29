@@ -2,7 +2,9 @@ use std::io::BufReader;
 use std::os::unix::net::UnixStream;
 
 use zotaka_protocol::worker_frame::{FrameError, read_frame, write_frame};
-use zotaka_protocol::{ErrorCode, WorkerReady, WorkerRequest, WorkerResponse};
+use zotaka_protocol::{
+    ErrorCode, SessionOp, SessionReply, WorkerReady, WorkerRequest, WorkerResponse,
+};
 
 use crate::cgroup::{CgroupLeaf, CgroupRoot};
 use crate::config::DaemonConfig;
@@ -16,8 +18,20 @@ pub struct FetchedSubresource {
     pub body: Vec<u8>,
 }
 
-pub type SubresourceFetch<'a> =
-    dyn FnMut(&str, &[(String, String)]) -> Result<FetchedSubresource, String> + 'a;
+pub enum BridgeCall {
+    Fetch {
+        url: String,
+        headers: Vec<(String, String)>,
+    },
+    Session(SessionOp),
+}
+
+pub enum BridgeReply {
+    Fetch(Result<FetchedSubresource, String>),
+    Session(SessionReply),
+}
+
+pub type BridgeCallback<'a> = dyn FnMut(BridgeCall) -> BridgeReply + 'a;
 
 pub enum WorkerCallError {
     Crashed { oom: bool, detail: String },
@@ -72,7 +86,7 @@ impl WorkerHandle {
     pub fn call(
         &mut self,
         request: &WorkerRequest,
-        fetch: &mut SubresourceFetch<'_>,
+        bridge: &mut BridgeCallback<'_>,
     ) -> Result<WorkerResponse, WorkerCallError> {
         if let Err(error) = write_frame(&mut self.writer, request) {
             let crash = self.finish_crash();
@@ -88,8 +102,8 @@ impl WorkerHandle {
                     url,
                     headers,
                 }) => {
-                    let reply = match fetch(&url, &headers) {
-                        Ok(resource) => WorkerRequest::FetchResult {
+                    let reply = match bridge(BridgeCall::Fetch { url, headers }) {
+                        BridgeReply::Fetch(Ok(resource)) => WorkerRequest::FetchResult {
                             request_id,
                             url: resource.url,
                             status: resource.status,
@@ -98,14 +112,43 @@ impl WorkerHandle {
                             body: resource.body,
                             error: None,
                         },
-                        Err(message) => WorkerRequest::FetchResult {
+                        BridgeReply::Fetch(Err(message)) => WorkerRequest::FetchResult {
                             request_id,
-                            url,
+                            url: String::new(),
                             status: 0,
                             status_text: String::new(),
                             headers: Vec::new(),
                             body: Vec::new(),
                             error: Some(message),
+                        },
+                        BridgeReply::Session(_) => WorkerRequest::FetchResult {
+                            request_id,
+                            url: String::new(),
+                            status: 0,
+                            status_text: String::new(),
+                            headers: Vec::new(),
+                            body: Vec::new(),
+                            error: Some("unexpected session reply to fetch".to_owned()),
+                        },
+                    };
+                    if let Err(error) = write_frame(&mut self.writer, &reply) {
+                        let crash = self.finish_crash();
+                        return Err(WorkerCallError::Crashed {
+                            oom: crash.oom,
+                            detail: format!("{}: {}", error.message(), crash.summary),
+                        });
+                    }
+                }
+                Ok(WorkerResponse::Session { request_id, op }) => {
+                    let reply = match bridge(BridgeCall::Session(op)) {
+                        BridgeReply::Session(reply) => {
+                            WorkerRequest::SessionResult { request_id, reply }
+                        }
+                        BridgeReply::Fetch(_) => WorkerRequest::SessionResult {
+                            request_id,
+                            reply: SessionReply::Error(
+                                "unexpected fetch reply to session".to_owned(),
+                            ),
                         },
                     };
                     if let Err(error) = write_frame(&mut self.writer, &reply) {

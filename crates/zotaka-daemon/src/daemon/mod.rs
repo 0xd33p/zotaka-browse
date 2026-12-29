@@ -38,9 +38,7 @@ pub struct Daemon {
 }
 
 impl Daemon {
-    pub fn start(socket_path: PathBuf, mut config: DaemonConfig) -> Arc<Self> {
-        let state_dir = config.resolved_state_dir(&socket_path);
-        config.state_dir = Some(state_dir);
+    pub fn start(socket_path: PathBuf, config: DaemonConfig) -> Arc<Self> {
         let probe = posture::probe();
         let metrics = Arc::new(Metrics::default());
         let pool = WorkerPool::new(
@@ -128,6 +126,14 @@ impl Daemon {
             },
             verbs::PAGE_OPEN => DispatchOutcome {
                 response: self.handle_page_open(request),
+                shutdown: false,
+            },
+            verbs::COOKIES => DispatchOutcome {
+                response: self.handle_cookies(request),
+                shutdown: false,
+            },
+            verbs::STORAGE => DispatchOutcome {
+                response: self.handle_storage(request),
                 shutdown: false,
             },
             verbs::DAEMON_STOP => DispatchOutcome {

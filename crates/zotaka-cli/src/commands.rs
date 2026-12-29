@@ -21,6 +21,8 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
     match invocation.command {
         Command::Open { url, session } => open(&socket_path, &url, session),
         Command::Snapshot { session } => snapshot(&socket_path, session),
+        Command::Cookies { session } => cookies(&socket_path, session),
+        Command::Storage { session } => storage(&socket_path, session),
         Command::DaemonStop => stop(&socket_path),
     }
 }
@@ -44,18 +46,111 @@ fn open(
 }
 
 fn snapshot(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
-    let session_id = match session {
-        Some(session) => session,
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    snapshot_with_client(&client, session_id)
+}
+
+fn cookies(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    let response = client.send(&Request::new(verbs::COOKIES, Some(session_id), Value::Null))?;
+    let result: Value = response.into_result()?;
+    let entries = result
+        .get("cookies")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let human = if entries.is_empty() {
+        "no cookies".to_owned()
+    } else {
+        entries
+            .iter()
+            .map(format_cookie)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Ok(CommandOutput {
+        json: result,
+        human,
+    })
+}
+
+fn storage(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    let response = client.send(&Request::new(verbs::STORAGE, Some(session_id), Value::Null))?;
+    let result: Value = response.into_result()?;
+    let human = format_storage(&result);
+    Ok(CommandOutput {
+        json: result,
+        human,
+    })
+}
+
+fn resolve_session(socket_path: &Path, session: Option<String>) -> Result<String, ProtocolError> {
+    match session {
+        Some(session) => Ok(session),
         None => read_last_session(socket_path).ok_or_else(|| {
             ProtocolError::new(
                 ErrorCode::NotFound,
                 "no session found; run zotaka open <url> first",
             )
-        })?,
+        }),
+    }
+}
+
+fn format_cookie(cookie: &Value) -> String {
+    let field = |name: &str| cookie.get(name).cloned().unwrap_or(Value::Null);
+    let expires = match field("expires") {
+        Value::Number(number) => format!(" expires={number}"),
+        _ => String::new(),
     };
-    ensure_daemon(socket_path)?;
-    let client = Client::new(socket_path.to_path_buf());
-    snapshot_with_client(&client, session_id)
+    format!(
+        "{}={} domain={} path={} sameSite={} httpOnly={} secure={}{}",
+        field("name").as_str().unwrap_or(""),
+        field("value").as_str().unwrap_or(""),
+        field("domain").as_str().unwrap_or(""),
+        field("path").as_str().unwrap_or(""),
+        field("sameSite").as_str().unwrap_or(""),
+        field("httpOnly").as_bool().unwrap_or(false),
+        field("secure").as_bool().unwrap_or(false),
+        expires,
+    )
+}
+
+fn format_storage(result: &Value) -> String {
+    let mut lines = Vec::new();
+    let mut empty = true;
+    for (label, key) in [
+        ("localStorage", "localStorage"),
+        ("sessionStorage", "sessionStorage"),
+    ] {
+        let Some(origins) = result.get(key).and_then(Value::as_object) else {
+            continue;
+        };
+        if origins.is_empty() {
+            continue;
+        }
+        empty = false;
+        lines.push(format!("{label}:"));
+        for (origin, entries) in origins {
+            lines.push(format!("  {origin}"));
+            if let Some(entries) = entries.as_object() {
+                for (item, value) in entries {
+                    lines.push(format!("    {item}={}", value.as_str().unwrap_or_default()));
+                }
+            }
+        }
+    }
+    if empty {
+        "no storage".to_owned()
+    } else {
+        lines.join("\n")
+    }
 }
 
 fn snapshot_with_client(

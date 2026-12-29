@@ -2,15 +2,29 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use zotaka_js::{FetchedResource, Watchdog, startup_snapshot_bytes};
-use zotaka_protocol::{ErrorCode, WorkerRequest, WorkerResponse, WorkerStatus};
+use zotaka_protocol::{
+    ErrorCode, SessionOp, SessionReply, WorkerRequest, WorkerResponse, WorkerStatus,
+};
 
 use crate::actor::{self, ActorCommand, ActorEvent, ActorHandle};
 use crate::watchdog::WatchdogHandle;
 
 mod handlers;
 
-pub type FetchCallback<'a> =
-    &'a mut dyn FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>;
+pub enum BridgeRequest {
+    Fetch {
+        url: String,
+        headers: Vec<(String, String)>,
+    },
+    Session(SessionOp),
+}
+
+pub enum BridgeReply {
+    Fetch(Result<FetchedResource, String>),
+    Session(SessionReply),
+}
+
+pub type BridgeCallback<'a> = &'a mut dyn FnMut(BridgeRequest) -> BridgeReply;
 
 pub struct WorkerEngine {
     actor: ActorHandle,
@@ -61,14 +75,21 @@ impl WorkerEngine {
     }
 
     fn init(&mut self) -> Result<(), String> {
-        let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
-            Err("fetch requested during worker initialization".to_owned())
+        let mut no_bridge = |request: BridgeRequest| -> BridgeReply {
+            match request {
+                BridgeRequest::Fetch { .. } => BridgeReply::Fetch(Err(
+                    "fetch requested during worker initialization".to_owned(),
+                )),
+                BridgeRequest::Session(_) => BridgeReply::Session(SessionReply::Error(
+                    "session requested during worker initialization".to_owned(),
+                )),
+            }
         };
         self.actor
             .commands
             .send(ActorCommand::Init)
             .map_err(|_| "isolate thread unavailable".to_owned())?;
-        match self.wait_event(&mut no_fetch) {
+        match self.wait_event(&mut no_bridge) {
             ActorEvent::Ready {
                 page_create_us,
                 snapshot_loaded,
@@ -88,7 +109,7 @@ impl WorkerEngine {
         self.actor.commands.send(command).is_ok()
     }
 
-    fn wait_event(&mut self, fetch: FetchCallback) -> ActorEvent {
+    fn wait_event(&mut self, bridge: BridgeCallback) -> ActorEvent {
         loop {
             match self.actor.events.recv() {
                 Ok(ActorEvent::Fetch {
@@ -96,8 +117,22 @@ impl WorkerEngine {
                     headers,
                     reply,
                 }) => {
-                    let result = fetch(&url, &headers);
+                    let result = match bridge(BridgeRequest::Fetch { url, headers }) {
+                        BridgeReply::Fetch(result) => result,
+                        BridgeReply::Session(_) => {
+                            Err("unexpected session reply during fetch".to_owned())
+                        }
+                    };
                     let _ = reply.send(result);
+                }
+                Ok(ActorEvent::Session { op, reply }) => {
+                    let reply_value = match bridge(BridgeRequest::Session(op)) {
+                        BridgeReply::Session(reply) => reply,
+                        BridgeReply::Fetch(_) => SessionReply::Error(
+                            "unexpected fetch reply during session op".to_owned(),
+                        ),
+                    };
+                    let _ = reply.send(reply_value);
                 }
                 Ok(event) => return event,
                 Err(_) => return ActorEvent::Failed("isolate thread stopped".to_owned()),
@@ -105,26 +140,28 @@ impl WorkerEngine {
         }
     }
 
-    pub fn handle(&mut self, request: WorkerRequest, fetch: FetchCallback) -> WorkerResponse {
+    pub fn handle(&mut self, request: WorkerRequest, bridge: BridgeCallback) -> WorkerResponse {
         match request {
             WorkerRequest::Navigate {
                 url,
                 body,
                 script_timeout_ms,
                 heap_max_bytes,
-            } => self.navigate(&url, &body, script_timeout_ms, heap_max_bytes, fetch),
-            WorkerRequest::Snapshot { options } => self.snapshot(&options, fetch),
-            WorkerRequest::OpenPage => self.open_page(fetch),
+            } => self.navigate(&url, &body, script_timeout_ms, heap_max_bytes, bridge),
+            WorkerRequest::Snapshot { options } => self.snapshot(&options, bridge),
+            WorkerRequest::OpenPage => self.open_page(bridge),
             WorkerRequest::Status => WorkerResponse::Status(WorkerStatus {
                 tabs: self.pages as u32,
                 isolate_slots: self.pages as u32,
                 threads: self.threads,
                 page_create_us: self.page_create_us,
             }),
-            WorkerRequest::FetchResult { .. } => WorkerResponse::Error {
-                code: ErrorCode::Internal,
-                message: "unexpected fetch result outside a navigate request".to_owned(),
-            },
+            WorkerRequest::FetchResult { .. } | WorkerRequest::SessionResult { .. } => {
+                WorkerResponse::Error {
+                    code: ErrorCode::Internal,
+                    message: "unexpected bridge reply outside a worker request".to_owned(),
+                }
+            }
             WorkerRequest::Shutdown => {
                 self.shutdown();
                 WorkerResponse::Bye
@@ -134,10 +171,17 @@ impl WorkerEngine {
 
     fn shutdown(&mut self) {
         let _ = self.actor.commands.send(ActorCommand::Shutdown);
-        let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
-            Err("fetch requested during shutdown".to_owned())
+        let mut no_bridge = |request: BridgeRequest| -> BridgeReply {
+            match request {
+                BridgeRequest::Fetch { .. } => {
+                    BridgeReply::Fetch(Err("fetch requested during shutdown".to_owned()))
+                }
+                BridgeRequest::Session(_) => BridgeReply::Session(SessionReply::Error(
+                    "session requested during shutdown".to_owned(),
+                )),
+            }
         };
-        let _ = self.wait_event(&mut no_fetch);
+        let _ = self.wait_event(&mut no_bridge);
         self.watchdog.stop();
         if let Some(handle) = self.actor_thread.take() {
             let _ = handle.join();

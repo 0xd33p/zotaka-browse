@@ -4,6 +4,7 @@ mod probes;
 mod sandbox;
 mod watchdog;
 
+use std::cell::{Cell, RefCell};
 use std::fs::File;
 use std::io::BufReader;
 use std::os::fd::FromRawFd;
@@ -11,9 +12,9 @@ use std::process::ExitCode;
 
 use zotaka_js::FetchedResource;
 use zotaka_protocol::worker_frame::{read_frame, write_frame};
-use zotaka_protocol::{WorkerReady, WorkerRequest, WorkerResponse};
+use zotaka_protocol::{SessionReply, WorkerReady, WorkerRequest, WorkerResponse};
 
-use crate::engine::WorkerEngine;
+use crate::engine::{BridgeReply, BridgeRequest, WorkerEngine};
 
 const IPC_FD: i32 = 3;
 
@@ -23,7 +24,7 @@ fn main() -> ExitCode {
         Ok(duplicate) => duplicate,
         Err(_) => return ExitCode::FAILURE,
     };
-    let mut reader = BufReader::new(handle);
+    let reader = BufReader::new(handle);
     let mut writer = file;
     zotaka_js::init_v8();
     let mut engine = match WorkerEngine::spawn() {
@@ -54,30 +55,36 @@ fn main() -> ExitCode {
     if write_frame(&mut writer, &WorkerResponse::Ready(ready)).is_err() {
         return ExitCode::FAILURE;
     }
-    let mut fetch_sequence = 0u64;
-    loop {
-        let request: WorkerRequest = match read_frame(&mut reader) {
-            Ok(request) => request,
-            Err(zotaka_protocol::worker_frame::FrameError::Io) => return ExitCode::SUCCESS,
-            Err(_) => return ExitCode::FAILURE,
-        };
-        let mut fetch =
-            |url: &str, headers: &[(String, String)]| -> Result<FetchedResource, String> {
-                fetch_sequence += 1;
-                let request_id = fetch_sequence;
-                write_frame(
-                    &mut writer,
+    let io = RefCell::new((writer, reader));
+    let sequence = Cell::new(0u64);
+    let mut bridge = |call: BridgeRequest| -> BridgeReply {
+        let mut io = io.borrow_mut();
+        let (writer, reader) = &mut *io;
+        match call {
+            BridgeRequest::Fetch { url, headers } => {
+                let request_id = next_id(&sequence);
+                if write_frame(
+                    writer,
                     &WorkerResponse::Fetch {
                         request_id,
-                        url: url.to_owned(),
-                        headers: headers.to_vec(),
+                        url: url.clone(),
+                        headers: headers.clone(),
                     },
                 )
-                .map_err(|error| format!("failed to request subresource: {}", error.message()))?;
-                let reply: WorkerRequest = read_frame(&mut reader).map_err(|error| {
-                    format!("failed to read subresource reply: {}", error.message())
-                })?;
-                match reply {
+                .is_err()
+                {
+                    return BridgeReply::Fetch(Err("failed to request subresource".to_owned()));
+                }
+                let reply: WorkerRequest = match read_frame(reader) {
+                    Ok(reply) => reply,
+                    Err(error) => {
+                        return BridgeReply::Fetch(Err(format!(
+                            "failed to read subresource reply: {}",
+                            error.message()
+                        )));
+                    }
+                };
+                let result = match reply {
                     WorkerRequest::FetchResult {
                         request_id: id,
                         url,
@@ -97,17 +104,67 @@ fn main() -> ExitCode {
                         }),
                     },
                     _ => Err("unexpected message while waiting for subresource".to_owned()),
+                };
+                BridgeReply::Fetch(result)
+            }
+            BridgeRequest::Session(op) => {
+                let request_id = next_id(&sequence);
+                if write_frame(
+                    writer,
+                    &WorkerResponse::Session {
+                        request_id,
+                        op: op.clone(),
+                    },
+                )
+                .is_err()
+                {
+                    return BridgeReply::Session(SessionReply::Error(
+                        "failed to request session state".to_owned(),
+                    ));
                 }
-            };
-        let response = engine.handle(request, &mut fetch);
+                let reply: WorkerRequest = match read_frame(reader) {
+                    Ok(reply) => reply,
+                    Err(error) => {
+                        return BridgeReply::Session(SessionReply::Error(format!(
+                            "failed to read session reply: {}",
+                            error.message()
+                        )));
+                    }
+                };
+                let result = match reply {
+                    WorkerRequest::SessionResult {
+                        request_id: id,
+                        reply,
+                    } if id == request_id => reply,
+                    _ => SessionReply::Error(
+                        "unexpected message while waiting for session state".to_owned(),
+                    ),
+                };
+                BridgeReply::Session(result)
+            }
+        }
+    };
+    loop {
+        let request: WorkerRequest = match read_frame(&mut io.borrow_mut().1) {
+            Ok(request) => request,
+            Err(zotaka_protocol::worker_frame::FrameError::Io) => return ExitCode::SUCCESS,
+            Err(_) => return ExitCode::FAILURE,
+        };
+        let response = engine.handle(request, &mut bridge);
         let shutdown = matches!(response, WorkerResponse::Bye);
-        if write_frame(&mut writer, &response).is_err() {
+        if write_frame(&mut io.borrow_mut().0, &response).is_err() {
             return ExitCode::FAILURE;
         }
         if shutdown {
             return ExitCode::SUCCESS;
         }
     }
+}
+
+fn next_id(sequence: &Cell<u64>) -> u64 {
+    let id = sequence.get() + 1;
+    sequence.set(id);
+    id
 }
 
 fn thread_count() -> u32 {

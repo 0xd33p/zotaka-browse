@@ -1,7 +1,7 @@
 use zotaka_js::ScriptSettings;
 use zotaka_protocol::{ErrorCode, SnapshotOptions, WorkerResponse};
 
-use super::{FetchCallback, WorkerEngine};
+use super::{BridgeCallback, WorkerEngine};
 use crate::actor::ActorCommand;
 use crate::actor::ActorEvent;
 
@@ -19,7 +19,7 @@ impl WorkerEngine {
         body: &[u8],
         script_timeout_ms: u32,
         heap_max_bytes: u64,
-        fetch: FetchCallback,
+        bridge: BridgeCallback,
     ) -> WorkerResponse {
         let settings = ScriptSettings {
             timeout_ms: script_timeout_ms,
@@ -34,7 +34,7 @@ impl WorkerEngine {
         if !self.send_command(command) {
             return isolate_unavailable();
         }
-        match self.wait_event(fetch) {
+        match self.wait_event(bridge) {
             ActorEvent::Navigated {
                 result: Ok(outcome),
             } => WorkerResponse::Navigated {
@@ -43,6 +43,7 @@ impl WorkerEngine {
                 generation: outcome.generation,
                 page_errors: outcome.page_errors,
                 console: outcome.console,
+                reload: outcome.reload,
             },
             ActorEvent::Navigated {
                 result: Err(error), ..
@@ -64,7 +65,7 @@ impl WorkerEngine {
     pub(super) fn snapshot(
         &mut self,
         options: &SnapshotOptions,
-        fetch: FetchCallback,
+        bridge: BridgeCallback,
     ) -> WorkerResponse {
         let command = ActorCommand::Snapshot {
             page: self.active,
@@ -73,7 +74,7 @@ impl WorkerEngine {
         if !self.send_command(command) {
             return isolate_unavailable();
         }
-        match self.wait_event(fetch) {
+        match self.wait_event(bridge) {
             ActorEvent::Snapshotted {
                 result: Ok(outcome),
                 ..
@@ -102,11 +103,11 @@ impl WorkerEngine {
         }
     }
 
-    pub(super) fn open_page(&mut self, fetch: FetchCallback) -> WorkerResponse {
+    pub(super) fn open_page(&mut self, bridge: BridgeCallback) -> WorkerResponse {
         if !self.send_command(ActorCommand::OpenPage) {
             return isolate_unavailable();
         }
-        match self.wait_event(fetch) {
+        match self.wait_event(bridge) {
             ActorEvent::PageOpened {
                 tabs,
                 page_create_us,

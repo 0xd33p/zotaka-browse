@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
+use url::Url;
 use zotaka_protocol::{
     ActParams, ActResult, ActionRequest, ErrorCode, ProtocolError, Request, Response,
     WorkerRequest, WorkerResponse,
@@ -9,6 +10,7 @@ use zotaka_protocol::{
 use crate::daemon::{Daemon, lock_session, parse_params};
 use crate::fetch;
 use crate::session::Session;
+use crate::state::same_site;
 
 impl Daemon {
     pub fn handle_act(&self, request: Request) -> Response {
@@ -110,52 +112,105 @@ impl Daemon {
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
                 ProtocolError::new(ErrorCode::MalformedRequest, "navigate requires args.url")
-            })?;
-        let fetched = fetch::fetch(url, session.state.cookie_header().as_deref())?;
-        let body_len = fetched.body.len() as u64;
-        if self.config.disk_max_bytes > 0
-            && session.disk_bytes.saturating_add(body_len) > self.config.disk_max_bytes
-        {
-            return Err(self.quota_error(
-                session_id,
-                session.generation,
-                format!(
-                    "session disk quota exceeded: {} bytes requested over limit {}",
-                    session.disk_bytes.saturating_add(body_len),
-                    self.config.disk_max_bytes
-                ),
-            ));
-        }
-        for header in &fetched.set_cookies {
-            session.state.apply_set_cookie(header);
-        }
-        let worker_request = WorkerRequest::Navigate {
-            url: fetched.url,
-            body: fetched.body,
-            script_timeout_ms: self.config.script_timeout_ms,
-            heap_max_bytes: self.config.js_heap_max_bytes,
-        };
-        let response = self.worker_call(session_id, session, &worker_request)?;
-        match response {
-            WorkerResponse::Navigated {
-                url,
-                title,
-                generation,
-                page_errors: errors,
-                console: _,
-            } => {
-                session.url = url;
-                session.title = title;
-                session.generation = generation;
-                page_errors.extend(errors);
-                session.disk_bytes = session.disk_bytes.saturating_add(body_len);
-                Ok(())
+            })?
+            .to_owned();
+        let mut next_url = url;
+        let mut reload_budget = 1u32;
+        loop {
+            let (fetch_url, reload) = session.state.history.resolve_navigation(&next_url);
+            let previous_page_url = if session.url.is_empty() {
+                session
+                    .state
+                    .history
+                    .current()
+                    .map(|entry| entry.url.clone())
+                    .unwrap_or_default()
+            } else {
+                session.url.clone()
+            };
+            let same_site_request =
+                !previous_page_url.is_empty() && same_site(&previous_page_url, &fetch_url);
+            let cookie_header = session
+                .state
+                .cookie_header(&fetch_url, true, same_site_request);
+            let fetched = fetch::fetch(&fetch_url, cookie_header.as_deref())?;
+            let final_url = preserve_fragment(&fetch_url, &fetched.url);
+            let body_len = fetched.body.len() as u64;
+            if self.config.disk_max_bytes > 0
+                && session.disk_bytes.saturating_add(body_len) > self.config.disk_max_bytes
+            {
+                return Err(self.quota_error(
+                    session_id,
+                    session.generation,
+                    format!(
+                        "session disk quota exceeded: {} bytes requested over limit {}",
+                        session.disk_bytes.saturating_add(body_len),
+                        self.config.disk_max_bytes
+                    ),
+                ));
             }
-            other => Err(ProtocolError::new(
-                ErrorCode::Internal,
-                format!("unexpected worker response: {other:?}"),
-            )
-            .with_context(Some(session_id), session.generation)),
+            for header in &fetched.set_cookies {
+                session.state.cookies.apply_set_cookie(header, &final_url);
+            }
+            if reload {
+                session.state.history.reload_commit(&final_url);
+            } else {
+                session.state.history.push_navigation(&final_url);
+            }
+            session.url = final_url.clone();
+            let worker_request = WorkerRequest::Navigate {
+                url: final_url,
+                body: fetched.body,
+                script_timeout_ms: self.config.script_timeout_ms,
+                heap_max_bytes: self.config.js_heap_max_bytes,
+            };
+            let response = self.worker_call(session_id, session, &worker_request)?;
+            match response {
+                WorkerResponse::Navigated {
+                    url,
+                    title,
+                    generation,
+                    page_errors: errors,
+                    console: _,
+                    reload: reload_requested,
+                } => {
+                    session.url = url.clone();
+                    session.title = title;
+                    session.generation = generation;
+                    page_errors.extend(errors);
+                    session.disk_bytes = session.disk_bytes.saturating_add(body_len);
+                    if reload_requested && reload_budget > 0 {
+                        reload_budget -= 1;
+                        next_url = url;
+                        continue;
+                    }
+                    return Ok(());
+                }
+                other => {
+                    return Err(ProtocolError::new(
+                        ErrorCode::Internal,
+                        format!("unexpected worker response: {other:?}"),
+                    )
+                    .with_context(Some(session_id), session.generation));
+                }
+            }
         }
     }
+}
+
+fn preserve_fragment(requested: &str, fetched: &str) -> String {
+    let Ok(requested_url) = Url::parse(requested) else {
+        return fetched.to_owned();
+    };
+    let Some(fragment) = requested_url.fragment() else {
+        return fetched.to_owned();
+    };
+    let Ok(mut fetched_url) = Url::parse(fetched) else {
+        return fetched.to_owned();
+    };
+    if fetched_url.fragment().is_none() {
+        fetched_url.set_fragment(Some(fragment));
+        return fetched_url.to_string();
+    }
+    fetched.to_owned()
 }

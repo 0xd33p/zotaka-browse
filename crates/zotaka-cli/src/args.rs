@@ -3,6 +3,8 @@ use std::path::PathBuf;
 pub const USAGE: &str = "usage:
   zotaka open <url> [--json] [--session ID] [--socket PATH]
   zotaka snapshot [--json] [--session ID] [--socket PATH]
+  zotaka cookies [--json] [--session ID] [--socket PATH]
+  zotaka storage [--json] [--session ID] [--socket PATH]
   zotaka daemon stop [--json] [--socket PATH]";
 
 pub struct Options {
@@ -16,6 +18,12 @@ pub enum Command {
         session: Option<String>,
     },
     Snapshot {
+        session: Option<String>,
+    },
+    Cookies {
+        session: Option<String>,
+    },
+    Storage {
         session: Option<String>,
     },
     DaemonStop,
@@ -71,6 +79,36 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             let options = flags.options();
             Ok(Invocation {
                 command: Command::Snapshot {
+                    session: flags.session,
+                },
+                options,
+            })
+        }
+        "cookies" => {
+            let flags = parse_flags(args, true)?;
+            if !flags.positional.is_empty() {
+                return Err(format!(
+                    "zotaka: cookies takes no positional arguments\n{USAGE}"
+                ));
+            }
+            let options = flags.options();
+            Ok(Invocation {
+                command: Command::Cookies {
+                    session: flags.session,
+                },
+                options,
+            })
+        }
+        "storage" => {
+            let flags = parse_flags(args, true)?;
+            if !flags.positional.is_empty() {
+                return Err(format!(
+                    "zotaka: storage takes no positional arguments\n{USAGE}"
+                ));
+            }
+            let options = flags.options();
+            Ok(Invocation {
+                command: Command::Storage {
                     session: flags.session,
                 },
                 options,

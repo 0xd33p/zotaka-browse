@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zotaka_protocol::PageError;
+use zotaka_protocol::{PageError, SessionOp, SessionReply};
 
 use crate::importmap::ImportMap;
 
@@ -13,6 +13,38 @@ pub struct FetchedResource {
     pub status_text: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+}
+
+#[derive(Clone, Copy)]
+pub struct SessionBridge {
+    data: *mut (),
+    function: SessionCall,
+}
+
+pub type SessionCall = unsafe fn(*mut (), SessionOp) -> SessionReply;
+
+impl SessionBridge {
+    pub fn new<F>(session: &mut F) -> Self
+    where
+        F: FnMut(SessionOp) -> SessionReply,
+    {
+        Self {
+            data: session as *mut F as *mut (),
+            function: call_session::<F>,
+        }
+    }
+
+    pub fn invoke(&self, op: SessionOp) -> SessionReply {
+        unsafe { (self.function)(self.data, op) }
+    }
+}
+
+unsafe fn call_session<F>(data: *mut (), op: SessionOp) -> SessionReply
+where
+    F: FnMut(SessionOp) -> SessionReply,
+{
+    let session = unsafe { &mut *(data as *mut F) };
+    session(op)
 }
 
 #[derive(Clone, Copy)]

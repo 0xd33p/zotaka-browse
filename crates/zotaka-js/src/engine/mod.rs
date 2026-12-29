@@ -3,10 +3,11 @@ use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{
-    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, SnapshotOptions,
+    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, SessionOp, SessionReply,
+    SnapshotOptions,
 };
 
-use crate::host::{FetchBridge, FetchedResource, Host};
+use crate::host::{FetchBridge, FetchedResource, Host, SessionBridge};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
@@ -44,6 +45,7 @@ pub struct NavigateOutcome {
     pub generation: u64,
     pub page_errors: Vec<PageError>,
     pub console: Vec<ConsoleMessage>,
+    pub reload: bool,
 }
 
 pub struct SnapshotOutcome {
@@ -95,7 +97,9 @@ impl PageRuntime {
         let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
             Err("network access is unavailable".to_owned())
         };
-        self.snapshot_with_fetch(options, &mut no_fetch)
+        let mut no_session =
+            |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
+        self.snapshot_with_session(options, &mut no_fetch, &mut no_session)
     }
 
     pub fn snapshot_with_fetch<F>(
@@ -106,8 +110,25 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
+        let mut no_session =
+            |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
+        self.snapshot_with_session(options, fetch, &mut no_session)
+    }
+
+    pub fn snapshot_with_session<F, S>(
+        &mut self,
+        options: &SnapshotOptions,
+        fetch: &mut F,
+        session: &mut S,
+    ) -> Result<SnapshotOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        S: FnMut(SessionOp) -> SessionReply,
+    {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));
+        self.host.set_session(Some(SessionBridge::new(session)));
         self.flush_lifecycle();
+        self.host.set_session(None);
         self.host.set_fetch(None);
         let snapshot = self.host.page.borrow_mut().snapshot(options)?;
         Ok(SnapshotOutcome {

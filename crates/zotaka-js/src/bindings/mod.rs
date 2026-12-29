@@ -8,6 +8,7 @@ mod fetch;
 mod geometry;
 mod nodes;
 mod query;
+mod session;
 mod urls;
 
 macro_rules! register {
@@ -67,6 +68,20 @@ pub fn install<'s>(
     register!(scope, native, "fetch_request", fetch::fetch_request);
     register!(scope, native, "resolve_url", urls::resolve_url);
     register!(scope, native, "resolve_import", urls::resolve_import);
+    register!(scope, native, "cookie_get", session::cookie_get);
+    register!(scope, native, "cookie_set", session::cookie_set);
+    register!(scope, native, "storage_entries", session::storage_entries);
+    register!(scope, native, "storage_get", session::storage_get);
+    register!(scope, native, "storage_set", session::storage_set);
+    register!(scope, native, "storage_remove", session::storage_remove);
+    register!(scope, native, "storage_clear", session::storage_clear);
+    register!(scope, native, "history_state", session::history_state);
+    register!(scope, native, "history_length", session::history_length);
+    register!(scope, native, "history_push", session::history_push);
+    register!(scope, native, "history_replace", session::history_replace);
+    register!(scope, native, "history_go", session::history_go);
+    register!(scope, native, "location_info", session::location_info);
+    register!(scope, native, "location_reload", session::location_reload);
     let attach_key = v8::String::new(scope, "__zotakaAttach").expect("attach key");
     if let Some(value) = global.get(scope, attach_key.into())
         && let Ok(attach) = v8::Local::<v8::Function>::try_from(value)
@@ -90,8 +105,19 @@ fn string_arg(scope: &v8::PinScope, args: &FunctionCallbackArguments, index: i32
     args.get(index).to_rust_string_lossy(scope)
 }
 
-fn throw_error(scope: &mut v8::PinScope, message: &str) {
+pub(super) fn throw_error(scope: &mut v8::PinScope, message: &str) {
     let text = v8::String::new(scope, message).expect("error message");
     let exception = v8::Exception::error(scope, text);
+    scope.throw_exception(exception);
+}
+
+pub(super) fn throw_named(scope: &mut v8::PinScope, name: &str, message: &str) {
+    let text = v8::String::new(scope, message).expect("error message");
+    let exception = v8::Exception::error(scope, text);
+    if let Ok(object) = v8::Local::<v8::Object>::try_from(exception) {
+        let key = v8::String::new(scope, "name").expect("error name key");
+        let value = v8::String::new(scope, name).expect("error name");
+        let _ = object.set(scope, key.into(), value.into());
+    }
     scope.throw_exception(exception);
 }

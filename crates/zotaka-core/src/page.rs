@@ -68,6 +68,10 @@ impl Page {
         &self.url
     }
 
+    pub fn set_url(&mut self, url: &str) {
+        self.url = url.to_owned();
+    }
+
     pub fn title(&self) -> String {
         self.dom.title()
     }

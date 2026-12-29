@@ -47,7 +47,7 @@ impl Daemon {
                 "disk_max_bytes": self.config.disk_max_bytes,
                 "pids_max": self.config.pids_max,
                 "retry_after_seconds": self.config.retry_after_seconds,
-                "state_dir": self.state_dir().to_string_lossy(),
+                "state_dir": self.state_dir().map(|path| path.to_string_lossy().into_owned()),
             },
         });
         Response::success(&payload)
