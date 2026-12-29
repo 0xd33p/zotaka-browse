@@ -169,3 +169,12 @@ impl Default for Matcher {
         Self::new()
     }
 }
+
+pub fn parse_query(selector: &str) -> Result<Vec<Selector<CssSelectorImpl>>, String> {
+    let mut input = Parser::new(selector);
+    let list = parse_selector_list(&mut input).map_err(|_| "invalid selector".to_owned())?;
+    input
+        .expect_exhausted()
+        .map_err(|_| "invalid selector".to_owned())?;
+    Ok(list.slice().to_vec())
+}

@@ -3,7 +3,7 @@ mod cascade;
 mod color;
 mod compute;
 mod parse;
-mod selector;
+pub(crate) mod selector;
 pub(crate) mod style;
 mod ua;
 pub(crate) mod value;

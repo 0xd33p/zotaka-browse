@@ -16,7 +16,6 @@ pub struct Snapshot {
 
 pub struct Page {
     url: String,
-    title: String,
     generation: u64,
     dom: Dom,
     refs: Refs,
@@ -33,7 +32,6 @@ impl Page {
     pub fn new() -> Self {
         Self {
             url: String::new(),
-            title: String::new(),
             generation: 0,
             dom: parse_html(""),
             refs: Refs::new(),
@@ -49,9 +47,7 @@ impl Page {
             )
         })?;
         let dom = parse_html(html);
-        let title = dom.title();
         self.url = url.to_owned();
-        self.title = title;
         self.generation += 1;
         self.dom = dom;
         self.refs.clear();
@@ -62,8 +58,16 @@ impl Page {
         &self.url
     }
 
-    pub fn title(&self) -> &str {
-        &self.title
+    pub fn title(&self) -> String {
+        self.dom.title()
+    }
+
+    pub fn dom(&self) -> &Dom {
+        &self.dom
+    }
+
+    pub fn dom_mut(&mut self) -> &mut Dom {
+        &mut self.dom
     }
 
     pub fn generation(&self) -> u64 {
@@ -75,13 +79,14 @@ impl Page {
         let engine = self.text_engine.get_or_insert_with(TextEngine::new);
         let layout_map = layout::compute_layout(&self.dom, &styles, engine);
         let tree = snapshot::render(&self.dom, options, &mut self.refs, &styles, &layout_map)?;
+        let title = self.dom.title();
         let text = format!(
             "url: {}\ntitle: {}\ngeneration: {}\n{}",
-            self.url, self.title, self.generation, tree
+            self.url, title, self.generation, tree
         );
         Ok(Snapshot {
             url: self.url.clone(),
-            title: self.title.clone(),
+            title,
             generation: self.generation,
             text,
         })

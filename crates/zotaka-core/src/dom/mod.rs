@@ -1,10 +1,15 @@
 mod arena;
+mod mutate;
 mod node;
 mod parse;
+mod query;
+mod scripts;
+mod serialize;
 
 pub use node::NodeId;
 pub(crate) use node::{Node, NodeData};
 pub use parse::parse_html;
+pub use scripts::ScriptElement;
 
 pub struct Dom {
     nodes: Vec<Node>,
@@ -24,6 +29,16 @@ impl Dom {
         &self.nodes[id.0]
     }
 
+    pub(crate) fn node_mut(&mut self, id: NodeId) -> &mut Node {
+        &mut self.nodes[id.0]
+    }
+
+    pub(crate) fn alloc(&mut self, node: Node) -> NodeId {
+        let id = NodeId(self.nodes.len());
+        self.nodes.push(node);
+        id
+    }
+
     pub fn children(&self, id: NodeId) -> Vec<NodeId> {
         self.node(id).children.borrow().clone()
     }
@@ -34,6 +49,22 @@ impl Dom {
 
     pub fn is_element(&self, id: NodeId) -> bool {
         matches!(self.node(id).data, NodeData::Element { .. })
+    }
+
+    pub fn has_node(&self, id: NodeId) -> bool {
+        id.0 < self.nodes.len()
+    }
+
+    pub fn node_type(&self, id: NodeId) -> u8 {
+        match &self.node(id).data {
+            NodeData::Element { .. } => 1,
+            NodeData::Text(_) => 3,
+            NodeData::ProcessingInstruction { .. } => 7,
+            NodeData::Comment(_) => 8,
+            NodeData::Document => 9,
+            NodeData::Doctype { .. } => 10,
+            NodeData::Fragment => 11,
+        }
     }
 
     pub fn local_name(&self, id: NodeId) -> Option<String> {
