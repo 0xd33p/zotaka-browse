@@ -4,6 +4,7 @@ use zotaka_core::dom::NodeId;
 
 mod attrs;
 mod errors;
+mod fetch;
 mod geometry;
 mod nodes;
 mod query;
@@ -62,6 +63,9 @@ pub fn install<'s>(
         "report_callback_error",
         errors::callback_error
     );
+    register!(scope, native, "fetch_request", fetch::fetch_request);
+    register!(scope, native, "resolve_url", fetch::resolve_url);
+    register!(scope, native, "resolve_import", fetch::resolve_import);
     let attach_key = v8::String::new(scope, "__zotakaAttach").expect("attach key");
     if let Some(value) = global.get(scope, attach_key.into())
         && let Ok(attach) = v8::Local::<v8::Function>::try_from(value)

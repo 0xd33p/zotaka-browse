@@ -3077,6 +3077,7 @@ dependencies = [
 name = "zotaka-js"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "url",
  "v8",
  "zotaka-core",

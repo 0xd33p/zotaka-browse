@@ -9,7 +9,8 @@ use crate::watchdog::WatchdogHandle;
 
 mod handlers;
 
-pub type FetchCallback<'a> = &'a mut dyn FnMut(&str) -> Result<FetchedResource, String>;
+pub type FetchCallback<'a> =
+    &'a mut dyn FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>;
 
 pub struct WorkerEngine {
     actor: ActorHandle,
@@ -60,7 +61,7 @@ impl WorkerEngine {
     }
 
     fn init(&mut self) -> Result<(), String> {
-        let mut no_fetch = |_: &str| -> Result<FetchedResource, String> {
+        let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
             Err("fetch requested during worker initialization".to_owned())
         };
         self.actor
@@ -90,8 +91,12 @@ impl WorkerEngine {
     fn wait_event(&mut self, fetch: FetchCallback) -> ActorEvent {
         loop {
             match self.actor.events.recv() {
-                Ok(ActorEvent::Fetch { url, reply }) => {
-                    let result = fetch(&url);
+                Ok(ActorEvent::Fetch {
+                    url,
+                    headers,
+                    reply,
+                }) => {
+                    let result = fetch(&url, &headers);
                     let _ = reply.send(result);
                 }
                 Ok(event) => return event,
@@ -129,7 +134,7 @@ impl WorkerEngine {
 
     fn shutdown(&mut self) {
         let _ = self.actor.commands.send(ActorCommand::Shutdown);
-        let mut no_fetch = |_: &str| -> Result<FetchedResource, String> {
+        let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
             Err("fetch requested during shutdown".to_owned())
         };
         let _ = self.wait_event(&mut no_fetch);

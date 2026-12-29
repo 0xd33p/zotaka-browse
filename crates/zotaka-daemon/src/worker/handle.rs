@@ -10,8 +10,14 @@ use crate::sandbox::{RawSpawn, reap_child, spawn_worker};
 
 pub struct FetchedSubresource {
     pub url: String,
+    pub status: u16,
+    pub status_text: String,
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
+
+pub type SubresourceFetch<'a> =
+    dyn FnMut(&str, &[(String, String)]) -> Result<FetchedSubresource, String> + 'a;
 
 pub enum WorkerCallError {
     Crashed { oom: bool, detail: String },
@@ -66,7 +72,7 @@ impl WorkerHandle {
     pub fn call(
         &mut self,
         request: &WorkerRequest,
-        fetch: &mut dyn FnMut(&str) -> Result<FetchedSubresource, String>,
+        fetch: &mut SubresourceFetch<'_>,
     ) -> Result<WorkerResponse, WorkerCallError> {
         if let Err(error) = write_frame(&mut self.writer, request) {
             let crash = self.finish_crash();
@@ -77,17 +83,27 @@ impl WorkerHandle {
         }
         loop {
             match read_frame::<_, WorkerResponse>(&mut self.reader) {
-                Ok(WorkerResponse::Fetch { request_id, url }) => {
-                    let reply = match fetch(&url) {
+                Ok(WorkerResponse::Fetch {
+                    request_id,
+                    url,
+                    headers,
+                }) => {
+                    let reply = match fetch(&url, &headers) {
                         Ok(resource) => WorkerRequest::FetchResult {
                             request_id,
                             url: resource.url,
+                            status: resource.status,
+                            status_text: resource.status_text,
+                            headers: resource.headers,
                             body: resource.body,
                             error: None,
                         },
                         Err(message) => WorkerRequest::FetchResult {
                             request_id,
                             url,
+                            status: 0,
+                            status_text: String::new(),
+                            headers: Vec::new(),
                             body: Vec::new(),
                             error: Some(message),
                         },

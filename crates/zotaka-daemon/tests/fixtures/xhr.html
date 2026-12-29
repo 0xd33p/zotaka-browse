@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>XHR Loading</title>
+  </head>
+  <body>
+    <div id="result"></div>
+    <script>
+      const xhr = new XMLHttpRequest();
+      xhr.open("GET", "/echo-headers");
+      xhr.setRequestHeader("X-Test", "xhr-value");
+      xhr.responseType = "json";
+      xhr.onload = function () {
+        const header = xhr.getResponseHeader("X-Echo");
+        const missing = new XMLHttpRequest();
+        missing.open("GET", "/missing.json");
+        missing.onload = function () {
+          const aborted = new XMLHttpRequest();
+          let abortFired = false;
+          let loadFired = false;
+          aborted.open("GET", "/fetch-data.json");
+          aborted.onabort = function () {
+            abortFired = true;
+          };
+          aborted.onload = function () {
+            loadFired = true;
+          };
+          aborted.send();
+          aborted.abort();
+          const lines = [
+            "status=" + xhr.status,
+            "type=" + xhr.responseType,
+            "echo=" + xhr.response.xTest,
+            "header=" + header,
+            "missing=" + missing.status,
+            "abort=" + abortFired + ":" + loadFired + ":" + aborted.readyState,
+          ];
+          const container = document.getElementById("result");
+          for (const line of lines) {
+            const row = document.createElement("p");
+            row.textContent = line;
+            container.appendChild(row);
+          }
+          document.title = "XHR Done";
+        };
+        missing.send();
+      };
+      xhr.onerror = function () {
+        document.title = "XHR Error";
+      };
+      xhr.send();
+    </script>
+  </body>
+</html>

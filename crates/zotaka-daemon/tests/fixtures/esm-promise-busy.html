@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Promise Busy</title>
+  </head>
+  <body>
+    <h1>Server</h1>
+    <script>
+      fetch("/fetch-data.json").then(function () {
+        while (true) {}
+      });
+    </script>
+  </body>
+</html>

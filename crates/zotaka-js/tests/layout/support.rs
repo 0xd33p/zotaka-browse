@@ -9,8 +9,9 @@ pub fn runtime_with(html: &str, settings: ScriptSettings) -> PageRuntime {
     init_v8();
     let mut runtime = PageRuntime::new(Page::new(), Arc::new(NoWatchdog));
     runtime.prepare().expect("isolate");
-    let mut no_fetch =
-        |_: &str| -> Result<FetchedResource, String> { Err("no fetch in test".to_owned()) };
+    let mut no_fetch = |_: &str, _: &[(String, String)]| -> Result<FetchedResource, String> {
+        Err("no fetch in test".to_owned())
+    };
     runtime
         .load_and_run(URL, html.as_bytes(), settings, &mut no_fetch)
         .expect("navigate");

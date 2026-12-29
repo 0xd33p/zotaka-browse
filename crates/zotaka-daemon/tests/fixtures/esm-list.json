@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "name": "Alpha", "state": "ready" },
+    { "name": "Bravo", "state": "pending" },
+    { "name": "Charlie", "state": "ready" }
+  ]
+}

@@ -15,7 +15,20 @@ fn runtime() -> PageRuntime {
     runtime
 }
 
-fn run(html: &str, fetch: &mut dyn FnMut(&str) -> Result<FetchedResource, String>) -> PageRuntime {
+fn resource(url: &str, body: Vec<u8>) -> FetchedResource {
+    FetchedResource {
+        url: url.to_owned(),
+        status: 200,
+        status_text: "OK".to_owned(),
+        headers: Vec::new(),
+        body,
+    }
+}
+
+fn run<F>(html: &str, fetch: &mut F) -> PageRuntime
+where
+    F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+{
     let mut runtime = runtime();
     runtime
         .load_and_run(URL, html.as_bytes(), ScriptSettings::default(), fetch)
@@ -23,7 +36,7 @@ fn run(html: &str, fetch: &mut dyn FnMut(&str) -> Result<FetchedResource, String
     runtime
 }
 
-fn no_fetch(_: &str) -> Result<FetchedResource, String> {
+fn no_fetch(_: &str, _: &[(String, String)]) -> Result<FetchedResource, String> {
     Err("no fetch in test".to_owned())
 }
 
@@ -126,13 +139,13 @@ fn script_errors_are_typed_page_errors() {
 #[test]
 fn external_script_is_fetched_and_executed() {
     let mut runtime = runtime();
-    let mut fetch = |url: &str| {
+    let mut fetch = |url: &str, _: &[(String, String)]| {
         assert_eq!(url, "http://127.0.0.1:9/app.js");
-        Ok(FetchedResource {
-            url: url.to_owned(),
-            body: b"document.title = 'External'; document.body.innerHTML = '<h1>From script</h1>';"
+        Ok(resource(
+            url,
+            b"document.title = 'External'; document.body.innerHTML = '<h1>From script</h1>';"
                 .to_vec(),
-        })
+        ))
     };
     runtime
         .load_and_run(
@@ -151,20 +164,28 @@ fn external_script_is_fetched_and_executed() {
 }
 
 #[test]
-fn module_scripts_report_unsupported_without_stopping_page() {
+fn inline_module_script_executes_and_updates_page() {
     let mut runtime = run(
         r#"<html><head><title>Module</title></head><body>
         <h1>Server</h1>
-        <script type="module" src="/app.js"></script>
+        <script type="module">
+          document.title = "From Module";
+          document.body.appendChild(document.createElement("p")).textContent = "module ran";
+        </script>
         </body></html>"#,
         &mut no_fetch,
     );
     let snapshot = runtime
         .snapshot(&SnapshotOptions::default())
         .expect("snapshot");
-    assert_eq!(snapshot.page_errors.len(), 1);
-    assert_eq!(snapshot.page_errors[0].kind, PageErrorKind::Unsupported);
+    assert_eq!(snapshot.title, "From Module");
     assert!(snapshot.text.contains("heading \"Server\""));
+    assert!(snapshot.text.contains("paragraph \"module ran\""));
+    assert!(
+        snapshot.page_errors.is_empty(),
+        "{:?}",
+        snapshot.page_errors
+    );
 }
 
 #[test]
@@ -253,18 +274,15 @@ fn forged_node_handles_do_not_panic_the_host() {
 fn external_script_limits_become_network_page_errors() {
     let mut runtime = runtime();
     let mut fetches = 0usize;
-    let mut fetch = |url: &str| {
+    let mut fetch = |url: &str, _: &[(String, String)]| {
         fetches += 1;
         if url.ends_with("/big.js") {
-            return Ok(FetchedResource {
-                url: url.to_owned(),
-                body: vec![b' '; 2 * 1024 * 1024 + 1],
-            });
+            return Ok(resource(url, vec![b' '; 2 * 1024 * 1024 + 1]));
         }
-        Ok(FetchedResource {
-            url: url.to_owned(),
-            body: b"document.title = String((Number(document.title) || 0) + 1);".to_vec(),
-        })
+        Ok(resource(
+            url,
+            b"document.title = String((Number(document.title) || 0) + 1);".to_vec(),
+        ))
     };
     let mut html = String::from("<html><head><title>0</title></head><body>");
     html.push_str("<script src=\"/big.js\"></script>");

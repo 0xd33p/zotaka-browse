@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>ESM Scopes</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "lib": "/esm-lib.js"
+        },
+        "scopes": {
+          "/scoped/": {
+            "lib": "/esm-scoped-lib.js"
+          }
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <p id="scoped">pending</p>
+    <p id="root">pending</p>
+    <script type="module" src="/scoped/app.js"></script>
+    <script type="module">
+      import { label } from "lib";
+      document.getElementById("root").textContent = "root:" + label;
+    </script>
+  </body>
+</html>

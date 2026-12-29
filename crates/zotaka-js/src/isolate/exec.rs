@@ -2,47 +2,9 @@ use std::sync::atomic::Ordering;
 
 use zotaka_protocol::{PageError, PageErrorKind};
 
+use super::errors::capture_error;
 use super::{IsolateState, LifecycleRun, RunStatus, TimerRun, termination_error};
 use crate::host::{Host, HostGuard, SIGNAL_NONE, SIGNAL_TIMEOUT};
-
-macro_rules! capture_error {
-    ($tc:expr, $origin:expr, $compiled_ok:expr) => {{
-        let tc = $tc;
-        let kind = if $compiled_ok {
-            PageErrorKind::Exception
-        } else {
-            PageErrorKind::SyntaxError
-        };
-        let message = tc
-            .message()
-            .map(|message| message.get(tc).to_rust_string_lossy(tc))
-            .filter(|text: &String| !text.is_empty())
-            .or_else(|| {
-                tc.exception()
-                    .map(|exception| exception.to_rust_string_lossy(tc))
-            })
-            .unwrap_or_else(|| "script error".to_owned());
-        let mut source = None;
-        let mut line = None;
-        let mut column = None;
-        if let Some(message) = tc.message() {
-            if let Some(name) = message.get_script_resource_name(tc) {
-                let text = name.to_rust_string_lossy(tc);
-                if !text.is_empty() {
-                    source = Some(text);
-                }
-            }
-            line = message
-                .get_line_number(tc)
-                .and_then(|value| u32::try_from(value).ok());
-            column = u32::try_from(message.get_start_column()).ok();
-        }
-        if source.is_none() && !$origin.is_empty() {
-            source = Some($origin.to_owned());
-        }
-        PageError::new(kind, message).at(source, line, column)
-    }};
-}
 
 impl IsolateState {
     pub fn run_script(&mut self, host: &Host, source: &str, origin_name: &str) -> RunStatus {
@@ -88,6 +50,7 @@ impl IsolateState {
     pub fn checkpoint(&mut self, host: &Host) -> Option<u8> {
         let guard = HostGuard::enter(host);
         self.isolate.perform_microtask_checkpoint();
+        host.commit_pending_rejections();
         let terminating = self.isolate.is_execution_terminating();
         drop(guard);
         let signal = host.signal.load(Ordering::SeqCst);
@@ -192,7 +155,7 @@ enum GlobalCall {
     Terminated(u8),
 }
 
-fn effective_signal(signal: u8) -> u8 {
+pub(super) fn effective_signal(signal: u8) -> u8 {
     if signal == SIGNAL_NONE {
         SIGNAL_TIMEOUT
     } else {
@@ -200,7 +163,7 @@ fn effective_signal(signal: u8) -> u8 {
     }
 }
 
-fn termination_signal(host: &Host, terminated: bool) -> Option<u8> {
+pub(super) fn termination_signal(host: &Host, terminated: bool) -> Option<u8> {
     let signal = host.signal.load(Ordering::SeqCst);
     (terminated || signal != SIGNAL_NONE).then(|| effective_signal(signal))
 }

@@ -80,8 +80,10 @@ impl Daemon {
                     .with_context(Some(session_id), generation_before));
             };
             let disk_max_bytes = self.config.disk_max_bytes;
-            let mut fetch_subresource = |url: &str| -> Result<FetchedSubresource, String> {
-                let fetched = fetch::fetch(url, state.cookie_header().as_deref())
+            let mut fetch_subresource = |url: &str,
+                                         headers: &[(String, String)]|
+             -> Result<FetchedSubresource, String> {
+                let fetched = fetch::fetch_resource(url, state.cookie_header().as_deref(), headers)
                     .map_err(|error| error.message)?;
                 let body_len = fetched.body.len() as u64;
                 if disk_max_bytes > 0 && disk_bytes.saturating_add(body_len) > disk_max_bytes {
@@ -97,6 +99,9 @@ impl Daemon {
                 }
                 Ok(FetchedSubresource {
                     url: fetched.url,
+                    status: fetched.status,
+                    status_text: fetched.status_text,
+                    headers: fetched.headers,
                     body: fetched.body,
                 })
             };
