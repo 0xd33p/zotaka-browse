@@ -46,6 +46,8 @@ impl Daemon {
                 "memory_max_bytes": self.config.memory_max_bytes,
                 "disk_max_bytes": self.config.disk_max_bytes,
                 "pids_max": self.config.pids_max,
+                "settle_quiet_ms": self.config.settle_quiet.as_millis() as u64,
+                "settle_timeout_ms": self.config.settle_timeout.as_millis() as u64,
                 "retry_after_seconds": self.config.retry_after_seconds,
                 "state_dir": self.state_dir().map(|path| path.to_string_lossy().into_owned()),
             },

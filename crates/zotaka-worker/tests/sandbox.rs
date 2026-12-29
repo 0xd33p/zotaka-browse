@@ -68,7 +68,7 @@ impl WorkerUnderTest {
 #[test]
 fn worker_process_applies_landlock_seccomp_and_confines_all_threads() {
     let worker = start_worker();
-    assert_eq!(worker.ready.protocol_version, 4);
+    assert_eq!(worker.ready.protocol_version, 5);
     assert_eq!(worker.ready.threads, 3);
     assert_eq!(worker.ready.isolate_slots, 1);
     assert!(worker.ready.js_snapshot_bytes > 0);
@@ -112,6 +112,7 @@ fn worker_busy_script_is_terminated_by_watchdog() {
         body: b"<html><head><title>Busy</title></head><body><h1>Hi</h1><script>while(true){}</script></body></html>".to_vec(),
         script_timeout_ms: 200,
         heap_max_bytes: 64 * 1024 * 1024,
+        ref_floor: 0,
     });
     println!("busy response: {response:?}");
     match response {
@@ -135,6 +136,7 @@ fn worker_handles_requests_and_exits_on_shutdown() {
             .to_vec(),
         script_timeout_ms: 1000,
         heap_max_bytes: 64 * 1024 * 1024,
+        ref_floor: 0,
     });
     match response {
         WorkerResponse::Navigated {

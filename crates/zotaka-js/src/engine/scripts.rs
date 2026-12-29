@@ -40,10 +40,26 @@ impl PageRuntime {
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
         S: FnMut(SessionOp) -> SessionReply,
     {
+        self.load_and_run_seeded_with_session(url, body, settings, 0, fetch, session)
+    }
+
+    pub fn load_and_run_seeded_with_session<F, S>(
+        &mut self,
+        url: &str,
+        body: &[u8],
+        settings: ScriptSettings,
+        ref_floor: u64,
+        fetch: &mut F,
+        session: &mut S,
+    ) -> Result<NavigateOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        S: FnMut(SessionOp) -> SessionReply,
+    {
         self.settings = settings;
         {
             let mut page = self.host.page.borrow_mut();
-            page.load(url, body)?;
+            page.load_with_ref_floor(url, body, ref_floor)?;
         }
         self.host.clear_activity();
         self.isolate = None;

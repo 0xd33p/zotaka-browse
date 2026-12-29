@@ -8,6 +8,8 @@ pub struct SnapshotResult {
     pub url: String,
     pub title: String,
     pub generation: u64,
+    #[serde(default)]
+    pub revision: u64,
     pub snapshot: String,
     #[serde(default, rename = "pageErrors")]
     pub page_errors: Vec<PageError>,

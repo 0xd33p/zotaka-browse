@@ -33,6 +33,7 @@ impl Daemon {
         let mut session = lock_session(&session_arc);
         session.touch();
         let generation_before = session.generation;
+        let default_options = options == SnapshotOptions::default();
         let worker_request = WorkerRequest::Snapshot { options };
         let response = self.worker_call(&session_id, &mut session, &worker_request);
         let snapshot = match response {
@@ -41,17 +42,34 @@ impl Daemon {
                 title,
                 generation,
                 text,
+                tree,
+                next_ref,
                 page_errors,
                 console,
             }) => {
                 session.url = url.clone();
                 session.title = title.clone();
                 session.generation = generation;
+                session.ref_floor = session.ref_floor.max(next_ref);
+                let revision = if default_options {
+                    let delta = crate::daemon::delta::record_observation(
+                        &mut session,
+                        &tree,
+                        generation,
+                        &url,
+                        &title,
+                        false,
+                    );
+                    delta.revision
+                } else {
+                    session.revision
+                };
                 SnapshotResult {
                     session: session_id.clone(),
                     url,
                     title,
                     generation,
+                    revision,
                     snapshot: text,
                     page_errors,
                     console,
@@ -183,6 +201,7 @@ impl Daemon {
             "start_ms": start_ms,
             "page_create_ms": page_create_ms,
             "generation": session.generation,
+            "revision": session.revision,
             "url": session.url,
             "title": session.title,
             "tabs": session.tabs,

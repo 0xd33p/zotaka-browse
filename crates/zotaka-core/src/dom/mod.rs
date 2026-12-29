@@ -70,6 +70,31 @@ impl Dom {
         id.0 < self.nodes.len()
     }
 
+    pub fn is_connected(&self, id: NodeId) -> bool {
+        if !self.has_node(id) {
+            return false;
+        }
+        let mut current = Some(id);
+        while let Some(node) = current {
+            if node == self.document {
+                return true;
+            }
+            current = self.parent(node);
+        }
+        false
+    }
+
+    pub fn is_ancestor_of(&self, ancestor: NodeId, node: NodeId) -> bool {
+        let mut current = Some(node);
+        while let Some(id) = current {
+            if id == ancestor {
+                return true;
+            }
+            current = self.parent(id);
+        }
+        false
+    }
+
     pub fn node_type(&self, id: NodeId) -> u8 {
         match &self.node(id).data {
             NodeData::Element { .. } => 1,

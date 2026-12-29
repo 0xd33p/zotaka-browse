@@ -71,6 +71,12 @@ pub struct LifecycleRun {
     pub terminated: Option<u8>,
 }
 
+pub enum ActionRun {
+    Json(String),
+    Error(PageError),
+    Terminated(u8),
+}
+
 impl IsolateState {
     pub fn create(host: &Host, heap_max_bytes: u64) -> Result<Self, String> {
         let limit = heap_max_bytes.max(1024 * 1024) as usize;

@@ -5,7 +5,7 @@ use crate::page::{ConsoleMessage, PageError};
 use crate::request::SnapshotOptions;
 use crate::session::{SessionOp, SessionReply};
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 4;
+pub const WORKER_PROTOCOL_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -14,6 +14,12 @@ pub enum WorkerRequest {
         body: Vec<u8>,
         script_timeout_ms: u32,
         heap_max_bytes: u64,
+        ref_floor: u64,
+    },
+    Act {
+        op: String,
+        reference: Option<String>,
+        args: String,
     },
     Snapshot {
         options: SnapshotOptions,
@@ -52,8 +58,15 @@ pub enum WorkerResponse {
         title: String,
         generation: u64,
         text: String,
+        tree: String,
+        next_ref: u64,
         page_errors: Vec<PageError>,
         console: Vec<ConsoleMessage>,
+    },
+    Acted {
+        navigation: Option<String>,
+        reload: bool,
+        page_errors: Vec<PageError>,
     },
     PageOpened {
         tabs: u32,

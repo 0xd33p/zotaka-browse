@@ -19,6 +19,16 @@ impl Refs {
         self.map.clear();
     }
 
+    pub(crate) fn reseed(&mut self, floor: u64) {
+        if floor > self.next {
+            self.next = floor;
+        }
+    }
+
+    pub(crate) fn next(&self) -> u64 {
+        self.next
+    }
+
     pub(crate) fn assign(&mut self, node: NodeId) -> u64 {
         if let Some(existing) = self.map.get(&node) {
             return *existing;

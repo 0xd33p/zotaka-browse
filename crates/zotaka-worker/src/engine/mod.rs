@@ -147,7 +147,20 @@ impl WorkerEngine {
                 body,
                 script_timeout_ms,
                 heap_max_bytes,
-            } => self.navigate(&url, &body, script_timeout_ms, heap_max_bytes, bridge),
+                ref_floor,
+            } => self.navigate(
+                &url,
+                &body,
+                script_timeout_ms,
+                heap_max_bytes,
+                ref_floor,
+                bridge,
+            ),
+            WorkerRequest::Act {
+                op,
+                reference,
+                args,
+            } => self.act(&op, reference.as_deref(), &args, bridge),
             WorkerRequest::Snapshot { options } => self.snapshot(&options, bridge),
             WorkerRequest::OpenPage => self.open_page(bridge),
             WorkerRequest::Status => WorkerResponse::Status(WorkerStatus {
