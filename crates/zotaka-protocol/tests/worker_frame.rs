@@ -9,12 +9,20 @@ fn worker_messages_round_trip_through_frames() {
         WorkerRequest::Navigate {
             url: "http://example.test/".to_owned(),
             body: b"<html><title>x</title></html>".to_vec(),
+            script_timeout_ms: 1000,
+            heap_max_bytes: 64 * 1024 * 1024,
         },
         WorkerRequest::Snapshot {
             options: SnapshotOptions::default(),
         },
         WorkerRequest::OpenPage,
         WorkerRequest::Status,
+        WorkerRequest::FetchResult {
+            request_id: 7,
+            url: "http://example.test/app.js".to_owned(),
+            body: b"document.title = 'x'".to_vec(),
+            error: None,
+        },
         WorkerRequest::Shutdown,
     ];
     for request in requests {
@@ -23,21 +31,72 @@ fn worker_messages_round_trip_through_frames() {
         let decoded: WorkerRequest = read_frame(&mut Cursor::new(wire)).unwrap();
         assert_eq!(decoded, request);
     }
-    let response = WorkerResponse::Ready(zotaka_protocol::WorkerReady {
-        protocol_version: 1,
-        threads: 1,
-        isolate_slots: 1,
-        landlock_abi: Some(4),
-        landlock_open_denied: true,
-        seccomp_mode: 2,
-        fork_denied: true,
-        socket_denied: true,
-        exec_denied: true,
-    });
-    let mut wire = Vec::new();
-    write_frame(&mut wire, &response).unwrap();
-    let decoded: WorkerResponse = read_frame(&mut Cursor::new(wire)).unwrap();
-    assert_eq!(decoded, response);
+    let responses = [
+        WorkerResponse::Ready(zotaka_protocol::WorkerReady {
+            protocol_version: 2,
+            threads: 3,
+            isolate_slots: 1,
+            landlock_abi: Some(4),
+            landlock_open_denied: true,
+            seccomp_mode: 2,
+            fork_denied: true,
+            socket_denied: true,
+            exec_denied: true,
+            js_snapshot_bytes: 452016,
+            js_snapshot_loaded: true,
+            page_create_us: 2300,
+        }),
+        WorkerResponse::Navigated {
+            url: "http://example.test/".to_owned(),
+            title: "Post Script".to_owned(),
+            generation: 1,
+            page_errors: vec![
+                zotaka_protocol::PageError::new(zotaka_protocol::PageErrorKind::Exception, "boom")
+                    .at(
+                        Some("http://example.test/#script-0".to_owned()),
+                        Some(1),
+                        Some(1),
+                    ),
+            ],
+            console: vec![zotaka_protocol::ConsoleMessage {
+                level: zotaka_protocol::ConsoleLevel::Log,
+                message: "hello".to_owned(),
+            }],
+        },
+        WorkerResponse::Snapshot {
+            url: "http://example.test/".to_owned(),
+            title: "Post Script".to_owned(),
+            generation: 1,
+            text: "title: Post Script".to_owned(),
+            page_errors: Vec::new(),
+            console: Vec::new(),
+        },
+        WorkerResponse::PageOpened {
+            tabs: 2,
+            page_create_us: 2100,
+        },
+        WorkerResponse::Fetch {
+            request_id: 3,
+            url: "http://example.test/app.js".to_owned(),
+        },
+        WorkerResponse::Status(zotaka_protocol::WorkerStatus {
+            tabs: 1,
+            isolate_slots: 1,
+            threads: 3,
+            page_create_us: Some(2300),
+        }),
+        WorkerResponse::Error {
+            code: zotaka_protocol::ErrorCode::ParseFailed,
+            message: "bad".to_owned(),
+        },
+        WorkerResponse::Bye,
+    ];
+    for response in responses {
+        let mut wire = Vec::new();
+        write_frame(&mut wire, &response).unwrap();
+        let decoded: WorkerResponse = read_frame(&mut Cursor::new(wire)).unwrap();
+        assert_eq!(decoded, response);
+    }
 }
 
 #[test]

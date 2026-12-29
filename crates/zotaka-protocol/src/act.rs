@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::page::PageError;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ActParams {
@@ -26,5 +28,5 @@ pub struct ActResult {
     pub delta: Value,
     pub settled: bool,
     pub pending_requests: Vec<String>,
-    pub page_errors: Vec<String>,
+    pub page_errors: Vec<PageError>,
 }
