@@ -15,6 +15,11 @@ const EXTERNAL_SCRIPT_JS: &str = include_str!("../fixtures/external-script.js");
 const JS_BUSY_HTML: &str = include_str!("../fixtures/js-busy.html");
 const JS_HEAP_HTML: &str = include_str!("../fixtures/js-heap.html");
 const JS_TIMER_BUSY_HTML: &str = include_str!("../fixtures/js-timer-busy.html");
+const LAYOUT_HTML: &str = include_str!("../fixtures/layout.html");
+const LAYOUT_ERRORS_HTML: &str = include_str!("../fixtures/layout-errors.html");
+const LAYOUT_RAF_BUSY_HTML: &str = include_str!("../fixtures/layout-raf-busy.html");
+const LAYOUT_RESIZE_BUSY_HTML: &str = include_str!("../fixtures/layout-resize-busy.html");
+const LAYOUT_HEAP_HTML: &str = include_str!("../fixtures/layout-heap.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureServer {
@@ -135,6 +140,31 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
             "200 OK",
             "text/html; charset=utf-8",
             JS_TIMER_BUSY_HTML.as_bytes().to_vec(),
+        ),
+        "/layout.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            LAYOUT_HTML.as_bytes().to_vec(),
+        ),
+        "/layout-errors.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            LAYOUT_ERRORS_HTML.as_bytes().to_vec(),
+        ),
+        "/layout-raf-busy.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            LAYOUT_RAF_BUSY_HTML.as_bytes().to_vec(),
+        ),
+        "/layout-resize-busy.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            LAYOUT_RESIZE_BUSY_HTML.as_bytes().to_vec(),
+        ),
+        "/layout-heap.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            LAYOUT_HEAP_HTML.as_bytes().to_vec(),
         ),
         "/set-cookie" => {
             extra_headers.push_str("Set-Cookie: sid=alpha; Path=/\r\n");

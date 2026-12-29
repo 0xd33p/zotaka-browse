@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Layout Errors Fixture</title>
+  </head>
+  <body>
+    <h1>Callbacks fail softly</h1>
+    <p id="target">Target</p>
+    <script>
+      requestAnimationFrame(function () {
+        throw new Error("raf boom");
+      });
+      const observer = new ResizeObserver(function () {
+        throw new Error("resize boom");
+      });
+      observer.observe(document.getElementById("target"));
+    </script>
+  </body>
+</html>

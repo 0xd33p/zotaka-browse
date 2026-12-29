@@ -1,6 +1,7 @@
 mod crash;
 mod errors;
 mod js;
+mod layout;
 mod lifecycle;
 mod quotas;
 mod sandbox;
