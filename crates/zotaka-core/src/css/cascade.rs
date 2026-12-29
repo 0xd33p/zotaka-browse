@@ -68,19 +68,13 @@ pub fn collect_winners(
     }
     if let Some(inline) = dom.attribute(id, "style") {
         for declaration in super::parse::parse_declarations(&inline) {
-            insert(
-                &mut winners,
-                Declaration {
-                    important: declaration.important,
-                    ..declaration
-                },
-                Priority {
-                    important: declaration.important,
-                    specificity: INLINE_SPECIFICITY,
-                    order: u32::MAX - 1,
-                    sequence: declaration.sequence,
-                },
-            );
+            let priority = Priority {
+                important: declaration.important,
+                specificity: INLINE_SPECIFICITY,
+                order: u32::MAX - 1,
+                sequence: declaration.sequence,
+            };
+            insert(&mut winners, declaration, priority);
         }
     }
     winners

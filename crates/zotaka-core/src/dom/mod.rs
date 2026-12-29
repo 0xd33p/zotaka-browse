@@ -24,10 +24,6 @@ impl Dom {
         &self.nodes[id.0]
     }
 
-    pub(crate) fn node_ref(&self, id: NodeId) -> &Node {
-        self.node(id)
-    }
-
     pub fn children(&self, id: NodeId) -> Vec<NodeId> {
         self.node(id).children.borrow().clone()
     }

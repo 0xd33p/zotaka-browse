@@ -42,17 +42,8 @@ impl Context {
         if raw == "0" {
             return Some(Length::Px(0.0));
         }
-        let (value, unit) = split_unit(&raw)?;
-        let resolved = match unit.as_str() {
-            "px" => value,
-            "em" => value * self.font_size,
-            "rem" => value * self.root_font_size,
-            "vw" => value * self.viewport_width / 100.0,
-            "vh" => value * self.viewport_height / 100.0,
-            "pt" => value * 96.0 / 72.0,
-            _ => return None,
-        };
-        valid_number(resolved).then_some(Length::Px(resolved))
+        let length = self.resolve_unit(&raw)?;
+        Some(Length::Px(length))
     }
 
     pub fn resolve_size(&self, raw: &str) -> Option<SizeValue> {
@@ -83,7 +74,12 @@ impl Context {
             let value = number.trim().parse::<f32>().ok()?;
             return (value > 0.0).then_some(self.font_size * value / 100.0);
         }
-        let (value, unit) = split_unit(&raw)?;
+        let resolved = self.resolve_unit(&raw)?;
+        (resolved > 0.0).then_some(resolved)
+    }
+
+    fn resolve_unit(&self, raw: &str) -> Option<f32> {
+        let (value, unit) = split_unit(raw)?;
         let resolved = match unit.as_str() {
             "px" => value,
             "em" => value * self.font_size,
@@ -93,7 +89,7 @@ impl Context {
             "pt" => value * 96.0 / 72.0,
             _ => return None,
         };
-        (resolved > 0.0).then_some(resolved)
+        valid_number(resolved).then_some(resolved)
     }
 }
 
