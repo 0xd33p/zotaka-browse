@@ -10,13 +10,24 @@ use serde_json::Value;
 use zotaka_protocol::{ErrorCode, ProtocolError, Request, Response};
 
 use super::frame::{self, FrameError};
+use crate::config::DaemonConfig;
 use crate::daemon::Daemon;
 
-pub fn run(socket_path: std::path::PathBuf) -> io::Result<()> {
+pub fn run(socket_path: std::path::PathBuf, config: DaemonConfig) -> io::Result<()> {
     prepare_socket(&socket_path)?;
-    let listener = UnixListener::bind(&socket_path)?;
-    fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600))?;
-    let daemon = Daemon::new(socket_path.clone());
+    let daemon = Daemon::start(socket_path.clone(), config);
+    let listener = match UnixListener::bind(&socket_path) {
+        Ok(listener) => listener,
+        Err(error) => {
+            daemon.shutdown();
+            return Err(error);
+        }
+    };
+    if let Err(error) = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600)) {
+        daemon.shutdown();
+        let _ = fs::remove_file(&socket_path);
+        return Err(error);
+    }
     loop {
         match listener.accept() {
             Ok((stream, _)) => {
@@ -31,10 +42,13 @@ pub fn run(socket_path: std::path::PathBuf) -> io::Result<()> {
                 if daemon.shutdown_requested() {
                     break;
                 }
+                daemon.shutdown();
+                let _ = fs::remove_file(&socket_path);
                 return Err(error);
             }
         }
     }
+    daemon.shutdown();
     let _ = fs::remove_file(&socket_path);
     Ok(())
 }

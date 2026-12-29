@@ -35,7 +35,7 @@ fn start_worker() -> WorkerUnderTest {
             Ok(())
         });
     }
-    let mut child = command.spawn().expect("spawn worker");
+    let child = command.spawn().expect("spawn worker");
     let pid = child.id();
     let mut reader = BufReader::new(parent.try_clone().expect("clone stream"));
     let ready = match read_frame::<_, WorkerResponse>(&mut reader).expect("ready frame") {

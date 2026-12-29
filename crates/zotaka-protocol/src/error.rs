@@ -28,10 +28,7 @@ impl ErrorCode {
     pub fn default_retryable(self) -> bool {
         matches!(
             self,
-            Self::Timeout
-                | Self::WorkerCrashed
-                | Self::DaemonUnavailable
-                | Self::QuotaExceeded
+            Self::Timeout | Self::WorkerCrashed | Self::DaemonUnavailable | Self::QuotaExceeded
         )
     }
 }

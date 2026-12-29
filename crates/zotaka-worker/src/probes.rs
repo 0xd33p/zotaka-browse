@@ -42,13 +42,7 @@ fn fork_denied() -> bool {
 }
 
 fn socket_denied() -> bool {
-    let descriptor = unsafe {
-        libc::socket(
-            libc::AF_INET,
-            libc::SOCK_STREAM,
-            libc::IPPROTO_TCP,
-        )
-    };
+    let descriptor = unsafe { libc::socket(libc::AF_INET, libc::SOCK_STREAM, libc::IPPROTO_TCP) };
     if descriptor >= 0 {
         unsafe {
             libc::close(descriptor);

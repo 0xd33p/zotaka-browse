@@ -10,9 +10,10 @@ use zotaka_protocol::{ErrorCode, ProtocolError};
 pub struct FetchedPage {
     pub url: String,
     pub body: Vec<u8>,
+    pub set_cookies: Vec<String>,
 }
 
-pub fn fetch(raw_url: &str) -> Result<FetchedPage, ProtocolError> {
+pub fn fetch(raw_url: &str, cookie_header: Option<&str>) -> Result<FetchedPage, ProtocolError> {
     let parsed = Url::parse(raw_url).map_err(|error| {
         ProtocolError::new(ErrorCode::MalformedRequest, format!("invalid URL: {error}"))
     })?;
@@ -23,10 +24,11 @@ pub fn fetch(raw_url: &str) -> Result<FetchedPage, ProtocolError> {
             format!("unsupported URL scheme: {scheme}"),
         ));
     }
-    let response = client()?
-        .get(parsed.as_str())
-        .send()
-        .map_err(map_reqwest_error)?;
+    let mut request = client()?.get(parsed.as_str());
+    if let Some(cookie_header) = cookie_header {
+        request = request.header("Cookie", cookie_header);
+    }
+    let response = request.send().map_err(map_reqwest_error)?;
     let status = response.status();
     if !status.is_success() {
         let code = status.as_u16();
@@ -37,10 +39,17 @@ pub fn fetch(raw_url: &str) -> Result<FetchedPage, ProtocolError> {
         ));
     }
     let final_url = response.url().to_string();
+    let set_cookies = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok().map(str::to_owned))
+        .collect();
     let body = read_body(response)?;
     Ok(FetchedPage {
         url: final_url,
         body,
+        set_cookies,
     })
 }
 

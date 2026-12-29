@@ -17,7 +17,11 @@ pub fn abi() -> Option<u32> {
             LANDLOCK_CREATE_RULESET_VERSION,
         )
     };
-    if result > 0 { Some(result as u32) } else { None }
+    if result > 0 {
+        Some(result as u32)
+    } else {
+        None
+    }
 }
 
 pub fn restrict() -> Option<u32> {
