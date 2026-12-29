@@ -1,0 +1,7 @@
+/target
+/node_modules
+/.playwright-mcp/
+/.idea/
+.dist/
+*.deb
+*.AppImage

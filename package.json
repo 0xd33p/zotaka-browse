@@ -1,0 +1,14 @@
+{
+  "name": "zotaka-browse",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "commitlint": "bunx commitlint --last --verbose"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/types": "^21.3.0",
+    "lefthook": "^2.3.3"
+  }
+}
