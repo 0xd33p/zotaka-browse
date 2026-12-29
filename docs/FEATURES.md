@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds and `zotaka open` returns a static Snapshot; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a static Snapshot through a per-session worker, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -44,13 +44,13 @@ Code: `zotaka-daemon`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| ❌ | One worker per session | Open two sessions in parallel and inspect processes | Two worker processes, each one thread and one V8 isolate, each with its own cookie jar |
-| ❌ | Warm spare | Start the daemon, open a session, time the first snapshot | A pre-initialised worker absorbs the session; warm-start time is reported separately from cold start |
-| ❌ | Sandbox | Inspect a worker under `strace -f` / `cat /proc/PID/status` | Worker runs under namespaces + Landlock + seccomp-bpf; it cannot open files outside its allowlist; spawning happens only in the daemon |
-| ❌ | Crash isolation | `kill -9` a worker mid-session | Daemon stays up; the session returns a typed retryable error; one retry succeeds |
-| ❌ | OOM handling | Run a page under cgroup `memory.max` and exceed it | Worker is OOM-killed (137) or capped; daemon reports a typed session error, no leak, retry once |
-| ❌ | Quotas | Cap tabs per session, idle timeout, memory, disk | Exceeding a quota returns typed error/429 with `Retry-After`; idle sessions are saved then reaped |
-| ❌ | Soak | Open 1000 sessions over one run, closing each | No leaked worker processes, memory flat, p95 session PSS within budget |
+| 🟡 | One worker per session | Open two sessions in parallel and inspect processes | Two worker processes, each one thread, each with its own cookie jar and one isolate slot per Page; the V8 isolate itself lands with the JS engine ticket |
+| ✅ | Warm spare | Start the daemon, open a session, time the first snapshot | A pre-spawned worker absorbs the session; `daemon.status` reports warm and cold starts separately |
+| ✅ | Sandbox | Inspect a worker under `cat /proc/PID/status` and `session.status` | Worker runs under user/PID/network namespaces + Landlock + seccomp-bpf; file open outside its empty allowlist and file/socket/exec syscalls are denied; spawning happens only in the daemon |
+| ✅ | Crash isolation | `kill -9` a worker mid-session | Daemon stays up; the session returns a typed retryable `worker_crashed` error; one retry respawns and succeeds |
+| ✅ | OOM handling | Run a page under cgroup `memory.max` and exceed it | Worker is OOM-killed (signal 9); daemon reports typed retryable `worker_crashed` with `retry_after`, no leaked worker or cgroup, retry succeeds |
+| ✅ | Quotas | Cap tabs per session, idle timeout, memory, disk | Exceeding tabs/disk returns typed retryable `quota_exceeded` with `retry_after` (OOM returns `worker_crashed` with `retry_after`); idle sessions are saved to state then reaped |
+| ✅ | Soak | Open 1000 sessions over one run, closing each (`cargo test -p zotaka-daemon --test soak -- --ignored --nocapture`) | No leaked worker processes, memory flat, p95 session worker PSS within budget |
 
 ## Loading and compatibility
 
@@ -107,6 +107,7 @@ Code: repository root
 ## Acceptance checklist
 
 - [x] A static fixture page opens with `zotaka open` and returns a compact snapshot with refs, generation, URL, and title.
+- [x] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable; worker sandbox posture is visible from `/proc`.
 - [ ] A styled fixture page exposes computed style and layout boxes to the snapshot.
 - [ ] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
 - [ ] A fixture using `getBoundingClientRect`, `ResizeObserver`, `IntersectionObserver`, and `rAF` runs without API errors.

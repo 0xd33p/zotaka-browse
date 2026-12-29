@@ -18,7 +18,7 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 ## Repository layout
 
 - **Linux only** (x64 + arm64, Wayland + X11). No Windows/macOS code paths, no GTK/WebKit/Electron runtime.
-- The Rust workspace (`crates/zotaka-*`: protocol, core, js, daemon, cli, app) builds `zotakad`, `zotaka`, and a stub `zotaka-app`; the root `bench` executable and `benches/` directory hold the benchmark launcher, fixtures, pinned-engine download, budgets and recorded results.
+- The Rust workspace (`crates/zotaka-*`: protocol, core, js, daemon, worker, cli, app) builds `zotakad`, `zotaka-worker`, `zotaka`, and a stub `zotaka-app`; the root `bench` executable and `benches/` directory hold the benchmark launcher, fixtures, pinned-engine download, budgets and recorded results.
 - `docs/ARCHITECTURE.md` holds the architecture, protocol contract, performance budgets, roadmap, and domain language. `docs/FEATURES.md` holds the acceptance checklist. `docs/research/` holds the dated research reports the architecture cites.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
 
