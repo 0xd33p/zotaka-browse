@@ -33,5 +33,7 @@ stylo_traits = "0.26.0"
 taffy = { version = "0.17.0", features = ["parse"] }
 tempfile = "3.27.0"
 url = "2.5.9"
+v8 = "158.1.0"
 zotaka-core = { path = "crates/zotaka-core" }
 zotaka-protocol = { path = "crates/zotaka-protocol" }
+zotaka-js = { path = "crates/zotaka-js" }
