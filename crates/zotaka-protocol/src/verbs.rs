@@ -4,6 +4,7 @@ pub const WAIT: &str = "wait";
 pub const OBSERVE: &str = "observe";
 pub const READ: &str = "read";
 pub const FIND: &str = "find";
+pub const SCREENSHOT: &str = "screenshot";
 pub const DAEMON_STOP: &str = "daemon.stop";
 pub const DAEMON_STATUS: &str = "daemon.status";
 pub const SESSION_CLOSE: &str = "session.close";

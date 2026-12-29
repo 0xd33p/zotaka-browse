@@ -1,5 +1,5 @@
 mod format;
-mod roles;
+pub(crate) mod roles;
 mod tree;
 
 pub(crate) use format::format_number;

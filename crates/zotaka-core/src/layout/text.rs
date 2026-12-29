@@ -8,7 +8,7 @@ use parley::{FontContext, FontWeight, LayoutContext, LineHeight, StyleProperty};
 use crate::css::ComputedStyle;
 use crate::css::LineHeight as CssLineHeight;
 
-static FONT_DATA: &[u8] = include_bytes!("../../assets/fonts/DejaVuSans.ttf");
+pub(crate) static FONT_DATA: &[u8] = include_bytes!("../../assets/fonts/DejaVuSans.ttf");
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineBox {
@@ -56,19 +56,12 @@ impl TextEngine {
         }
     }
 
-    pub fn layout(
+    pub(crate) fn layout_glyphs(
         &mut self,
         text: &str,
         style: &ComputedStyle,
         max_width: Option<f32>,
-    ) -> TextLayout {
-        if text.is_empty() {
-            return TextLayout {
-                width: 0.0,
-                height: 0.0,
-                lines: Vec::new(),
-            };
-        }
+    ) -> parley::Layout<[u8; 4]> {
         let mut builder = self
             .layout_cx
             .ranged_builder(&mut self.font_cx, text, 1.0, true);
@@ -92,6 +85,23 @@ impl TextEngine {
         builder.push_default(StyleProperty::LineHeight(line_height));
         let mut layout = builder.build(text);
         layout.break_all_lines(max_width);
+        layout
+    }
+
+    pub fn layout(
+        &mut self,
+        text: &str,
+        style: &ComputedStyle,
+        max_width: Option<f32>,
+    ) -> TextLayout {
+        if text.is_empty() {
+            return TextLayout {
+                width: 0.0,
+                height: 0.0,
+                lines: Vec::new(),
+            };
+        }
+        let layout = self.layout_glyphs(text, style, max_width);
         let lines = layout
             .lines()
             .map(|line| {

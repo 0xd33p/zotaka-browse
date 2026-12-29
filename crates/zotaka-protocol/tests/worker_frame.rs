@@ -48,6 +48,7 @@ fn worker_messages_round_trip_through_frames() {
         WorkerRequest::Read {
             extract: zotaka_protocol::ReadExtract::Markdown,
         },
+        WorkerRequest::Screenshot { annotate: true },
         WorkerRequest::SessionResult {
             request_id: 8,
             reply: zotaka_protocol::SessionReply::Text(Some("sid=1".to_owned())),
@@ -62,7 +63,7 @@ fn worker_messages_round_trip_through_frames() {
     }
     let responses = [
         WorkerResponse::Ready(zotaka_protocol::WorkerReady {
-            protocol_version: 6,
+            protocol_version: 7,
             threads: 3,
             isolate_slots: 1,
             landlock_abi: Some(4),
@@ -133,6 +134,27 @@ fn worker_messages_round_trip_through_frames() {
             title: "Post Script".to_owned(),
             generation: 1,
             content: "# Post Script".to_owned(),
+        },
+        WorkerResponse::Screenshot {
+            url: "http://example.test/".to_owned(),
+            title: "Post Script".to_owned(),
+            generation: 1,
+            width: 1280,
+            height: 800,
+            png: vec![137, 80, 78, 71],
+            annotations: vec![zotaka_protocol::ScreenshotAnnotation {
+                number: 1,
+                reference: "e1".to_owned(),
+                role: "button".to_owned(),
+                name: "Go".to_owned(),
+                bounds: zotaka_protocol::ScreenshotBox {
+                    x: 10.0,
+                    y: 20.0,
+                    width: 80.0,
+                    height: 30.0,
+                },
+            }],
+            next_ref: 1,
         },
         WorkerResponse::Session {
             request_id: 4,

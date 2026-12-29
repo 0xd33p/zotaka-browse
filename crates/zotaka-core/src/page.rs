@@ -169,6 +169,34 @@ impl Page {
         collapsed.contains(&target)
     }
 
+    pub fn screenshot(
+        &mut self,
+        annotate: bool,
+        fetch_image: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>,
+    ) -> Result<crate::RenderOutput, ProtocolError> {
+        self.ensure_render();
+        let Page {
+            url,
+            dom,
+            refs,
+            text_engine,
+            render,
+            ..
+        } = self;
+        let cache = render.as_ref().expect("render cache");
+        let engine = text_engine.get_or_insert_with(TextEngine::new);
+        crate::render::render_page(
+            dom,
+            &cache.styles,
+            &cache.layout,
+            refs,
+            engine,
+            url.as_str(),
+            annotate,
+            fetch_image,
+        )
+    }
+
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
         self.ensure_render();
         let cache = self.render.as_ref().expect("render cache");

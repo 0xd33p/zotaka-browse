@@ -4,7 +4,7 @@ mod tree;
 
 use std::collections::{BTreeMap, HashMap};
 
-pub(crate) use text::{TextEngine, TextLayout};
+pub(crate) use text::{FONT_DATA, TextEngine, TextLayout};
 
 use taffy::AvailableSpace;
 use taffy::geometry::Size;
@@ -23,10 +23,18 @@ pub struct LayoutBox {
     pub height: f32,
 }
 
+#[derive(Clone, Debug)]
+pub struct TextRun {
+    pub style_node: NodeId,
+    pub text: String,
+    pub layout: LayoutBox,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct LayoutMap {
     pub boxes: BTreeMap<NodeId, LayoutBox>,
     pub text: BTreeMap<NodeId, TextLayout>,
+    pub text_runs: Vec<TextRun>,
 }
 
 pub fn compute_layout(dom: &Dom, styles: &StyleMap, engine: &mut TextEngine) -> LayoutMap {
@@ -113,6 +121,11 @@ fn collect_boxes(built: &BuiltTree, styles: &StyleMap, engine: &mut TextEngine) 
         };
         let max_width = (box_.width > 0.0).then_some(box_.width);
         let layout = engine.layout(&leaf.text, style, max_width);
+        map.text_runs.push(TextRun {
+            style_node: leaf.style_node,
+            text: leaf.text.clone(),
+            layout: box_,
+        });
         for node in &leaf.mapped_nodes {
             map.boxes.insert(*node, box_);
             map.text.insert(*node, layout.clone());
