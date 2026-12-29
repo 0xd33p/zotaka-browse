@@ -24,6 +24,10 @@ impl Dom {
         &self.nodes[id.0]
     }
 
+    pub(crate) fn node_ref(&self, id: NodeId) -> &Node {
+        self.node(id)
+    }
+
     pub fn children(&self, id: NodeId) -> Vec<NodeId> {
         self.node(id).children.borrow().clone()
     }
@@ -72,6 +76,26 @@ impl Dom {
         let mut output = String::new();
         self.collect_text(id, &mut output);
         output
+    }
+
+    pub(crate) fn raw_text(&self, id: NodeId) -> String {
+        let mut output = String::new();
+        self.collect_raw_text(id, &mut output);
+        output
+    }
+
+    fn collect_raw_text(&self, id: NodeId, output: &mut String) {
+        match &self.node(id).data {
+            NodeData::Text(text) => output.push_str(&text.borrow()),
+            NodeData::Element { .. } | NodeData::Document | NodeData::Fragment => {
+                for child in self.children(id) {
+                    self.collect_raw_text(child, output);
+                }
+            }
+            NodeData::Doctype { .. }
+            | NodeData::Comment(_)
+            | NodeData::ProcessingInstruction { .. } => {}
+        }
     }
 
     fn collect_text(&self, id: NodeId, output: &mut String) {
