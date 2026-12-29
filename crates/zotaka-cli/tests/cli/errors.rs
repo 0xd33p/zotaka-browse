@@ -56,3 +56,17 @@ fn snapshot_without_session_returns_typed_error() {
     assert_eq!(value["code"], "not_found");
     assert_eq!(value["retryable"], false);
 }
+
+#[test]
+fn cookies_and_storage_without_session_return_typed_error() {
+    let guard = DaemonGuard::new();
+    for command in ["cookies", "storage"] {
+        let output = run_cli(&[command, "--json", "--socket", &guard.socket_arg()]);
+        assert!(!output.status.success(), "{command} unexpectedly succeeded");
+        assert_eq!(output.status.code(), Some(1));
+        let value: Value = serde_json::from_str(&stdout_of(&output)).expect("json");
+        assert_eq!(value["code"], "not_found");
+        assert_eq!(value["retryable"], false);
+        assert!(stderr_of(&output).contains("not_found"));
+    }
+}

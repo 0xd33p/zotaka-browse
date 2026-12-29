@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cross Site Loading</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        const target = "http://localhost:" + location.port + "/samesite-probe";
+        fetch(target)
+          .then(function (response) { return response.json(); })
+          .then(function (data) {
+            const item = document.createElement("p");
+            item.textContent = "cross=" + data.cookie;
+            out.appendChild(item);
+            document.title = "Cross Site";
+          });
+      })();
+    </script>
+  </body>
+</html>

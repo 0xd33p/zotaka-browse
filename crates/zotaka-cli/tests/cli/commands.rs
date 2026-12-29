@@ -74,6 +74,89 @@ fn open_json_prints_structured_snapshot_and_snapshot_is_repeatable() {
 }
 
 #[test]
+fn cookies_and_storage_print_typed_json_and_human_output_for_the_session() {
+    let server = FixtureServer::start();
+    let guard = DaemonGuard::new();
+    let socket = guard.socket_arg();
+    let open = run_cli(&[
+        "open",
+        &server.url("/state.html"),
+        "--json",
+        "--socket",
+        &socket,
+    ]);
+    assert!(open.status.success(), "stderr: {}", stderr_of(&open));
+    let opened: Value = serde_json::from_str(&stdout_of(&open)).expect("open json");
+    let session = opened["session"].as_str().expect("session").to_owned();
+    assert_eq!(opened["title"], "State Reloaded");
+
+    let cookies = run_cli(&["cookies", "--json", "--socket", &socket]);
+    assert!(cookies.status.success(), "stderr: {}", stderr_of(&cookies));
+    let cookies_value: Value = serde_json::from_str(&stdout_of(&cookies)).expect("cookies json");
+    assert_eq!(cookies_value["session"], session);
+    let list = cookies_value["cookies"].as_array().expect("cookie array");
+    assert_eq!(list.len(), 3, "{cookies_value}");
+    let secret = list
+        .iter()
+        .find(|cookie| cookie["name"] == "secret")
+        .expect("secret cookie");
+    assert_eq!(secret["value"], "hidden");
+    assert_eq!(secret["httpOnly"], true);
+    assert_eq!(secret["sameSite"], "lax");
+    let client = list
+        .iter()
+        .find(|cookie| cookie["name"] == "client")
+        .expect("client cookie");
+    assert_eq!(client["value"], "one");
+    assert_eq!(client["domain"], "127.0.0.1");
+    assert_eq!(client["path"], "/");
+    assert_eq!(client["httpOnly"], false);
+    assert_eq!(client["secure"], false);
+    assert_eq!(client["hostOnly"], true);
+    let explicit = run_cli(&[
+        "cookies",
+        "--json",
+        "--session",
+        &session,
+        "--socket",
+        &socket,
+    ]);
+    assert!(
+        explicit.status.success(),
+        "stderr: {}",
+        stderr_of(&explicit)
+    );
+    let explicit_value: Value = serde_json::from_str(&stdout_of(&explicit)).expect("cookies json");
+    assert_eq!(explicit_value, cookies_value);
+
+    let storage = run_cli(&["storage", "--json", "--socket", &socket]);
+    assert!(storage.status.success(), "stderr: {}", stderr_of(&storage));
+    let storage_value: Value = serde_json::from_str(&stdout_of(&storage)).expect("storage json");
+    let origin = server.url("");
+    assert_eq!(storage_value["session"], session);
+    assert_eq!(
+        storage_value["localStorage"][origin.as_str()]["theme"],
+        "dark"
+    );
+    assert_eq!(
+        storage_value["sessionStorage"][origin.as_str()]["reloaded"],
+        "1"
+    );
+
+    let human_cookies = run_cli(&["cookies", "--socket", &socket]);
+    assert!(human_cookies.status.success());
+    let cookie_text = stdout_of(&human_cookies);
+    assert!(cookie_text.contains("client=one"), "{cookie_text}");
+    assert!(cookie_text.contains("secret=hidden"), "{cookie_text}");
+    let human_storage = run_cli(&["storage", "--socket", &socket]);
+    assert!(human_storage.status.success());
+    let storage_text = stdout_of(&human_storage);
+    assert!(storage_text.contains("localStorage:"), "{storage_text}");
+    assert!(storage_text.contains("theme=dark"), "{storage_text}");
+    assert!(storage_text.contains("reloaded=1"), "{storage_text}");
+}
+
+#[test]
 fn daemon_stop_stops_auto_started_daemon() {
     let server = FixtureServer::start();
     let guard = DaemonGuard::new();

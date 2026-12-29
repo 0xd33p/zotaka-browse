@@ -23,6 +23,20 @@ pub fn session_status(daemon: &DaemonProcess, session: &str) -> Value {
     )
 }
 
+pub fn cookies(daemon: &DaemonProcess, session: &str) -> Value {
+    result_value(
+        daemon,
+        Request::new(verbs::COOKIES, Some(session.to_owned()), Value::Null),
+    )
+}
+
+pub fn storage(daemon: &DaemonProcess, session: &str) -> Value {
+    result_value(
+        daemon,
+        Request::new(verbs::STORAGE, Some(session.to_owned()), Value::Null),
+    )
+}
+
 pub fn close_session(daemon: &DaemonProcess, session: &str) -> Response {
     daemon.request(&Request::new(
         verbs::SESSION_CLOSE,

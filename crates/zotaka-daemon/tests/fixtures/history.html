@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>History Loading</title>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        const events = [];
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        function render() {
+          out.innerHTML = "";
+          line("url=" + location.pathname + location.search);
+          line("state=" + JSON.stringify(history.state));
+          line("length=" + history.length);
+          line("events=" + events.join("|"));
+        }
+        window.addEventListener("popstate", function (event) {
+          events.push(
+            "pop:" +
+              (event.state === null ? "null" : event.state.step) +
+              "@" +
+              location.pathname +
+              location.search,
+          );
+          render();
+        });
+        if (history.state === null) {
+          history.pushState({ step: 2 }, "", "/history.html?step=2");
+          history.replaceState({ step: 3 }, "", "/history.html?step=3");
+          render();
+          setTimeout(function () {
+            history.back();
+            setTimeout(function () {
+              events.push(
+                "after-back:" +
+                  location.pathname +
+                  location.search +
+                  ":" +
+                  JSON.stringify(history.state),
+              );
+              history.forward();
+              setTimeout(function () {
+                events.push(
+                  "after-forward:" +
+                    location.pathname +
+                    location.search +
+                    ":" +
+                    JSON.stringify(history.state),
+                );
+                render();
+                document.title = "History Done";
+              }, 0);
+            }, 0);
+          }, 0);
+        } else {
+          render();
+          document.title = "History Reloaded";
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -41,6 +41,16 @@ impl FixtureServer {
     pub fn url(&self, path: &str) -> String {
         format!("http://{}{}", self.address, path)
     }
+
+    #[allow(dead_code)]
+    pub fn host_url(&self, host: &str, path: &str) -> String {
+        format!("http://{}:{}{}", host, self.address.port(), path)
+    }
+
+    #[allow(dead_code)]
+    pub fn localhost_url(&self, path: &str) -> String {
+        self.host_url("localhost", path)
+    }
 }
 
 impl Drop for FixtureServer {
@@ -73,7 +83,8 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         .find(|(name, _)| name == "cookie")
         .map(|(_, value)| value.clone())
         .unwrap_or_default();
-    let path = request_line.split_whitespace().nth(1).unwrap_or("/");
+    let raw_path = request_line.split_whitespace().nth(1).unwrap_or("/");
+    let path = raw_path.split('?').next().unwrap_or("/");
     let response = match respond(path, &cookie, &headers) {
         RouteResponse::Close => return Ok(()),
         RouteResponse::Response(response) => response,
