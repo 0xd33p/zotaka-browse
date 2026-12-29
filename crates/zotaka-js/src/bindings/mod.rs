@@ -3,6 +3,7 @@ use v8::{FunctionCallbackArguments, Value};
 use zotaka_core::dom::NodeId;
 
 mod attrs;
+mod geometry;
 mod nodes;
 mod query;
 
@@ -51,6 +52,15 @@ pub fn install<'s>(
         query::query_selector_all
     );
     register!(scope, native, "console", query::console);
+    register!(scope, native, "layout_box", geometry::layout_box);
+    register!(scope, native, "computed_style", geometry::computed_style);
+    register!(scope, native, "viewport_size", geometry::viewport_size);
+    register!(
+        scope,
+        native,
+        "report_callback_error",
+        geometry::callback_error
+    );
     let attach_key = v8::String::new(scope, "__zotakaAttach").expect("attach key");
     if let Some(value) = global.get(scope, attach_key.into())
         && let Ok(attach) = v8::Local::<v8::Function>::try_from(value)

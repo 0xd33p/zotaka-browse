@@ -2,7 +2,7 @@ use std::sync::atomic::Ordering;
 
 use zotaka_protocol::{PageError, PageErrorKind};
 
-use super::{IsolateState, RunStatus, TimerRun, termination_error};
+use super::{IsolateState, LifecycleRun, RunStatus, TimerRun, termination_error};
 use crate::host::{Host, HostGuard, SIGNAL_NONE, SIGNAL_TIMEOUT};
 
 macro_rules! capture_error {
@@ -112,6 +112,35 @@ impl IsolateState {
             }
             GlobalCall::Error(error) => Err(error),
             GlobalCall::Terminated(signal) => Err(termination_error(signal, 0)),
+        }
+    }
+
+    pub fn flush_lifecycle(&mut self, host: &Host, now: f64) -> LifecycleRun {
+        let guard = HostGuard::enter(host);
+        let result = call_global(
+            &mut self.isolate,
+            &self.context,
+            "__zotakaFlushLifecycle",
+            &[now],
+            host,
+        );
+        drop(guard);
+        match result {
+            GlobalCall::Value(value) => LifecycleRun {
+                progress: value.unwrap_or(0.0) > 0.5,
+                error: None,
+                terminated: None,
+            },
+            GlobalCall::Error(error) => LifecycleRun {
+                progress: false,
+                error: Some(error),
+                terminated: None,
+            },
+            GlobalCall::Terminated(signal) => LifecycleRun {
+                progress: false,
+                error: None,
+                terminated: Some(signal),
+            },
         }
     }
 

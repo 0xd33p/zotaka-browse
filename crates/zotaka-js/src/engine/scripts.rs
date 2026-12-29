@@ -86,8 +86,10 @@ impl PageRuntime {
                 None => (script.inline.clone(), inline_source_name(url, index)),
             };
             self.run_source(&code, &source_name);
+            self.flush_lifecycle();
         }
         self.drain_timers();
+        self.flush_lifecycle();
         let page = self.host.page.borrow();
         Ok(NavigateOutcome {
             url: page.url().to_owned(),
