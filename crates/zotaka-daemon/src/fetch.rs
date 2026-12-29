@@ -1,6 +1,9 @@
+use std::io::{ErrorKind, Read};
+use std::sync::OnceLock;
 use std::time::Duration;
 
-use ureq::ResponseExt;
+use reqwest::blocking::{Client, Response};
+use reqwest::redirect::Policy;
 use url::Url;
 use zotaka_protocol::{ErrorCode, ProtocolError};
 
@@ -20,34 +23,55 @@ pub fn fetch(raw_url: &str) -> Result<FetchedPage, ProtocolError> {
             format!("unsupported URL scheme: {scheme}"),
         ));
     }
-    let response = ureq::get(parsed.as_str())
-        .config()
-        .timeout_global(Some(Duration::from_secs(10)))
-        .build()
-        .call()
-        .map_err(map_ureq_error)?;
-    let final_url = response.get_uri().to_string();
-    let mut response = response;
-    let body = response
-        .body_mut()
-        .read_to_vec()
-        .map_err(|error| fetch_error(format!("failed to read response body: {error}"), true))?;
+    let response = client()?
+        .get(parsed.as_str())
+        .send()
+        .map_err(map_reqwest_error)?;
+    let status = response.status();
+    if !status.is_success() {
+        let code = status.as_u16();
+        let retryable = code >= 500 || matches!(code, 408 | 429);
+        return Err(fetch_error(
+            format!("fetch failed: http status: {code}"),
+            retryable,
+        ));
+    }
+    let final_url = response.url().to_string();
+    let body = read_body(response)?;
     Ok(FetchedPage {
         url: final_url,
         body,
     })
 }
 
-fn map_ureq_error(error: ureq::Error) -> ProtocolError {
-    let retryable = match &error {
-        ureq::Error::StatusCode(status) => *status >= 500 || *status == 429 || *status == 408,
-        ureq::Error::Timeout(_) => true,
-        ureq::Error::Io(_)
-        | ureq::Error::ConnectionFailed
-        | ureq::Error::HostNotFound
-        | ureq::Error::Protocol(_) => true,
-        _ => false,
-    };
+fn client() -> Result<&'static Client, ProtocolError> {
+    static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+    let client = CLIENT.get_or_init(|| {
+        Client::builder()
+            .timeout(Duration::from_secs(10))
+            .redirect(Policy::limited(10))
+            .build()
+            .map_err(|error| error.to_string())
+    });
+    client
+        .as_ref()
+        .map_err(|message| fetch_error(format!("failed to build HTTP client: {message}"), false))
+}
+
+fn read_body(mut response: Response) -> Result<Vec<u8>, ProtocolError> {
+    let mut body = Vec::new();
+    response.read_to_end(&mut body).map_err(|error| {
+        let retryable = matches!(
+            error.kind(),
+            ErrorKind::TimedOut | ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset
+        );
+        fetch_error(format!("failed to read response body: {error}"), retryable)
+    })?;
+    Ok(body)
+}
+
+fn map_reqwest_error(error: reqwest::Error) -> ProtocolError {
+    let retryable = error.is_timeout() || error.is_connect();
     fetch_error(format!("fetch failed: {error}"), retryable)
 }
 
