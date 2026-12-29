@@ -2,11 +2,11 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, `wait`, `observe`, `read`, `find`, and the `console`/`network`/`download` diagnostics work through the protocol and CLI with documented retention limits, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, `wait`, `observe`, `read`, `find`, `screenshot` (with `--annotate` labels mapped to Refs and PNG images fetched only while rasterizing), and the `console`/`network`/`download` diagnostics work through the protocol and CLI with documented retention limits, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
-The product is Zotaka Browse: a Linux-only browser for AI agents. An agent drives a `Session` through the five-verb protocol (`snapshot`, `act`, `wait`, `observe`, `read`) from the `zotaka` CLI or the MCP adapter, while a human watches in the `zotaka-app` window: the action timeline, the rendered page, and which element the agent is clicking or typing into. The own Rust engine parses HTML, cascades CSS, lays out the page, and runs page JavaScript in V8; it paints nothing unless a human is watching.
+The product is Zotaka Browse: a Linux-only browser for AI agents. An agent drives a `Session` through the five-verb protocol (`snapshot`, `act`, `wait`, `observe`, `read`) from the `zotaka` CLI or the MCP adapter, while a human watches in the `zotaka-app` window: the action timeline, the rendered page, and which element the agent is clicking or typing into. The own Rust engine parses HTML, cascades CSS, lays out the page, and runs page JavaScript in V8; it paints nothing unless a screenshot is requested or a human is watching.
 
 ## Snapshot and page model
 
@@ -24,7 +24,9 @@ Code: `zotaka-core`, `zotaka-js`, `zotaka-daemon`
 | ❌ | Shadow DOM and MutationObserver | Open a fixture with a custom element and a MutationObserver-driven counter | Snapshot shows shadow content; observer callback ran once |
 | 🟡 | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented (protocol options exist; CLI flags are not exposed yet) |
 | ✅ | `find` | `zotaka find Save --json` on the find fixture, then `find --role listitem` and `find --role bogus` | Matches include ref, role, name, line, and surrounding context; unknown roles and malformed queries return typed errors |
-| ❌ | Vision fallback | `zotaka screenshot --annotate` on a canvas page | Annotated image with numbered labels mapped to refs; snapshot states the tree is incomplete instead of returning a partial page silently |
+| ✅ | Screenshot rasterizer | `zotaka screenshot --out shot.png` on the styled fixture and the screenshot fixture with an `<img>` | `1280×800` PNG with backgrounds, borders, text, and image pixels on the Snapshot boxes; images fetch only on screenshot; `session.status` `paints` stays 0 through snapshot/act and increments per screenshot |
+| ✅ | Annotated screenshot | `zotaka screenshot --annotate --out shot.png --json` on a fixture with a link, button, and input | Numbered labels sit on the interactive boxes; JSON carries `annotations` `{number, ref, role, name, box}` whose refs match Snapshot refs; non-annotated output returns `annotations: []` |
+| 🟡 | Vision fallback | `zotaka screenshot --annotate` on a canvas page | Annotated image with numbered labels mapped to refs works on the fixture; snapshot does not yet state the tree is incomplete for canvas pages |
 
 ## Actions and waits
 
@@ -88,7 +90,7 @@ Code: `zotaka-cli`, `zotaka-daemon`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| 🟡 | CLI one-shot | `zotaka open`, `snapshot`, `act`, `wait`, `observe`, `read`, `find`, `screenshot`, `console`, `network`, `cookies`, `storage`, `download`, `watch` | Each is one short command against a running daemon; `--json` returns typed errors with `code`, `retryable`, `session`, `generation` (`screenshot` and `watch` are not built yet) |
+| 🟡 | CLI one-shot | `zotaka open`, `snapshot`, `act`, `wait`, `observe`, `read`, `find`, `screenshot`, `console`, `network`, `cookies`, `storage`, `download`, `watch` | Each is one short command against a running daemon; `--json` returns typed errors with `code`, `retryable`, `session`, `generation` (`watch` is not built yet) |
 | ❌ | MCP adapter | Connect an MCP host to the adapter | 4–6 tools (`browser_snapshot`, `browser_act`, `browser_wait`, `browser_read`, `browser_screenshot`), `structuredContent`, per-session header over HTTP, tool selector honoured |
 | ❌ | CDP endpoint | Point Playwright at the endpoint URL | A basic navigate/snapshot/click script runs unmodified; unsupported commands fail with a clear CDP error |
 | ❌ | Protocol errors | Send malformed JSON and an unknown verb | Typed error reply, daemon and worker still alive |
@@ -100,7 +102,7 @@ Code: repository root
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
-| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 52.1 / 57.5 ms and PSS 28.5 / 27.9 MiB near target, static throughput 46.8 / 47.4 pages/s trailing Chrome 58.7 / 69.2, binary size 80.07 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
+| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 79.6 / 51.2 ms and PSS 24.6 / 25.5 MiB (PSS p50 target 20 MB), static throughput 47.3 / 46.6 pages/s trailing Chrome 69.3 / 69.9, binary size 81.53 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
 | ❌ | WPT tracking | Run the WPT subset job | Pass count and failure classes published per commit; trend diff in the report |
 | ❌ | Differential vs Chromium | Run the differential harness on the fixture corpus | DOM text, accessibility tree, and layout boxes compared with pinned Chromium; differences listed |
 | ❌ | Fuzzing and property tests | `cargo fuzz` targets and proptest suite in CI | CSS parser, protocol decoder, and image decoders have fuzz targets; round-trips have property tests |
@@ -112,6 +114,10 @@ Code: repository root
 - [x] A static fixture page opens with `zotaka open` and returns a compact snapshot with refs, generation, URL, and title.
 - [x] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable; worker sandbox posture is visible from `/proc`.
 - [x] A styled fixture page exposes computed style and layout boxes to the snapshot.
+- [x] `screenshot` renders a `1280×800` PNG whose backgrounds, borders, and text pixels sit on the Snapshot boxes.
+- [x] `screenshot --annotate` labels interactive elements with numbered badges on their boxes and returns the number-to-Ref mapping matching Snapshot refs.
+- [x] An `<img>` fixture renders at its layout box; image bytes are fetched only during screenshot and recorded as `kind: "image"` in network diagnostics.
+- [x] Running `snapshot` or `act` alone never paints: session and daemon `paints` counters stay 0 until `screenshot` runs.
 - [x] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
 - [x] Script timers, promises, and microtasks run in order; a busy-loop script is stopped by the watchdog within its deadline with the Page still usable; JS heap cap exhaustion returns a typed page error without crashing the Worker; the isolate loads from the startup snapshot and the bench records page creation time.
 - [x] A fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, and `matchMedia` runs without API errors and reports layout changes after style and DOM mutations.
