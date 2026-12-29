@@ -65,7 +65,7 @@ ENGINE_NAMES = ["chrome-headless-shell", "zotaka"]
 
 ENGINE_CAPABILITIES = {
     "chrome-headless-shell": {"js", "fetch", "css_layout", "forms"},
-    "zotaka": set(),
+    "zotaka": {"css_layout"},
 }
 
 ENGINE_CAPABILITY_NOTES = {
@@ -79,7 +79,7 @@ ENGINE_CAPABILITY_NOTES = {
     "zotaka": {
         "js": False,
         "fetch": False,
-        "css_layout": False,
+        "css_layout": True,
         "forms": False,
         "snapshot": "protocol:snapshot",
     },
