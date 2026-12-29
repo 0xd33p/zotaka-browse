@@ -11,6 +11,7 @@ pub struct Metrics {
     pub cold_starts: AtomicU64,
     pub worker_spawns: AtomicU64,
     pub worker_crashes: AtomicU64,
+    pub paints: AtomicU64,
     warm_start_ms: Mutex<Option<f64>>,
     cold_start_ms: Mutex<Option<f64>>,
     last_spawn_error: Mutex<Option<String>>,
@@ -24,6 +25,7 @@ pub struct MetricsSnapshot {
     pub cold_starts: u64,
     pub worker_spawns: u64,
     pub worker_crashes: u64,
+    pub paints: u64,
     pub warm_start_ms: Option<f64>,
     pub cold_start_ms: Option<f64>,
     pub last_spawn_error: Option<String>,
@@ -52,6 +54,10 @@ impl Metrics {
         *lock(&self.last_spawn_error) = Some(message);
     }
 
+    pub fn record_paint(&self) {
+        self.paints.fetch_add(1, Ordering::SeqCst);
+    }
+
     pub fn snapshot(&self) -> MetricsSnapshot {
         MetricsSnapshot {
             sessions_created: self.sessions_created.load(Ordering::SeqCst),
@@ -60,6 +66,7 @@ impl Metrics {
             cold_starts: self.cold_starts.load(Ordering::SeqCst),
             worker_spawns: self.worker_spawns.load(Ordering::SeqCst),
             worker_crashes: self.worker_crashes.load(Ordering::SeqCst),
+            paints: self.paints.load(Ordering::SeqCst),
             warm_start_ms: *lock(&self.warm_start_ms),
             cold_start_ms: *lock(&self.cold_start_ms),
             last_spawn_error: lock(&self.last_spawn_error).clone(),

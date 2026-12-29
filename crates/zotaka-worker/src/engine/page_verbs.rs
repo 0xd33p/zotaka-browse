@@ -46,6 +46,42 @@ impl WorkerEngine {
         }
     }
 
+    pub(super) fn screenshot(&mut self, annotate: bool, bridge: BridgeCallback) -> WorkerResponse {
+        let command = ActorCommand::Screenshot {
+            page: self.active,
+            annotate,
+        };
+        if !self.send_command(command) {
+            return isolate_unavailable();
+        }
+        match self.wait_event(bridge) {
+            ActorEvent::Screenshotted {
+                result: Ok(outcome),
+            } => WorkerResponse::Screenshot {
+                url: outcome.url,
+                title: outcome.title,
+                generation: outcome.generation,
+                width: outcome.width,
+                height: outcome.height,
+                png: outcome.png,
+                annotations: outcome.annotations,
+                next_ref: outcome.refs_next,
+            },
+            ActorEvent::Screenshotted { result: Err(error) } => WorkerResponse::Error {
+                code: error.code,
+                message: error.message,
+            },
+            ActorEvent::Failed(message) => WorkerResponse::Error {
+                code: ErrorCode::Internal,
+                message,
+            },
+            _ => WorkerResponse::Error {
+                code: ErrorCode::Internal,
+                message: "unexpected isolate response to screenshot".to_owned(),
+            },
+        }
+    }
+
     pub(super) fn read(&mut self, extract: ReadExtract, bridge: BridgeCallback) -> WorkerResponse {
         let command = ActorCommand::Read {
             page: self.active,

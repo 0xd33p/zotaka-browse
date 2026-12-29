@@ -176,6 +176,7 @@ impl WorkerEngine {
                 self.wait_step(&check, &deliveries, bridge)
             }
             WorkerRequest::Read { extract } => self.read(extract, bridge),
+            WorkerRequest::Screenshot { annotate } => self.screenshot(annotate, bridge),
             WorkerRequest::OpenPage => self.open_page(bridge),
             WorkerRequest::Status => WorkerResponse::Status(WorkerStatus {
                 tabs: self.pages as u32,

@@ -3,8 +3,8 @@ use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{
-    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, SessionOp, SessionReply,
-    SnapshotOptions,
+    ConsoleMessage, ErrorCode, PageError, PageErrorKind, ProtocolError, ScreenshotAnnotation,
+    SessionOp, SessionReply, SnapshotOptions,
 };
 
 use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge};
@@ -84,6 +84,17 @@ pub struct ReadOutcome {
     pub title: String,
     pub generation: u64,
     pub content: String,
+}
+
+pub struct ScreenshotOutcome {
+    pub url: String,
+    pub title: String,
+    pub generation: u64,
+    pub width: u32,
+    pub height: u32,
+    pub png: Vec<u8>,
+    pub annotations: Vec<ScreenshotAnnotation>,
+    pub refs_next: u64,
 }
 
 pub struct PageRuntime {
@@ -175,6 +186,48 @@ impl PageRuntime {
             refs_next,
             page_errors: self.host.page_errors(),
             console: self.host.console_messages(),
+        })
+    }
+
+    pub fn screenshot<F>(
+        &mut self,
+        annotate: bool,
+        fetch: &mut F,
+    ) -> Result<ScreenshotOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+    {
+        let mut fetch_image = |url: &str| -> Result<Vec<u8>, String> {
+            match fetch(url, &[], "image", false) {
+                FetchOutcome::Ready(resource) => {
+                    if !(200..300).contains(&resource.status) {
+                        return Err(format!(
+                            "image fetch failed for {url}: http status {}",
+                            resource.status
+                        ));
+                    }
+                    Ok(resource.body)
+                }
+                FetchOutcome::Failed(message) => Err(message),
+                FetchOutcome::Pending(_) => Err("unexpected deferred image fetch".to_owned()),
+            }
+        };
+        let mut page = self.host.page.borrow_mut();
+        let rendered = page.screenshot(annotate, &mut fetch_image)?;
+        let url = page.url().to_owned();
+        let title = page.title();
+        let generation = page.generation();
+        let refs_next = page.refs_next();
+        drop(page);
+        Ok(ScreenshotOutcome {
+            url,
+            title,
+            generation,
+            width: rendered.width,
+            height: rendered.height,
+            png: rendered.png,
+            annotations: rendered.annotations,
+            refs_next,
         })
     }
 

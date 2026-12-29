@@ -123,6 +123,10 @@ impl Daemon {
                 response: self.handle_find(request),
                 shutdown: false,
             },
+            verbs::SCREENSHOT => DispatchOutcome {
+                response: self.handle_screenshot(request),
+                shutdown: false,
+            },
             verbs::CONSOLE => DispatchOutcome {
                 response: self.handle_console(request),
                 shutdown: false,

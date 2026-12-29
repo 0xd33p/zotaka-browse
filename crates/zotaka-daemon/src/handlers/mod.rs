@@ -5,6 +5,7 @@ mod find;
 mod observe;
 mod page_errors;
 mod read;
+mod screenshot;
 mod session;
 mod session_queries;
 mod wait;

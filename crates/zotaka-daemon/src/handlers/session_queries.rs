@@ -55,6 +55,7 @@ impl Daemon {
             },
             "disk_bytes": session.disk_bytes,
             "disk_max_bytes": self.config.disk_max_bytes,
+            "paints": session.paints,
             "idle_ms": session.last_activity.elapsed().as_millis() as u64,
             "idle_timeout_ms": self.config.idle_timeout_ms(),
             "cgroup": cgroup,
