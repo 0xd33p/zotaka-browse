@@ -23,7 +23,7 @@ Zotaka Browse is a Linux-only browser for AI agents with its own Rust engine, a 
 
 ## 1. Project Structure
 
-The repository is docs-only until Phase 0; this is the layout the workspace lands in. Numbers in parentheses are the milestone that creates each piece ([Roadmap](#9-roadmap--budgets)).
+This is the workspace layout. Numbers in parentheses name the milestone that creates each piece ([Roadmap](#9-roadmap--budgets)).
 
 ```text
 .
@@ -40,7 +40,7 @@ The repository is docs-only until Phase 0; this is the layout the workspace land
 │   ├── FEATURES.md               # Acceptance checklist
 │   ├── agents/                   # Workflow instructions for agents
 │   └── research/                 # Dated research reports with sources
-├── .github/workflows/            # Commitlint CI; Rust/bench CI from M1
+├── .github/workflows/            # Commitlint and Rust CI; bench CI from M1
 ├── AGENTS.md
 ├── commitlint.config.ts, lefthook.yml, package.json, bun.lock
 └── rust-toolchain.toml, rustfmt.toml
@@ -132,7 +132,7 @@ The primary surface. CLI and MCP are thin clients; every verb is one JSON messag
 - **Desktop entry**: `.desktop` file and icon whose basename equals the app's `app_id`; launches `zotaka-app`.
 - **Runtime dependencies** (Debian names): `libwayland-client0`, `libxkbcommon0`; X11: `libx11-6`, `libxkbcommon-x11-0`, `libxcursor1`, `libxrandr2`, `libxi6`; wgpu: `libvulkan1` plus Mesa ICD (llvmpipe/lavapipe when no GPU); `fonts-noto-cjk` as Recommends. No CPU-only renderer exists in eframe, so software rendering needs Mesa.
 - **Flatpak later**: `--socket=wayland --socket=fallback-x11 --share=ipc --device=dri`, `--filesystem=xdg-run/zotaka` for the daemon socket, `--talk-name=org.a11y.Bus` for screen readers; a sandboxed app cannot spawn the host daemon.
-- **Toolchain**: `rust-toolchain.toml` pins stable with `clippy` and `rustfmt`; edition 2024. Rust checks (`cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`) run in that order in CI once the workspace lands.
+- **Toolchain**: `rust-toolchain.toml` pins stable with `clippy` and `rustfmt`; edition 2024. Rust checks (`cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`) run in that order in `.github/workflows/rust.yml`.
 - **Configuration**: daemon socket path and quotas come from flags and environment variables; an example file lands with the daemon.
 
 ## 7. Security Considerations
@@ -149,7 +149,7 @@ The primary surface. CLI and MCP are thin clients; every verb is one JSON messag
 
 ### Checks
 
-Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lefthook` locally and `.github/workflows/commitlint.yml` in CI. Rust checks are added to AGENTS.md and CI in Phase 0.
+Root: `bun install`, `bunx lefthook install`; commit messages are linted by `lefthook` locally and `.github/workflows/commitlint.yml` in CI. Rust checks (`cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`) run in `.github/workflows/rust.yml`.
 
 ### Benchmarking
 

@@ -18,7 +18,7 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 ## Repository layout
 
 - **Linux only** (x64 + arm64, Wayland + X11). No Windows/macOS code paths, no GTK/WebKit/Electron runtime.
-- The Rust workspace (`crates/zotaka-*`: protocol, core, js, layout, daemon, cli, app) and `bench/` arrive with Phase 0; today the tree holds `docs/` only.
+- The Rust workspace (`crates/zotaka-*`: protocol, core, js, daemon, cli, app) builds `zotakad`, `zotaka`, and a stub `zotaka-app`; `bench/` is not built yet.
 - `docs/ARCHITECTURE.md` holds the architecture, protocol contract, performance budgets, roadmap, and domain language. `docs/FEATURES.md` holds the acceptance checklist. `docs/research/` holds the dated research reports the architecture cites.
 - Root `package.json`, `bun.lock`, `lefthook.yml`, and `commitlint.config.ts` hold commit-message tooling.
 
@@ -52,7 +52,15 @@ bun install
 bunx lefthook install
 ```
 
-`lefthook` runs `commitlint --edit` on every commit message; CI runs `commitlint` over the full range in `.github/workflows/commitlint.yml`. Rust checks (`cargo fmt`, `cargo clippy`, `cargo test`) are added here when the workspace lands in Phase 0. Do not bypass `rust-toolchain.toml`.
+`lefthook` runs `commitlint --edit` on every commit message; CI runs `commitlint` over the full range in `.github/workflows/commitlint.yml`. Rust checks run in this order locally and in `.github/workflows/rust.yml`:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
+```
+
+Do not bypass `rust-toolchain.toml`.
 
 ## GitHub workflow
 
