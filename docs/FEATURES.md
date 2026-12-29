@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the tree is documentation only, no crate exists yet, so every row is ❌. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds and `zotaka open` returns a static Snapshot; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -14,7 +14,7 @@ Code: `zotaka-core`, `zotaka-js`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| ❌ | Static page snapshot | `zotaka open http://localhost:PORT/fixture.html`, then `zotaka snapshot` | Compact text tree of the accessibility tree with refs, URL, title, and a generation; no JS needed |
+| ✅ | Static page snapshot | `zotaka open http://localhost:PORT/fixture.html`, then `zotaka snapshot` | Compact text tree of the accessibility tree with refs, URL, title, and a generation; no JS needed |
 | ❌ | Styled page layout in snapshot | Open a styled fixture, take a snapshot | Computed style and layout boxes are visible to the snapshot; `getComputedStyle` values match the cascade |
 | ❌ | JS-mutated DOM | Open a fixture whose inline script rewrites the body and sets the title | Snapshot reflects the post-script DOM and title |
 | ❌ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame` | Each fires with real geometry; no `ResizeObserver is not defined`-class failure |
@@ -106,7 +106,7 @@ Code: repository root
 
 ## Acceptance checklist
 
-- [ ] A static fixture page opens with `zotaka open` and returns a compact snapshot with refs, generation, URL, and title.
+- [x] A static fixture page opens with `zotaka open` and returns a compact snapshot with refs, generation, URL, and title.
 - [ ] A styled fixture page exposes computed style and layout boxes to the snapshot.
 - [ ] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
 - [ ] A fixture using `getBoundingClientRect`, `ResizeObserver`, `IntersectionObserver`, and `rAF` runs without API errors.

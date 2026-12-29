@@ -20,8 +20,8 @@ Single-context repo:
 │   ├── FEATURES.md
 │   ├── research/
 │   └── adr/                  ← only when a decision qualifies for an ADR
-├── crates/                   ← Phase 0 onward
-└── bench/                    ← Phase 0 onward
+├── crates/                   ← Rust workspace
+└── bench/                    ← not built yet
 ```
 
 ## `docs/ARCHITECTURE.md` stays lean
