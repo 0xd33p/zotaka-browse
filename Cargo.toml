@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/zotaka-protocol",
+    "crates/zotaka-core",
+    "crates/zotaka-js",
+    "crates/zotaka-daemon",
+    "crates/zotaka-cli",
+    "crates/zotaka-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/0xd33p/zotaka-browse"
+
+[workspace.dependencies]
+elsa = "1.11.2"
+html5ever = "0.40.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+ureq = { version = "3.6.1", default-features = false, features = ["rustls"] }
+url = "2.5.9"
+zotaka-core = { path = "crates/zotaka-core" }
+zotaka-protocol = { path = "crates/zotaka-protocol" }
