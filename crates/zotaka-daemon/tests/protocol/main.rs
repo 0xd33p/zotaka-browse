@@ -1,8 +1,11 @@
 mod crash;
 mod errors;
+mod fetch;
 mod js;
 mod layout;
 mod lifecycle;
+mod module_errors;
+mod modules;
 mod quotas;
 mod sandbox;
 mod snapshot;
