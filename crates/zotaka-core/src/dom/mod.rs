@@ -1,3 +1,5 @@
+use std::cell::Cell;
+
 mod arena;
 mod mutate;
 mod node;
@@ -14,7 +16,7 @@ pub use scripts::ScriptElement;
 pub struct Dom {
     nodes: Vec<Node>,
     document: NodeId,
-    revision: u64,
+    revision: Cell<u64>,
 }
 
 impl Dom {
@@ -22,7 +24,7 @@ impl Dom {
         Self {
             nodes,
             document,
-            revision: 0,
+            revision: Cell::new(0),
         }
     }
 
@@ -31,11 +33,11 @@ impl Dom {
     }
 
     pub(crate) fn revision(&self) -> u64 {
-        self.revision
+        self.revision.get()
     }
 
-    pub(crate) fn touch(&mut self) {
-        self.revision = self.revision.wrapping_add(1);
+    pub(crate) fn touch(&self) {
+        self.revision.set(self.revision.get().wrapping_add(1));
     }
 
     pub(crate) fn node(&self, id: NodeId) -> &Node {

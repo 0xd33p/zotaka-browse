@@ -8,9 +8,6 @@ use crate::watchdog::WatchdogToken;
 impl PageRuntime {
     pub(super) fn flush_lifecycle(&mut self) {
         for _ in 0..MAX_LIFECYCLE_PASSES {
-            if self.isolate.is_none() {
-                return;
-            }
             let now = self.host.now_ms();
             let signal = Arc::clone(&self.host.signal);
             signal.store(SIGNAL_NONE, Ordering::SeqCst);

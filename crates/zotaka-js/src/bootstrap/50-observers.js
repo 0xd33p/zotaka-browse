@@ -97,7 +97,7 @@
   const intersectionObservers = new Set();
 
   function viewportRect() {
-    const size = native.viewport_size();
+    const size = viewport();
     return rectOf(0, 0, size[0], size[1]);
   }
 
@@ -157,9 +157,6 @@
     disconnect() {
       this.__targets.clear();
       intersectionObservers.delete(this);
-    }
-    takeRecords() {
-      return [];
     }
   }
 

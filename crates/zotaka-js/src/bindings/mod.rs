@@ -3,6 +3,7 @@ use v8::{FunctionCallbackArguments, Value};
 use zotaka_core::dom::NodeId;
 
 mod attrs;
+mod errors;
 mod geometry;
 mod nodes;
 mod query;
@@ -59,7 +60,7 @@ pub fn install<'s>(
         scope,
         native,
         "report_callback_error",
-        geometry::callback_error
+        errors::callback_error
     );
     let attach_key = v8::String::new(scope, "__zotakaAttach").expect("attach key");
     if let Some(value) = global.get(scope, attach_key.into())
