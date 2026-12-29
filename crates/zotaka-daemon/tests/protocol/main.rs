@@ -4,5 +4,6 @@ mod lifecycle;
 mod quotas;
 mod sandbox;
 mod snapshot;
+mod styled;
 mod support;
 mod workers;

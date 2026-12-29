@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Cascade Fixture</title>
+    <style>
+      :root { --accent: #aa00ff; --pad: 8px; }
+      body { margin: 0; font-family: "DejaVu Sans", sans-serif; font-size: 16px; color: #111111; }
+      p { margin: 0; }
+      .note { color: #222222; }
+      #lead { color: #333333; }
+      .note.first { color: #444444; }
+      #important { color: #00ff00 !important; }
+      .order-a { color: #555555; }
+      .order-b { color: #666666; }
+      .fallback { color: var(--missing, #00aa00); }
+      section.inherit { color: #123456; font-size: 18px; margin: 0; }
+      section.inherit p { margin: 0; }
+      #custom {
+        width: 100px;
+        height: 20px;
+        padding-left: var(--pad);
+        color: var(--accent);
+        margin: 0;
+      }
+      section.flex { display: flex; width: 300px; height: 50px; gap: 10px; margin: 0; }
+      section.flex p { margin: 0; height: 50px; }
+      .flex-a { width: 100px; }
+      .flex-b { flex: 1; }
+      section.grid { display: grid; width: 300px; grid-template-columns: 100px 1fr; gap: 10px; margin: 0; }
+      section.grid p { margin: 0; height: 30px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p id="lead" class="note first">Lead</p>
+      <p id="inline" class="note" style="color: #ff00ff">Inline</p>
+      <p id="important" class="note" style="color: #111111">Important</p>
+      <p id="order" class="order-a order-b">Order</p>
+      <p id="fallback" class="fallback">Fallback</p>
+      <section class="inherit" aria-label="Inherit">
+        <p id="inherited">Inherited</p>
+      </section>
+      <p id="custom">Custom</p>
+      <section class="flex" aria-label="Flex">
+        <p class="flex-a">A</p>
+        <p class="flex-b">B</p>
+      </section>
+      <section class="grid" aria-label="Grid">
+        <p class="grid-a">GA</p>
+        <p class="grid-b">GB</p>
+      </section>
+    </main>
+  </body>
+</html>
