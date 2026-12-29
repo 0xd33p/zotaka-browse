@@ -7,6 +7,13 @@ use std::thread::{self, JoinHandle};
 const FIXTURE_HTML: &str = include_str!("../fixtures/fixture.html");
 const STYLED_HTML: &str = include_str!("../fixtures/styled.html");
 const CASCADE_HTML: &str = include_str!("../fixtures/cascade.html");
+const JS_REWRITE_HTML: &str = include_str!("../fixtures/js-rewrite.html");
+const JS_ORDER_HTML: &str = include_str!("../fixtures/js-order.html");
+const JS_ERROR_HTML: &str = include_str!("../fixtures/js-error.html");
+const JS_EXTERNAL_HTML: &str = include_str!("../fixtures/js-external.html");
+const EXTERNAL_SCRIPT_JS: &str = include_str!("../fixtures/external-script.js");
+const JS_BUSY_HTML: &str = include_str!("../fixtures/js-busy.html");
+const JS_HEAP_HTML: &str = include_str!("../fixtures/js-heap.html");
 const HUGE_BYTES: usize = 24 * 1024 * 1024;
 
 pub struct FixtureServer {
@@ -87,6 +94,41 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
             "200 OK",
             "text/html; charset=utf-8",
             CASCADE_HTML.as_bytes().to_vec(),
+        ),
+        "/js-rewrite.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_REWRITE_HTML.as_bytes().to_vec(),
+        ),
+        "/js-order.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_ORDER_HTML.as_bytes().to_vec(),
+        ),
+        "/js-error.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_ERROR_HTML.as_bytes().to_vec(),
+        ),
+        "/js-external.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_EXTERNAL_HTML.as_bytes().to_vec(),
+        ),
+        "/external-script.js" => (
+            "200 OK",
+            "text/javascript; charset=utf-8",
+            EXTERNAL_SCRIPT_JS.as_bytes().to_vec(),
+        ),
+        "/js-busy.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_BUSY_HTML.as_bytes().to_vec(),
+        ),
+        "/js-heap.html" => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            JS_HEAP_HTML.as_bytes().to_vec(),
         ),
         "/set-cookie" => {
             extra_headers.push_str("Set-Cookie: sid=alpha; Path=/\r\n");

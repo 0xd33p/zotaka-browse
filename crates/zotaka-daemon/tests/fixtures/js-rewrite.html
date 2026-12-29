@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Before Script</title>
+  </head>
+  <body>
+    <main id="root">
+      <p>Replaced</p>
+    </main>
+    <script>
+      document.title = "After Script";
+      const root = document.getElementById("root");
+      root.innerHTML = "<h1>Rewritten body</h1><p id=\"status\">Script ran</p>";
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = "Appended by script";
+      document.body.appendChild(note);
+    </script>
+  </body>
+</html>

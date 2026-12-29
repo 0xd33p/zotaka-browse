@@ -49,7 +49,7 @@ fn kill_9_worker_yields_typed_retryable_error_and_retry_succeeds() {
     let new_pid = recovered["worker_pid"].as_i64().expect("new pid") as i32;
     assert_ne!(new_pid, old_pid);
     assert!(process_alive(new_pid));
-    assert_eq!(recovered["proc"]["threads"], 1);
+    assert_eq!(recovered["proc"]["threads"], 3);
     assert_eq!(recovered["proc"]["seccomp_mode"], 2);
     assert_eq!(recovered["cookies"], Value::Object(Default::default()));
     let retried: ActResult = navigate(&daemon, Some(&opened.session), &server.url("/fixture.html"))
@@ -90,7 +90,7 @@ fn cgroup_oom_yields_typed_error_with_retry_and_no_leak() {
     );
     assert_eq!(
         fs::read_to_string(Path::new(&old_cgroup).join("pids.max")).expect("pids.max"),
-        "1\n"
+        "4\n"
     );
     let failure = navigate(&daemon, Some(&opened.session), &server.url("/huge"));
     let error = error_of(failure);

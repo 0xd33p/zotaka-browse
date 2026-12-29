@@ -27,11 +27,15 @@ fn sandbox_posture_is_visible_from_proc_and_worker_probes_are_denied() {
     let session = session_status(&daemon, &opened.session);
     let pid = session["worker_pid"].as_i64().expect("worker pid") as i32;
     let proc = &session["proc"];
-    assert_eq!(proc["threads"], 1);
+    assert_eq!(proc["threads"], 3);
     assert_eq!(proc["ppid"], daemon.pid());
     assert_eq!(proc["seccomp_mode"], 2);
     assert_eq!(proc["no_new_privs"], 1);
-    assert_eq!(session["worker"]["threads"], 1);
+    assert_eq!(session["worker"]["threads"], 3);
+    assert_eq!(session["worker"]["js_snapshot_loaded"], true);
+    assert!(session["worker"]["js_snapshot_bytes"].as_u64().unwrap_or(0) > 0);
+    assert!(session["worker"]["page_create_us"].as_u64().unwrap_or(0) > 0);
+    assert!(session["page_create_ms"].as_f64().unwrap_or(0.0) > 0.0);
     assert_eq!(session["worker"]["isolate_slots"], 1);
     assert_eq!(session["worker"]["seccomp_mode"], 2);
     assert_eq!(session["worker"]["fork_denied"].as_bool(), Some(true));
@@ -96,8 +100,8 @@ fn daemon_returns_typed_error_on_malformed_worker_frame_mid_request() {
     let dir = tempdir().expect("tempdir");
     let mut ready_bytes = Vec::new();
     let ready = WorkerResponse::Ready(WorkerReady {
-        protocol_version: 1,
-        threads: 1,
+        protocol_version: 2,
+        threads: 3,
         isolate_slots: 1,
         landlock_abi: Some(8),
         landlock_open_denied: true,
@@ -105,6 +109,9 @@ fn daemon_returns_typed_error_on_malformed_worker_frame_mid_request() {
         fork_denied: true,
         socket_denied: true,
         exec_denied: true,
+        js_snapshot_bytes: 452016,
+        js_snapshot_loaded: true,
+        page_create_us: 2300,
     });
     write_frame(&mut ready_bytes, &ready).expect("encode ready frame");
     let ready_path = dir.path().join("ready.bin");
