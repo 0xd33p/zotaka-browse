@@ -10,7 +10,7 @@ pub const DEFAULT_PIDS_MAX: u32 = 4;
 pub const DEFAULT_RETRY_AFTER_SECONDS: u64 = 1;
 pub const DEFAULT_SCRIPT_TIMEOUT_MS: u32 = 1000;
 pub const DEFAULT_JS_HEAP_MAX_BYTES: u64 = 64 * 1024 * 1024;
-pub const DEFAULT_SETTLE_QUIET_MS: u64 = 100;
+pub const DEFAULT_SETTLE_QUIET_MS: u64 = 25;
 pub const DEFAULT_SETTLE_TIMEOUT_MS: u64 = 5000;
 
 #[derive(Debug, Clone)]
