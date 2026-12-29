@@ -1,4 +1,6 @@
+mod bridge;
 pub mod delta;
+mod reap;
 mod worker_ops;
 
 use std::collections::HashMap;
