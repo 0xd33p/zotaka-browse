@@ -22,7 +22,8 @@ Code: `zotaka-core`, `zotaka-js`, `zotaka-daemon`
 | ✅ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, `matchMedia` | Each fires with real geometry; layout re-computes after style and DOM mutations; no `ResizeObserver is not defined`-class failure |
 | ✅ | ES modules and fetch | Open a fixture SPA that imports a module, fetches JSON, and renders a list; exercise import maps, `import()` and `AbortController` against fixtures | The list appears in the snapshot; module and fetch errors surface as typed page errors (`syntax_error`, `unsupported`, `network`, `exception`); an aborted fetch rejects with the abort reason |
 | ❌ | Shadow DOM and MutationObserver | Open a fixture with a custom element and a MutationObserver-driven counter | Snapshot shows shadow content; observer callback ran once |
-| 🟡 | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented; `find` returns matching nodes with context (protocol/CLI `find` built; snapshot option flags are not exposed in the CLI yet) |
+| 🟡 | Snapshot compaction | Snapshot a 600-row table page with defaults, then with `--interactive --visible`, then `--depth 3` | Default never dumps the whole tree; options cut the output as documented (protocol options exist; CLI flags are not exposed yet) |
+| ✅ | `find` | `zotaka find Save --json` on the find fixture, then `find --role listitem` and `find --role bogus` | Matches include ref, role, name, line, and surrounding context; unknown roles and malformed queries return typed errors |
 | ❌ | Vision fallback | `zotaka screenshot --annotate` on a canvas page | Annotated image with numbered labels mapped to refs; snapshot states the tree is incomplete instead of returning a partial page silently |
 
 ## Actions and waits
