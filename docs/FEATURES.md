@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with timers, typed page errors, a watchdog, and a heap cap, the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -10,13 +10,15 @@ The product is Zotaka Browse: a Linux-only browser for AI agents. An agent drive
 
 ## Snapshot and page model
 
-Code: `zotaka-core`, `zotaka-js`
+Code: `zotaka-core`, `zotaka-js`, `zotaka-daemon`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Static page snapshot | `zotaka open http://localhost:PORT/fixture.html`, then `zotaka snapshot` | Compact text tree of the accessibility tree with refs, URL, title, and a generation; no JS needed |
 | 🟡 | Styled page layout in snapshot | Open a styled fixture, take a snapshot | Snapshot shows computed color, font size, display, and layout boxes resolved from the cascade; `getComputedStyle` waits for layout APIs |
-| ❌ | JS-mutated DOM | Open a fixture whose inline script rewrites the body and sets the title | Snapshot reflects the post-script DOM and title |
+| ✅ | JS-mutated DOM | Open a fixture whose inline script rewrites the body and sets the title | Snapshot reflects the post-script DOM and title; inline and external `<script src>` run, with external scripts fetched through the daemon broker |
+| ✅ | Script timers, promises, and typed page errors | Open a fixture with `setTimeout`, a promise, `queueMicrotask`, and a throwing script | Microtasks run before timers in order; script errors appear as typed `pageErrors` JSON (`kind`, `message`, `source`, `line`, `column`) |
+| ✅ | JS watchdog and heap cap | Open a busy-loop fixture and an allocating fixture with `--script-timeout-ms` and `--js-heap-max-bytes` | Busy loop stops within the deadline with a typed `timeout` page error; heap exhaustion returns a typed `heap_limit` page error; the Worker stays alive (same PID, no worker crash) and the Page stays usable |
 | ❌ | Layout APIs for scripts | Run a fixture using `getBoundingClientRect`, `getComputedStyle`, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame` | Each fires with real geometry; no `ResizeObserver is not defined`-class failure |
 | ❌ | ES modules and fetch | Open a fixture SPA that imports a module, fetches JSON, and renders a list | The list appears in the snapshot; module and fetch errors surface as page errors |
 | ❌ | Shadow DOM and MutationObserver | Open a fixture with a custom element and a MutationObserver-driven counter | Snapshot shows shadow content; observer callback ran once |
@@ -44,7 +46,7 @@ Code: `zotaka-daemon`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
-| 🟡 | One worker per session | Open two sessions in parallel and inspect processes | Two worker processes, each one thread, each with its own cookie jar and one isolate slot per Page; the V8 isolate itself lands with the JS engine ticket |
+| ✅ | One worker per session | Open two sessions in parallel and inspect processes | Two worker processes, each three threads (IPC, isolate, watchdog), each with its own cookie jar and one V8 isolate per Page created from the embedded startup snapshot |
 | ✅ | Warm spare | Start the daemon, open a session, time the first snapshot | A pre-spawned worker absorbs the session; `daemon.status` reports warm and cold starts separately |
 | ✅ | Sandbox | Inspect a worker under `cat /proc/PID/status` and `session.status` | Worker runs under user/PID/network namespaces + Landlock + seccomp-bpf (or records Landlock+seccomp degradation where namespaces are unavailable); file open outside its empty allowlist and file/socket/exec syscalls are denied; spawning happens only in the daemon |
 | ✅ | Crash isolation | `kill -9` a worker mid-session | Daemon stays up; the session returns a typed retryable `worker_crashed` error; one retry respawns and succeeds |
@@ -97,7 +99,7 @@ Code: repository root
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
-| ❌ | Performance budgets | Run the bench suite on a pinned host | Meets the targets in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets) or the shortfall is published |
+| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): cold start and PSS near target, binary size 79.08 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
 | ❌ | WPT tracking | Run the WPT subset job | Pass count and failure classes published per commit; trend diff in the report |
 | ❌ | Differential vs Chromium | Run the differential harness on the fixture corpus | DOM text, accessibility tree, and layout boxes compared with pinned Chromium; differences listed |
 | ❌ | Fuzzing and property tests | `cargo fuzz` targets and proptest suite in CI | CSS parser, protocol decoder, and image decoders have fuzz targets; round-trips have property tests |
@@ -109,7 +111,8 @@ Code: repository root
 - [x] A static fixture page opens with `zotaka open` and returns a compact snapshot with refs, generation, URL, and title.
 - [x] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable; worker sandbox posture is visible from `/proc`.
 - [x] A styled fixture page exposes computed style and layout boxes to the snapshot.
-- [ ] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
+- [x] A JS page mutates the DOM; the snapshot shows the result; a page error surfaces as typed JSON.
+- [x] Script timers, promises, and microtasks run in order; a busy-loop script is stopped by the watchdog within its deadline with the Page still usable; JS heap cap exhaustion returns a typed page error without crashing the Worker; the isolate loads from the startup snapshot and the bench records page creation time.
 - [ ] A fixture using `getBoundingClientRect`, `ResizeObserver`, `IntersectionObserver`, and `rAF` runs without API errors.
 - [ ] A fetch-driven SPA fixture renders its list; ESM imports resolve.
 - [ ] Refs from an earlier generation fail with `stale_ref`; a fresh snapshot's refs act correctly.
