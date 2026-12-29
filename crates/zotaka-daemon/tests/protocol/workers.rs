@@ -10,7 +10,7 @@ use crate::support::{
 };
 
 #[test]
-fn two_sessions_run_in_two_workers_with_one_thread_and_separate_cookie_jars() {
+fn two_sessions_run_in_two_workers_with_three_threads_and_separate_cookie_jars() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let first = open(&daemon, &server.url("/set-cookie"));
@@ -26,16 +26,16 @@ fn two_sessions_run_in_two_workers_with_one_thread_and_separate_cookie_jars() {
         .expect("second worker pid") as i32;
     assert_ne!(first_pid, second_pid);
     for (pid, status) in [(first_pid, &first_status), (second_pid, &second_status)] {
-        assert_eq!(status["proc"]["threads"], 1);
+        assert_eq!(status["proc"]["threads"], 3);
         assert_eq!(status["proc"]["seccomp_mode"], 2);
         assert_eq!(status["proc"]["no_new_privs"], 1);
-        assert_eq!(status["worker"]["threads"], 1);
+        assert_eq!(status["worker"]["threads"], 3);
         assert_eq!(status["worker"]["isolate_slots"], 1);
         assert_eq!(
             std::fs::read_dir(format!("/proc/{pid}/task"))
                 .expect("task dir")
                 .count(),
-            1
+            3
         );
         assert_eq!(status_field(pid, "Seccomp").as_deref(), Some("2"));
         assert_eq!(status_field(pid, "NoNewPrivs").as_deref(), Some("1"));

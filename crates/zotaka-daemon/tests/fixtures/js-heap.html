@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Heap Fixture</title>
+  </head>
+  <body>
+    <h1>Heap page survives</h1>
+    <script>
+      const chunks = [];
+      while (true) {
+        const block = new Array(2048).fill(1);
+        chunks.push(block);
+      }
+    </script>
+  </body>
+</html>

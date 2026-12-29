@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Order Fixture</title>
+  </head>
+  <body>
+    <h1>Order</h1>
+    <p id="order">pending</p>
+    <script>
+      const log = [];
+      setTimeout(function () {
+        log.push("timeout");
+        document.getElementById("order").textContent = log.join(",");
+      }, 0);
+      Promise.resolve().then(function () {
+        log.push("promise");
+      });
+      queueMicrotask(function () {
+        log.push("microtask");
+      });
+      log.push("sync");
+      console.log("sync-log");
+    </script>
+  </body>
+</html>
