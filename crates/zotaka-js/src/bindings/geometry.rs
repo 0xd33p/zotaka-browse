@@ -1,9 +1,8 @@
 use v8::{FunctionCallbackArguments, ReturnValue, Value};
 
-use super::{handle_arg, string_arg};
+use super::handle_arg;
 use crate::host::with_host;
 use zotaka_core::{VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
-use zotaka_protocol::{PageError, PageErrorKind};
 
 pub(super) fn layout_box(
     scope: &mut v8::PinScope,
@@ -75,13 +74,4 @@ pub(super) fn viewport_size(
     array.set_index(scope, 0, width.into());
     array.set_index(scope, 1, height.into());
     rv.set(array.into());
-}
-
-pub(super) fn callback_error(
-    scope: &mut v8::PinScope,
-    args: FunctionCallbackArguments,
-    _rv: ReturnValue<Value>,
-) {
-    let message = string_arg(scope, &args, 0);
-    with_host(|host| host.record_error(PageError::new(PageErrorKind::Exception, message)));
 }

@@ -1,46 +1,9 @@
-use std::sync::Arc;
+use zotaka_js::ScriptSettings;
+use zotaka_protocol::SnapshotOptions;
 
-use zotaka_core::Page;
-use zotaka_js::{NoWatchdog, PageRuntime, ScriptSettings, init_v8};
-use zotaka_protocol::{PageErrorKind, SnapshotOptions};
+use crate::support::{paragraph_line, paragraph_text, runtime_with};
 
-const URL: &str = "http://127.0.0.1:9/page.html";
-const LAYOUT: &str = include_str!("../../zotaka-daemon/tests/fixtures/layout.html");
-const LAYOUT_ERRORS: &str = include_str!("../../zotaka-daemon/tests/fixtures/layout-errors.html");
-const LAYOUT_HEAP: &str = include_str!("../../zotaka-daemon/tests/fixtures/layout-heap.html");
-
-fn no_fetch(_: &str) -> Result<zotaka_js::FetchedResource, String> {
-    Err("no fetch in test".to_owned())
-}
-
-fn runtime_with(html: &str, settings: ScriptSettings) -> PageRuntime {
-    init_v8();
-    let mut runtime = PageRuntime::new(Page::new(), Arc::new(NoWatchdog));
-    runtime.prepare().expect("isolate");
-    runtime
-        .load_and_run(URL, html.as_bytes(), settings, &mut no_fetch)
-        .expect("navigate");
-    runtime
-}
-
-fn paragraph_line<'a>(snapshot: &'a str, name: &str) -> &'a str {
-    let needle = format!("paragraph \"{name}\"");
-    snapshot
-        .lines()
-        .find(|line| line.contains(&needle))
-        .unwrap_or_else(|| panic!("missing {needle} in:\n{snapshot}"))
-}
-
-fn paragraph_text<'a>(snapshot: &'a str, prefix: &str) -> &'a str {
-    let line = snapshot
-        .lines()
-        .find(|line| line.contains(prefix))
-        .unwrap_or_else(|| panic!("missing line containing {prefix} in:\n{snapshot}"));
-    let start = line.find("\"").expect("quote") + 1;
-    let rest = &line[start..];
-    let end = rest.find('"').expect("closing quote");
-    &rest[..end]
-}
+const LAYOUT: &str = include_str!("../../../zotaka-daemon/tests/fixtures/layout.html");
 
 #[test]
 fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
@@ -101,86 +64,6 @@ fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
     );
     assert!(shift_line.contains("100x20]"), "{shift_line}");
     assert!(snapshot.text.contains("title: Layout APIs Fixture"));
-}
-
-#[test]
-fn observer_and_raf_callback_exceptions_are_typed_page_errors() {
-    let mut runtime = runtime_with(LAYOUT_ERRORS, ScriptSettings::default());
-    let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
-        .expect("snapshot");
-    assert_eq!(snapshot.page_errors.len(), 2, "{:?}", snapshot.page_errors);
-    assert!(
-        snapshot
-            .page_errors
-            .iter()
-            .all(|error| error.kind == PageErrorKind::Exception)
-    );
-    assert!(
-        snapshot.page_errors[0].message.contains("raf boom"),
-        "{:?}",
-        snapshot.page_errors
-    );
-    assert!(
-        snapshot.page_errors[1].message.contains("resize boom"),
-        "{:?}",
-        snapshot.page_errors
-    );
-    assert!(snapshot.text.contains("heading \"Callbacks fail softly\""));
-}
-
-#[test]
-fn heap_exhaustion_in_raf_callback_is_heap_limit_and_page_survives() {
-    let settings = ScriptSettings {
-        timeout_ms: 5_000,
-        heap_max_bytes: 16 * 1024 * 1024,
-    };
-    let mut runtime = runtime_with(LAYOUT_HEAP, settings);
-    let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
-        .expect("snapshot");
-    assert_eq!(snapshot.page_errors.len(), 1, "{:?}", snapshot.page_errors);
-    assert_eq!(snapshot.page_errors[0].kind, PageErrorKind::HeapLimit);
-    assert!(snapshot.text.contains("heading \"Heap callback survives\""));
-}
-
-#[test]
-fn unobserve_disconnect_and_cancel_raf_prevent_callbacks() {
-    let html = r#"<html><head><title>Cancel</title><style>
-      body { margin: 0; } p { margin: 0; width: 50px; height: 20px; }
-    </style></head><body><p id="target">Target</p><p id="out">clean</p>
-    <script>
-      const out = document.getElementById("out");
-      const target = document.getElementById("target");
-      const resizeObserver = new ResizeObserver(function () {
-        out.textContent = "resize-fired";
-      });
-      resizeObserver.observe(target);
-      resizeObserver.unobserve(target);
-      const intersectionObserver = new IntersectionObserver(function () {
-        out.textContent = "intersect-fired";
-      });
-      intersectionObserver.observe(target);
-      intersectionObserver.disconnect();
-      const frame = requestAnimationFrame(function () {
-        out.textContent = "raf-fired";
-      });
-      cancelAnimationFrame(frame);
-      target.style.width = "80px";
-    </script></body></html>"#;
-    let mut runtime = runtime_with(html, ScriptSettings::default());
-    let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
-        .expect("snapshot");
-    assert!(
-        snapshot.page_errors.is_empty(),
-        "{:?}",
-        snapshot.page_errors
-    );
-    let out_line = paragraph_line(&snapshot.text, "clean");
-    assert!(out_line.contains("paragraph \"clean\""), "{out_line}");
-    let target_line = paragraph_line(&snapshot.text, "Target");
-    assert!(target_line.contains("[box=0,0 80x20]"), "{target_line}");
 }
 
 #[test]

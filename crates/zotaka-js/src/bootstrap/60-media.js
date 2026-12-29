@@ -134,7 +134,7 @@
   }
 
   function currentViewport() {
-    const size = native.viewport_size();
+    const size = viewport();
     return { width: size[0], height: size[1] };
   }
 
@@ -165,14 +165,6 @@
     }
     removeListener(listener) {
       this.removeEventListener("change", listener);
-    }
-    dispatchEvent(event) {
-      if (event === null || event === undefined || event.type !== "change") return true;
-      for (const listener of this.__listeners.slice()) {
-        if (typeof listener === "function") listener.call(this, event);
-        else if (typeof listener.handleEvent === "function") listener.handleEvent(event);
-      }
-      return true;
     }
   }
 

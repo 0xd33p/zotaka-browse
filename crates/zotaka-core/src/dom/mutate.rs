@@ -83,13 +83,10 @@ impl Dom {
     }
 
     pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) {
-        if !matches!(self.node(id).data, NodeData::Element { .. }) {
-            return;
-        }
-        self.touch();
         let NodeData::Element { attrs, .. } = &self.node(id).data else {
             return;
         };
+        self.touch();
         let mut attrs = attrs.borrow_mut();
         if let Some(existing) = attrs.iter_mut().find(|(key, _)| key == name) {
             existing.1 = value.to_owned();
@@ -99,13 +96,10 @@ impl Dom {
     }
 
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) {
-        if !matches!(self.node(id).data, NodeData::Element { .. }) {
-            return;
-        }
-        self.touch();
         let NodeData::Element { attrs, .. } = &self.node(id).data else {
             return;
         };
+        self.touch();
         attrs.borrow_mut().retain(|(key, _)| key != name);
     }
 
