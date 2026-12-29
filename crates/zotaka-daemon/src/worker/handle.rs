@@ -8,6 +8,11 @@ use crate::cgroup::{CgroupLeaf, CgroupRoot};
 use crate::config::DaemonConfig;
 use crate::sandbox::{RawSpawn, reap_child, spawn_worker};
 
+pub struct FetchedSubresource {
+    pub url: String,
+    pub body: Vec<u8>,
+}
+
 pub enum WorkerCallError {
     Crashed { oom: bool, detail: String },
     Malformed { detail: String },
@@ -58,7 +63,11 @@ impl WorkerHandle {
             .map(|leaf| leaf.path().to_string_lossy().into_owned())
     }
 
-    pub fn call(&mut self, request: &WorkerRequest) -> Result<WorkerResponse, WorkerCallError> {
+    pub fn call(
+        &mut self,
+        request: &WorkerRequest,
+        fetch: &mut dyn FnMut(&str) -> Result<FetchedSubresource, String>,
+    ) -> Result<WorkerResponse, WorkerCallError> {
         if let Err(error) = write_frame(&mut self.writer, request) {
             let crash = self.finish_crash();
             return Err(WorkerCallError::Crashed {
@@ -66,23 +75,48 @@ impl WorkerHandle {
                 detail: format!("{}: {}", error.message(), crash.summary),
             });
         }
-        match read_frame::<_, WorkerResponse>(&mut self.reader) {
-            Ok(WorkerResponse::Error { code, message }) => {
-                Err(WorkerCallError::Worker { code, message })
-            }
-            Ok(response) => Ok(response),
-            Err(FrameError::Io) => {
-                let crash = self.finish_crash();
-                Err(WorkerCallError::Crashed {
-                    oom: crash.oom,
-                    detail: crash.summary,
-                })
-            }
-            Err(error) => {
-                let crash = self.finish_crash();
-                Err(WorkerCallError::Malformed {
-                    detail: format!("{}: {}", error.message(), crash.summary),
-                })
+        loop {
+            match read_frame::<_, WorkerResponse>(&mut self.reader) {
+                Ok(WorkerResponse::Fetch { request_id, url }) => {
+                    let reply = match fetch(&url) {
+                        Ok(resource) => WorkerRequest::FetchResult {
+                            request_id,
+                            url: resource.url,
+                            body: resource.body,
+                            error: None,
+                        },
+                        Err(message) => WorkerRequest::FetchResult {
+                            request_id,
+                            url,
+                            body: Vec::new(),
+                            error: Some(message),
+                        },
+                    };
+                    if let Err(error) = write_frame(&mut self.writer, &reply) {
+                        let crash = self.finish_crash();
+                        return Err(WorkerCallError::Crashed {
+                            oom: crash.oom,
+                            detail: format!("{}: {}", error.message(), crash.summary),
+                        });
+                    }
+                }
+                Ok(WorkerResponse::Error { code, message }) => {
+                    return Err(WorkerCallError::Worker { code, message });
+                }
+                Ok(response) => return Ok(response),
+                Err(FrameError::Io) => {
+                    let crash = self.finish_crash();
+                    return Err(WorkerCallError::Crashed {
+                        oom: crash.oom,
+                        detail: crash.summary,
+                    });
+                }
+                Err(error) => {
+                    let crash = self.finish_crash();
+                    return Err(WorkerCallError::Malformed {
+                        detail: format!("{}: {}", error.message(), crash.summary),
+                    });
+                }
             }
         }
     }

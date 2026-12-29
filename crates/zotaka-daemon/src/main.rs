@@ -5,7 +5,7 @@ use zotaka_daemon::config::{ConfigError, DaemonConfig, apply_argument};
 use zotaka_daemon::transport;
 use zotaka_protocol::socket::resolve_socket_path;
 
-const USAGE: &str = "usage: zotakad [--socket PATH] [--max-tabs N] [--idle-timeout-ms N] [--memory-max-bytes N] [--disk-max-bytes N] [--warm-spares N] [--pids-max N] [--state-dir PATH]";
+const USAGE: &str = "usage: zotakad [--socket PATH] [--max-tabs N] [--idle-timeout-ms N] [--memory-max-bytes N] [--disk-max-bytes N] [--warm-spares N] [--pids-max N] [--script-timeout-ms N] [--js-heap-max-bytes N] [--state-dir PATH]";
 
 fn main() -> ExitCode {
     match parse_args() {

@@ -66,11 +66,14 @@ impl WorkerUnderTest {
 }
 
 #[test]
-fn worker_process_applies_landlock_seccomp_and_single_thread() {
+fn worker_process_applies_landlock_seccomp_and_confines_all_threads() {
     let worker = start_worker();
-    assert_eq!(worker.ready.protocol_version, 1);
-    assert_eq!(worker.ready.threads, 1);
+    assert_eq!(worker.ready.protocol_version, 2);
+    assert_eq!(worker.ready.threads, 3);
     assert_eq!(worker.ready.isolate_slots, 1);
+    assert!(worker.ready.js_snapshot_bytes > 0);
+    assert!(worker.ready.js_snapshot_loaded);
+    assert!(worker.ready.page_create_us > 0);
     assert_eq!(worker.ready.seccomp_mode, 2);
     assert!(worker.ready.fork_denied);
     assert!(worker.ready.socket_denied);
@@ -84,7 +87,13 @@ fn worker_process_applies_landlock_seccomp_and_single_thread() {
     assert!(status_field(&status, "Seccomp").as_deref() == Some("2"));
     assert!(status_field(&status, "NoNewPrivs").as_deref() == Some("1"));
     let tasks = fs::read_dir(format!("/proc/{}/task", worker.pid)).expect("task dir");
-    assert_eq!(tasks.count(), 1);
+    assert_eq!(tasks.count(), 3);
+    for task in fs::read_dir(format!("/proc/{}/task", worker.pid)).expect("task dir") {
+        let task = task.expect("task entry");
+        let status = fs::read_to_string(task.path().join("status")).expect("task status");
+        assert_eq!(status_field(&status, "Seccomp").as_deref(), Some("2"));
+        assert_eq!(status_field(&status, "NoNewPrivs").as_deref(), Some("1"));
+    }
     worker.stop();
 }
 
@@ -96,18 +105,43 @@ fn status_field(status: &str, name: &str) -> Option<String> {
 }
 
 #[test]
+fn worker_busy_script_is_terminated_by_watchdog() {
+    let mut worker = start_worker();
+    let response = worker.call(&WorkerRequest::Navigate {
+        url: "http://example.test/busy".to_owned(),
+        body: b"<html><head><title>Busy</title></head><body><h1>Hi</h1><script>while(true){}</script></body></html>".to_vec(),
+        script_timeout_ms: 200,
+        heap_max_bytes: 64 * 1024 * 1024,
+    });
+    println!("busy response: {response:?}");
+    match response {
+        WorkerResponse::Navigated {
+            title, page_errors, ..
+        } => {
+            assert_eq!(title, "Busy");
+            assert_eq!(page_errors.len(), 1);
+        }
+        other => panic!("unexpected: {other:?}"),
+    }
+    worker.stop();
+}
+
+#[test]
 fn worker_handles_requests_and_exits_on_shutdown() {
     let mut worker = start_worker();
     let response = worker.call(&WorkerRequest::Navigate {
         url: "http://example.test/page".to_owned(),
         body: b"<html><head><title>Sandboxed</title></head><body><h1>Hi</h1></body></html>"
             .to_vec(),
+        script_timeout_ms: 1000,
+        heap_max_bytes: 64 * 1024 * 1024,
     });
     match response {
         WorkerResponse::Navigated {
             url,
             title,
             generation,
+            ..
         } => {
             assert_eq!(url, "http://example.test/page");
             assert_eq!(title, "Sandboxed");

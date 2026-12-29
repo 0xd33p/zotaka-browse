@@ -63,9 +63,12 @@ impl Daemon {
     ) -> Result<ActResult, ProtocolError> {
         let mut session = lock_session(session_arc);
         session.touch();
+        let mut page_errors = Vec::new();
         for action in ops {
             let result = match action.op.as_str() {
-                "navigate" => self.apply_navigate(session_id, &mut session, action),
+                "navigate" => {
+                    self.apply_navigate(session_id, &mut session, action, &mut page_errors)
+                }
                 other => Err(ProtocolError::new(
                     ErrorCode::Unsupported,
                     format!("action is not supported yet: {other}"),
@@ -88,7 +91,7 @@ impl Daemon {
             delta: Value::Null,
             settled: true,
             pending_requests: Vec::new(),
-            page_errors: Vec::new(),
+            page_errors,
         })
     }
 
@@ -97,6 +100,7 @@ impl Daemon {
         session_id: &str,
         session: &mut Session,
         action: ActionRequest,
+        page_errors: &mut Vec<zotaka_protocol::PageError>,
     ) -> Result<(), ProtocolError> {
         let url = action
             .args
@@ -125,6 +129,8 @@ impl Daemon {
         let worker_request = WorkerRequest::Navigate {
             url: fetched.url,
             body: fetched.body,
+            script_timeout_ms: self.config.script_timeout_ms,
+            heap_max_bytes: self.config.js_heap_max_bytes,
         };
         let response = self.worker_call(session_id, session, &worker_request)?;
         match response {
@@ -132,10 +138,13 @@ impl Daemon {
                 url,
                 title,
                 generation,
+                page_errors: errors,
+                console: _,
             } => {
                 session.url = url;
                 session.title = title;
                 session.generation = generation;
+                page_errors.extend(errors);
                 session.disk_bytes = session.disk_bytes.saturating_add(body_len);
                 for header in &fetched.set_cookies {
                     session.state.apply_set_cookie(header);
