@@ -1,17 +1,21 @@
 mod action;
+mod event;
 mod navigate;
 pub(crate) mod observe;
 
 use std::sync::Mutex;
+use std::time::Instant;
 
 use serde_json::json;
 use zotaka_protocol::{
-    ActParams, ActResult, ActionRequest, ErrorCode, ProtocolError, Request, Response, SessionEvent,
+    ActParams, ActResult, ActionRequest, ErrorCode, ProtocolError, Request, Response,
 };
 
 use crate::daemon::{Daemon, lock_session, parse_params};
 use crate::handlers::PageErrors;
 use crate::session::Session;
+
+use event::push_action_event;
 
 impl Daemon {
     pub fn handle_act(&self, request: Request) -> Response {
@@ -73,41 +77,106 @@ impl Daemon {
         let mut failure: Option<ProtocolError> = None;
 
         for action in ops {
-            match apply_action_step(self, session_id, &mut session, action, &mut errors) {
+            let started = Instant::now();
+            let op = action.op.clone();
+            let reference = action.reference.clone();
+            if op == "navigate" {
+                let outcome =
+                    navigate::apply_navigate(self, session_id, &mut session, action, &mut errors);
+                match outcome {
+                    Ok(()) => {
+                        executed = true;
+                        session.activity.touch();
+                        let settled_now = session
+                            .activity
+                            .settle(self.config.settle_quiet, self.config.settle_timeout);
+                        settled = settled_now.0;
+                        pending = settled_now.1;
+                        push_action_event(&mut session, &op, &reference, None, &Ok(()), started);
+                    }
+                    Err(error) => {
+                        push_action_event(
+                            &mut session,
+                            &op,
+                            &reference,
+                            None,
+                            &Err(error.clone()),
+                            started,
+                        );
+                        failure = Some(error);
+                        break;
+                    }
+                }
+                continue;
+            }
+            match action::apply_action(self, session_id, &mut session, action, &mut errors) {
                 Ok(outcome) => {
                     executed = true;
-                    let navigation = if let Some(target) = outcome.navigation {
-                        Some(target)
+                    let target = outcome.target;
+                    let navigation = if let Some(target_url) = outcome.navigation {
+                        Some(target_url)
                     } else if outcome.reload && !session.url.is_empty() {
                         Some(session.url.clone())
                     } else {
                         None
                     };
-                    if let Some(target) = navigation {
-                        let navigate_action = ActionRequest {
-                            op: "navigate".to_owned(),
-                            reference: None,
-                            args: json!({ "url": target }),
-                        };
-                        if let Err(error) = navigate::apply_navigate(
-                            self,
-                            session_id,
-                            &mut session,
-                            navigate_action,
-                            &mut errors,
-                        ) {
+                    let step = match navigation {
+                        Some(target_url) => {
+                            let navigate_action = ActionRequest {
+                                op: "navigate".to_owned(),
+                                reference: None,
+                                args: json!({ "url": target_url }),
+                            };
+                            navigate::apply_navigate(
+                                self,
+                                session_id,
+                                &mut session,
+                                navigate_action,
+                                &mut errors,
+                            )
+                        }
+                        None => Ok(()),
+                    };
+                    match step {
+                        Ok(()) => {
+                            session.activity.touch();
+                            let settled_now = session
+                                .activity
+                                .settle(self.config.settle_quiet, self.config.settle_timeout);
+                            settled = settled_now.0;
+                            pending = settled_now.1;
+                            push_action_event(
+                                &mut session,
+                                &op,
+                                &reference,
+                                target,
+                                &Ok(()),
+                                started,
+                            );
+                        }
+                        Err(error) => {
+                            push_action_event(
+                                &mut session,
+                                &op,
+                                &reference,
+                                target,
+                                &Err(error.clone()),
+                                started,
+                            );
                             failure = Some(error);
                             break;
                         }
                     }
-                    session.activity.touch();
-                    let settled_now = session
-                        .activity
-                        .settle(self.config.settle_quiet, self.config.settle_timeout);
-                    settled = settled_now.0;
-                    pending = settled_now.1;
                 }
                 Err(error) => {
+                    push_action_event(
+                        &mut session,
+                        &op,
+                        &reference,
+                        None,
+                        &Err(error.clone()),
+                        started,
+                    );
                     failure = Some(error);
                     break;
                 }
@@ -155,42 +224,4 @@ fn with_error_context(error: ProtocolError, session_id: &str, generation: u64) -
     } else {
         error.with_context(Some(session_id), generation)
     }
-}
-
-fn apply_action_step(
-    daemon: &Daemon,
-    session_id: &str,
-    session: &mut Session,
-    action: ActionRequest,
-    errors: &mut PageErrors,
-) -> Result<action::ActionOutcome, ProtocolError> {
-    let op = action.op.clone();
-    let reference = action.reference.clone();
-    let outcome = if action.op == "navigate" {
-        navigate::apply_navigate(daemon, session_id, session, action, errors).map(|()| {
-            action::ActionOutcome {
-                navigation: None,
-                reload: false,
-            }
-        })
-    } else {
-        action::apply_action(daemon, session_id, session, action, errors)
-    };
-    match &outcome {
-        Ok(_) => session.pending_events.push(SessionEvent::Action {
-            revision: 0,
-            op,
-            reference,
-            ok: true,
-            error: None,
-        }),
-        Err(error) => session.pending_events.push(SessionEvent::Action {
-            revision: 0,
-            op,
-            reference,
-            ok: false,
-            error: Some(format!("{}: {}", error.code, error.message)),
-        }),
-    }
-    outcome
 }

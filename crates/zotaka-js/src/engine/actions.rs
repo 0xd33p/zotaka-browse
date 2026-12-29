@@ -47,6 +47,7 @@ impl PageRuntime {
             ));
         }
         let target = self.prepare_target(op, reference)?;
+        let target_info = target.and_then(|id| self.host.page.borrow().describe_node(id));
         self.check_actionability(op, target)?;
         self.ensure_isolate().map_err(internal_error)?;
         let signal = Arc::clone(&self.host.signal);
@@ -105,6 +106,7 @@ impl PageRuntime {
             navigation,
             reload,
             page_errors: self.host.page_errors(),
+            target: target_info,
         })
     }
 

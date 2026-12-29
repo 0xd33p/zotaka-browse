@@ -5,7 +5,7 @@ mod text;
 use std::collections::HashMap;
 
 use tiny_skia::{Paint, Pixmap, Rect, Transform};
-use zotaka_protocol::{ErrorCode, ProtocolError, ScreenshotAnnotation};
+use zotaka_protocol::{ErrorCode, ProtocolError, ScreenshotAnnotation, ScreenshotBox};
 
 use crate::css::StyleMap;
 use crate::css::style::{ComputedStyle, Display};
@@ -19,6 +19,7 @@ pub struct RenderOutput {
     pub height: u32,
     pub png: Vec<u8>,
     pub annotations: Vec<ScreenshotAnnotation>,
+    pub highlight_box: Option<ScreenshotBox>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -73,6 +74,7 @@ pub(crate) fn render_page(
         height,
         png,
         annotations,
+        highlight_box: None,
     })
 }
 

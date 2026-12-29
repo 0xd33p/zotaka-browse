@@ -1,5 +1,6 @@
 mod annotate;
 mod errors;
+mod highlight;
 mod image;
 mod paint;
 mod styled;

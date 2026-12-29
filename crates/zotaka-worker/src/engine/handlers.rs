@@ -130,6 +130,7 @@ impl WorkerEngine {
                 navigation: outcome.navigation,
                 reload: outcome.reload,
                 page_errors: outcome.page_errors,
+                target: outcome.target,
             },
             ActorEvent::Acted { result: Err(error) } => WorkerResponse::Error {
                 code: error.code,

@@ -1,4 +1,6 @@
-use zotaka_protocol::{ActionRequest, ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
+use zotaka_protocol::{
+    ActionRequest, ActionTarget, ErrorCode, ProtocolError, WorkerRequest, WorkerResponse,
+};
 
 use crate::daemon::Daemon;
 use crate::handlers::PageErrors;
@@ -7,6 +9,7 @@ use crate::session::Session;
 pub(super) struct ActionOutcome {
     pub navigation: Option<String>,
     pub reload: bool,
+    pub target: Option<ActionTarget>,
 }
 
 pub(super) fn apply_action(
@@ -33,10 +36,15 @@ pub(super) fn apply_action(
             navigation,
             reload,
             page_errors,
+            target,
         } => {
             errors.same_document(page_errors);
             session.activity.touch();
-            Ok(ActionOutcome { navigation, reload })
+            Ok(ActionOutcome {
+                navigation,
+                reload,
+                target,
+            })
         }
         other => Err(ProtocolError::new(
             ErrorCode::Internal,

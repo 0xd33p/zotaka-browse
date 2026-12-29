@@ -18,9 +18,19 @@ pub enum SessionEvent {
         op: String,
         #[serde(rename = "ref", default, skip_serializing_if = "Option::is_none")]
         reference: Option<String>,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        role: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        name: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        url: String,
         ok: bool,
+        #[serde(default)]
+        status: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         error: Option<String>,
+        #[serde(rename = "durationMs", default)]
+        duration_ms: u64,
     },
     Navigation {
         revision: u64,

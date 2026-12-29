@@ -25,6 +25,9 @@ impl Daemon {
                     "start": session.start.map(|kind| kind.as_str()),
                     "tabs": session.tabs,
                     "generation": session.generation,
+                    "revision": session.revision,
+                    "url": session.url,
+                    "title": session.title,
                 }),
                 Err(_) => json!({ "session": id }),
             };

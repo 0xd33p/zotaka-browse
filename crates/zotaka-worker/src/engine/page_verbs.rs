@@ -46,10 +46,16 @@ impl WorkerEngine {
         }
     }
 
-    pub(super) fn screenshot(&mut self, annotate: bool, bridge: BridgeCallback) -> WorkerResponse {
+    pub(super) fn screenshot(
+        &mut self,
+        annotate: bool,
+        highlight_ref: Option<&str>,
+        bridge: BridgeCallback,
+    ) -> WorkerResponse {
         let command = ActorCommand::Screenshot {
             page: self.active,
             annotate,
+            highlight_ref: highlight_ref.map(str::to_owned),
         };
         if !self.send_command(command) {
             return isolate_unavailable();
@@ -65,6 +71,7 @@ impl WorkerEngine {
                 height: outcome.height,
                 png: outcome.png,
                 annotations: outcome.annotations,
+                highlight_box: outcome.highlight_box,
                 next_ref: outcome.next_ref,
             },
             ActorEvent::Screenshotted { result: Err(error) } => WorkerResponse::Error {

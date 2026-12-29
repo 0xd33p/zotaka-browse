@@ -26,7 +26,7 @@ fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged()
     let clicked: ActResult = act_result(
         &daemon,
         &opened.session,
-        json!([{ "op": "click", "ref": go }]),
+        json!([{ "op": "click", "ref": go.clone() }]),
     );
     assert!(clicked.revision > base, "{clicked:?}");
 
@@ -43,6 +43,56 @@ fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged()
         "{:?}",
         observed.events
     );
+    let action_event = observed
+        .events
+        .iter()
+        .find_map(|event| match event {
+            SessionEvent::Action {
+                op,
+                reference,
+                role,
+                name,
+                url,
+                ok,
+                status,
+                duration_ms,
+                ..
+            } if op == "click" => Some((
+                reference.clone(),
+                role.clone(),
+                name.clone(),
+                url.clone(),
+                *ok,
+                status.clone(),
+                *duration_ms,
+            )),
+            _ => None,
+        })
+        .expect("click action event");
+    assert_eq!(action_event.0.as_deref(), Some(go.as_str()));
+    assert_eq!(action_event.1, "button");
+    assert_eq!(action_event.2, "Go");
+    assert_eq!(action_event.3, server.url("/observe.html"));
+    assert!(action_event.4);
+    assert_eq!(action_event.5, "ok");
+    assert!(action_event.6 >= 1, "duration {}ms", action_event.6);
+    let action_json = observed
+        .events
+        .iter()
+        .find_map(|event| match event {
+            SessionEvent::Action { op, .. } if op == "click" => serde_json::to_value(event).ok(),
+            _ => None,
+        })
+        .expect("click action json");
+    for field in ["role", "name", "url", "status", "durationMs", "ok", "ref"] {
+        assert!(
+            action_json.get(field).is_some(),
+            "missing {field}: {action_json}"
+        );
+    }
+    assert_eq!(action_json["role"], "button");
+    assert_eq!(action_json["name"], "Go");
+    assert_eq!(action_json["status"], "ok");
     let console_event = observed
         .events
         .iter()
@@ -144,6 +194,36 @@ fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged()
     assert_eq!(navigation_event.0, server.url("/fixture.html"));
     assert_eq!(navigation_event.1, "Zotaka Fixture");
     assert_eq!(navigation_event.2, moved.generation);
+    let navigate_action = navigation
+        .events
+        .iter()
+        .find_map(|event| match event {
+            SessionEvent::Action {
+                op,
+                role,
+                name,
+                url,
+                status,
+                ok,
+                duration_ms,
+                ..
+            } if op == "navigate" => Some((
+                role.clone(),
+                name.clone(),
+                url.clone(),
+                status.clone(),
+                *ok,
+                *duration_ms,
+            )),
+            _ => None,
+        })
+        .expect("navigate action event");
+    assert_eq!(navigate_action.0, "page");
+    assert_eq!(navigate_action.1, "Zotaka Fixture");
+    assert_eq!(navigate_action.2, server.url("/fixture.html"));
+    assert_eq!(navigate_action.3, "ok");
+    assert!(navigate_action.4);
+    assert!(navigate_action.5 >= 1, "duration {}ms", navigate_action.5);
     assert!(navigation.delta.previous_revision == Some(clicked.revision));
     assert!(!navigation.delta.added.is_empty());
     let navigation_envelope = serde_json::to_value(&navigation).expect("navigation observe");
@@ -159,6 +239,66 @@ fn observe_returns_events_and_delta_since_revision_and_is_empty_when_unchanged()
             "missing {field}: {nav_event}"
         );
     }
+}
+
+#[test]
+fn observe_records_failed_action_status_and_error() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = start_daemon();
+    let opened = open(&daemon, &server.url("/observe.html"));
+    let base = opened.revision;
+    let failed = error_of(daemon.request(&zotaka_protocol::Request::new(
+        verbs::ACT,
+        Some(opened.session.clone()),
+        json!({ "ops": [{ "op": "click", "ref": "e999" }] }),
+    )));
+    assert_eq!(failed.code, ErrorCode::StaleRef);
+    let observed: ObserveResult = observe(&daemon, &opened.session, base)
+        .into_result()
+        .expect("observe result");
+    let action = observed
+        .events
+        .iter()
+        .find_map(|event| match event {
+            SessionEvent::Action {
+                op,
+                reference,
+                role,
+                name,
+                url,
+                ok,
+                status,
+                error,
+                duration_ms,
+                ..
+            } if op == "click" => Some((
+                reference.clone(),
+                role.clone(),
+                name.clone(),
+                url.clone(),
+                *ok,
+                status.clone(),
+                error.clone(),
+                *duration_ms,
+            )),
+            _ => None,
+        })
+        .expect("failed action event");
+    assert_eq!(action.0.as_deref(), Some("e999"));
+    assert!(action.1.is_empty());
+    assert!(action.2.is_empty());
+    assert_eq!(action.3, server.url("/observe.html"));
+    assert!(!action.4);
+    assert_eq!(action.5, "stale_ref");
+    assert!(
+        action
+            .6
+            .as_deref()
+            .is_some_and(|error| error.contains("stale_ref")),
+        "{:?}",
+        action.6
+    );
+    assert!(observed.delta.revision > base);
 }
 
 #[test]

@@ -41,6 +41,7 @@ pub enum ActorCommand {
     Screenshot {
         page: usize,
         annotate: bool,
+        highlight_ref: Option<String>,
     },
     OpenPage,
     Shutdown,
@@ -226,11 +227,15 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 };
                 let _ = events.send(ActorEvent::Read { result });
             }
-            ActorCommand::Screenshot { page, annotate } => {
+            ActorCommand::Screenshot {
+                page,
+                annotate,
+                highlight_ref,
+            } => {
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
                         let mut fetch = subresource_fetch(events.clone());
-                        runtime.screenshot(annotate, &mut fetch)
+                        runtime.screenshot(annotate, highlight_ref.as_deref(), &mut fetch)
                     }
                     None => Err(ProtocolError::new(
                         zotaka_protocol::ErrorCode::Internal,

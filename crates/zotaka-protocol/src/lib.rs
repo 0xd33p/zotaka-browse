@@ -17,7 +17,7 @@ pub mod wait;
 pub mod worker;
 pub mod worker_frame;
 
-pub use act::{ActParams, ActResult, ActionRequest, Delta, DeltaChange};
+pub use act::{ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange};
 pub use diagnostics::{
     ConsoleEntry, ConsoleResult, DownloadRecord, DownloadResult, NetworkRequest, NetworkResult,
 };

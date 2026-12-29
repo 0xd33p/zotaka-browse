@@ -4,6 +4,12 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct ScreenshotParams {
     pub annotate: bool,
+    #[serde(
+        default,
+        rename = "highlightRef",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub highlight_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -40,4 +46,6 @@ pub struct ScreenshotResult {
     pub image_base64: String,
     #[serde(default)]
     pub annotations: Vec<ScreenshotAnnotation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight_box: Option<ScreenshotBox>,
 }

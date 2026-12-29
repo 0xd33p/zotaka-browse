@@ -1,14 +1,15 @@
 use serde::{Deserialize, Serialize};
 
+use crate::act::ActionTarget;
 use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::read::ReadExtract;
 use crate::request::SnapshotOptions;
-use crate::screenshot::ScreenshotAnnotation;
+use crate::screenshot::{ScreenshotAnnotation, ScreenshotBox};
 use crate::session::{SessionOp, SessionReply};
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 7;
+pub const WORKER_PROTOCOL_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -48,6 +49,7 @@ pub enum WorkerRequest {
     },
     Screenshot {
         annotate: bool,
+        highlight_ref: Option<String>,
     },
     SessionResult {
         request_id: u64,
@@ -81,6 +83,7 @@ pub enum WorkerResponse {
         navigation: Option<String>,
         reload: bool,
         page_errors: Vec<PageError>,
+        target: Option<ActionTarget>,
     },
     PageOpened {
         tabs: u32,
@@ -116,6 +119,7 @@ pub enum WorkerResponse {
         height: u32,
         png: Vec<u8>,
         annotations: Vec<ScreenshotAnnotation>,
+        highlight_box: Option<ScreenshotBox>,
         next_ref: u64,
     },
     Session {

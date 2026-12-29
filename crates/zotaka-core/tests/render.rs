@@ -61,7 +61,7 @@ fn styled_fixture_renders_backgrounds_borders_and_text_on_box_positions() {
     assert_eq!(parse_box(hero), (0.0, 0.0, 300.0, 120.0));
     let mut no_images =
         |_: &str| -> Result<Vec<u8>, String> { Err("no images in this fixture".to_owned()) };
-    let result = page.screenshot(false, &mut no_images).unwrap();
+    let result = page.screenshot(false, None, &mut no_images).unwrap();
     assert_eq!((result.width, result.height), (1280, 800));
     assert!(result.annotations.is_empty());
     assert_eq!(&result.png[..8], b"\x89PNG\r\n\x1a\n");
@@ -112,7 +112,7 @@ fn annotated_screenshot_maps_interactive_refs_and_draws_badges_on_boxes() {
         assert!(url.ends_with("/pixel.png"), "image url: {url}");
         Ok(PIXEL_PNG.to_vec())
     };
-    let result = page.screenshot(true, &mut fetch).unwrap();
+    let result = page.screenshot(true, None, &mut fetch).unwrap();
     assert_eq!(result.annotations.len(), 3);
     let expected = [
         ("link", "Link control", link_line),
@@ -143,7 +143,7 @@ fn annotated_screenshot_maps_interactive_refs_and_draws_badges_on_boxes() {
         );
         assert_eq!(badge, [211, 47, 47, 255], "badge pixel for {annotation:?}");
     }
-    let plain = page.screenshot(false, &mut fetch).unwrap();
+    let plain = page.screenshot(false, None, &mut fetch).unwrap();
     assert!(plain.annotations.is_empty());
     let plain_decoded = Pixmap::decode_png(&plain.png).unwrap();
     let first = &result.annotations[0];
@@ -169,7 +169,7 @@ fn image_element_renders_at_its_layout_box() {
         requested.push(url.to_owned());
         Ok(PIXEL_PNG.to_vec())
     };
-    let result = page.screenshot(false, &mut fetch).unwrap();
+    let result = page.screenshot(false, None, &mut fetch).unwrap();
     assert_eq!(requested, vec!["http://127.0.0.1:9/pixel.png"]);
     let decoded = Pixmap::decode_png(&result.png).unwrap();
     assert_eq!(
