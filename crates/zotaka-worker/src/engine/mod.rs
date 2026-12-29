@@ -83,6 +83,10 @@ impl WorkerEngine {
         }
     }
 
+    fn send_command(&self, command: ActorCommand) -> bool {
+        self.actor.commands.send(command).is_ok()
+    }
+
     fn wait_event(&mut self, fetch: FetchCallback) -> ActorEvent {
         loop {
             match self.actor.events.recv() {

@@ -26,7 +26,6 @@ impl PageRuntime {
             page.load(url, body)?;
         }
         self.host.clear_activity();
-        *self.host.url.borrow_mut() = url.to_owned();
         self.ensure_isolate().map_err(internal_error)?;
         let scripts = self.host.page.borrow().dom().scripts();
         let mut external_count = 0usize;
@@ -50,48 +49,30 @@ impl PageRuntime {
                 Some(src) => {
                     external_count += 1;
                     if external_count > MAX_EXTERNAL_SCRIPTS {
-                        self.host.record_error(
-                            PageError::new(
-                                PageErrorKind::Network,
-                                format!("external script limit exceeded: {MAX_EXTERNAL_SCRIPTS}"),
-                            )
-                            .at(Some(src.clone()), None, None),
+                        self.host.record_network_error(
+                            format!("external script limit exceeded: {MAX_EXTERNAL_SCRIPTS}"),
+                            src.clone(),
                         );
                         continue;
                     }
                     let resolved = match resolve_url(url, src) {
                         Ok(resolved) => resolved,
                         Err(error) => {
-                            self.host.record_error(
-                                PageError::new(PageErrorKind::Network, error).at(
-                                    Some(src.clone()),
-                                    None,
-                                    None,
-                                ),
-                            );
+                            self.host.record_network_error(error, src.clone());
                             continue;
                         }
                     };
                     let fetched = match fetch(&resolved) {
                         Ok(fetched) => fetched,
                         Err(error) => {
-                            self.host.record_error(
-                                PageError::new(PageErrorKind::Network, error).at(
-                                    Some(resolved),
-                                    None,
-                                    None,
-                                ),
-                            );
+                            self.host.record_network_error(error, resolved);
                             continue;
                         }
                     };
                     if fetched.body.len() > MAX_SCRIPT_BYTES {
-                        self.host.record_error(
-                            PageError::new(
-                                PageErrorKind::Network,
-                                format!("external script exceeds {MAX_SCRIPT_BYTES} bytes"),
-                            )
-                            .at(Some(resolved), None, None),
+                        self.host.record_network_error(
+                            format!("external script exceeds {MAX_SCRIPT_BYTES} bytes"),
+                            resolved,
                         );
                         continue;
                     }

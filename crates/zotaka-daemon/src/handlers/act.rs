@@ -126,6 +126,9 @@ impl Daemon {
                 ),
             ));
         }
+        for header in &fetched.set_cookies {
+            session.state.apply_set_cookie(header);
+        }
         let worker_request = WorkerRequest::Navigate {
             url: fetched.url,
             body: fetched.body,
@@ -146,9 +149,6 @@ impl Daemon {
                 session.generation = generation;
                 page_errors.extend(errors);
                 session.disk_bytes = session.disk_bytes.saturating_add(body_len);
-                for header in &fetched.set_cookies {
-                    session.state.apply_set_cookie(header);
-                }
                 Ok(())
             }
             other => Err(ProtocolError::new(

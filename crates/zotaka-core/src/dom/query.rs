@@ -7,6 +7,9 @@ impl Dom {
     }
 
     pub fn query_selector_all(&self, root: NodeId, selector: &str) -> Result<Vec<NodeId>, String> {
+        if !self.has_node(root) {
+            return Ok(Vec::new());
+        }
         let parsed = crate::css::selector::parse_query(selector)?;
         let mut matcher = crate::css::selector::Matcher::new();
         let mut found = Vec::new();

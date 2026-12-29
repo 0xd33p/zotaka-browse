@@ -5,9 +5,9 @@ use std::time::Instant;
 
 fn main() {
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest dir"));
-    let bootstrap_path = manifest.join("src/bootstrap.js");
-    println!("cargo:rerun-if-changed={}", bootstrap_path.display());
-    let source = fs::read_to_string(&bootstrap_path).expect("read bootstrap.js");
+    let bootstrap_dir = manifest.join("src/bootstrap");
+    println!("cargo:rerun-if-changed={}", bootstrap_dir.display());
+    let source = join_bootstrap(&bootstrap_dir);
     let started = Instant::now();
     let blob = create_snapshot(&source);
     let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -19,6 +19,26 @@ fn main() {
         blob.len(),
         elapsed_ms
     );
+}
+
+fn join_bootstrap(directory: &std::path::Path) -> String {
+    let mut files: Vec<PathBuf> = fs::read_dir(directory)
+        .expect("read bootstrap directory")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|extension| extension == "js"))
+        .collect();
+    files.sort();
+    let mut source = String::from("(function () {\n\"use strict\";\n");
+    for path in files {
+        println!("cargo:rerun-if-changed={}", path.display());
+        let part = fs::read_to_string(&path).expect("read bootstrap part");
+        source.push_str(&part);
+        if !part.ends_with('\n') {
+            source.push('\n');
+        }
+    }
+    source.push_str("})();\n");
+    source
 }
 
 fn create_snapshot(source: &str) -> Vec<u8> {

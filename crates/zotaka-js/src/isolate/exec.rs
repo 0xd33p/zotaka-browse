@@ -73,19 +73,10 @@ impl IsolateState {
             if let Some(script) = compiled {
                 let _ = script.run(tc);
             }
-            if tc.has_caught() || tc.has_terminated() {
-                let signal = host.signal.load(Ordering::SeqCst);
-                if tc.has_terminated() || signal != SIGNAL_NONE {
-                    let effective = if signal == SIGNAL_NONE {
-                        SIGNAL_TIMEOUT
-                    } else {
-                        signal
-                    };
-                    RunStatus::Terminated(effective)
-                } else {
-                    let error = capture_error!(tc, origin_name, compiled_ok);
-                    RunStatus::Exception(error)
-                }
+            if let Some(signal) = termination_signal(host, tc.has_terminated()) {
+                RunStatus::Terminated(signal)
+            } else if tc.has_caught() {
+                RunStatus::Exception(capture_error!(tc, origin_name, compiled_ok))
             } else {
                 RunStatus::Ok
             }
@@ -99,17 +90,9 @@ impl IsolateState {
         self.isolate.perform_microtask_checkpoint();
         let terminating = self.isolate.is_execution_terminating();
         drop(guard);
-        if terminating {
-            let signal = host.signal.load(Ordering::SeqCst);
-            Some(if signal == SIGNAL_NONE {
-                SIGNAL_TIMEOUT
-            } else {
-                signal
-            })
-        } else {
-            let signal = host.signal.load(Ordering::SeqCst);
-            (signal != SIGNAL_NONE).then_some(signal)
-        }
+        let signal = host.signal.load(Ordering::SeqCst);
+        let terminated = terminating || signal != SIGNAL_NONE;
+        terminated.then(|| effective_signal(signal))
     }
 
     pub fn next_timer_due(&mut self, host: &Host) -> Result<Option<f64>, PageError> {
@@ -148,25 +131,17 @@ impl IsolateState {
                 let now_value: v8::Local<v8::Value> = v8::Number::new(tc, now).into();
                 function.call(tc, global.into(), &[now_value])
             });
-            if tc.has_caught() || tc.has_terminated() {
-                let signal = host.signal.load(Ordering::SeqCst);
-                if tc.has_terminated() || signal != SIGNAL_NONE {
-                    let effective = if signal == SIGNAL_NONE {
-                        SIGNAL_TIMEOUT
-                    } else {
-                        signal
-                    };
-                    TimerRun {
-                        fired: true,
-                        error: None,
-                        terminated: Some(effective),
-                    }
-                } else {
-                    TimerRun {
-                        fired: true,
-                        error: Some(capture_error!(tc, "__zotakaFireTimer", true)),
-                        terminated: None,
-                    }
+            if let Some(signal) = termination_signal(host, tc.has_terminated()) {
+                TimerRun {
+                    fired: true,
+                    error: None,
+                    terminated: Some(signal),
+                }
+            } else if tc.has_caught() {
+                TimerRun {
+                    fired: true,
+                    error: Some(capture_error!(tc, "__zotakaFireTimer", true)),
+                    terminated: None,
                 }
             } else {
                 let fired = fired_value.is_some_and(|value| value.boolean_value(tc));
@@ -186,6 +161,19 @@ enum GlobalCall {
     Value(Option<f64>),
     Error(PageError),
     Terminated(u8),
+}
+
+fn effective_signal(signal: u8) -> u8 {
+    if signal == SIGNAL_NONE {
+        SIGNAL_TIMEOUT
+    } else {
+        signal
+    }
+}
+
+fn termination_signal(host: &Host, terminated: bool) -> Option<u8> {
+    let signal = host.signal.load(Ordering::SeqCst);
+    (terminated || signal != SIGNAL_NONE).then(|| effective_signal(signal))
 }
 
 fn call_global(
@@ -215,16 +203,10 @@ fn call_global(
         .map(|value| v8::Number::new(tc, *value).into())
         .collect();
     let result = function.call(tc, global.into(), &values);
-    if tc.has_caught() || tc.has_terminated() {
-        let signal = host.signal.load(Ordering::SeqCst);
-        if tc.has_terminated() || signal != SIGNAL_NONE {
-            let effective = if signal == SIGNAL_NONE {
-                SIGNAL_TIMEOUT
-            } else {
-                signal
-            };
-            return GlobalCall::Terminated(effective);
-        }
+    if let Some(signal) = termination_signal(host, tc.has_terminated()) {
+        return GlobalCall::Terminated(signal);
+    }
+    if tc.has_caught() {
         return GlobalCall::Error(capture_error!(tc, name, true));
     }
     GlobalCall::Value(result.and_then(|value| value.number_value(tc)))
