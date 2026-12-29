@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use zotaka_protocol::{
-    ErrorCode, ProtocolError, Request, Response, SnapshotOptions, SnapshotResult, WorkerRequest,
-    WorkerResponse,
+    CookiesResult, ErrorCode, ProtocolError, Request, Response, SnapshotOptions, SnapshotResult,
+    WorkerRequest, WorkerResponse,
 };
 
 use crate::daemon::{Daemon, lock_session, parse_snapshot_options};
@@ -161,7 +161,7 @@ impl Daemon {
                 .session(session_id),
             );
         };
-        let session = lock_session(&session_arc);
+        let mut session = lock_session(&session_arc);
         let worker_pid = session.worker.as_ref().map(|worker| worker.pid());
         let start = session.start.map(|kind| kind.as_str());
         let start_ms = session.start.map(|_| session.start_ms);
@@ -174,6 +174,8 @@ impl Daemon {
             .as_ref()
             .and_then(|worker| worker.cgroup_path());
         let proc = worker_pid.and_then(WorkerProcPosture::observe);
+        let cookies = session.state.cookies.legacy_map();
+        let storage = session.state.storage_result(&session_id);
         let payload: Value = json!({
             "session": session_id,
             "worker_pid": worker_pid,
@@ -185,8 +187,11 @@ impl Daemon {
             "title": session.title,
             "tabs": session.tabs,
             "max_tabs": self.config.max_tabs,
-            "cookies": &session.state.cookies,
-            "storage": &session.state.storage,
+            "cookies": cookies,
+            "storage": {
+                "localStorage": &storage.local_storage,
+                "sessionStorage": &storage.session_storage,
+            },
             "disk_bytes": session.disk_bytes,
             "disk_max_bytes": self.config.disk_max_bytes,
             "idle_ms": session.last_activity.elapsed().as_millis() as u64,
@@ -196,5 +201,49 @@ impl Daemon {
             "proc": proc,
         });
         Response::success(&payload)
+    }
+
+    pub fn handle_cookies(&self, request: Request) -> Response {
+        let Some(session_id) = request.session else {
+            return Response::failure(ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                "cookies requires a session id",
+            ));
+        };
+        let Some(session_arc) = self.session_arc(&session_id) else {
+            return Response::failure(
+                ProtocolError::new(
+                    ErrorCode::NotFound,
+                    format!("unknown session: {session_id}"),
+                )
+                .session(session_id),
+            );
+        };
+        let mut session = lock_session(&session_arc);
+        let cookies = session.state.cookies.cookies_info();
+        Response::success(&CookiesResult {
+            session: session_id,
+            cookies,
+        })
+    }
+
+    pub fn handle_storage(&self, request: Request) -> Response {
+        let Some(session_id) = request.session else {
+            return Response::failure(ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                "storage requires a session id",
+            ));
+        };
+        let Some(session_arc) = self.session_arc(&session_id) else {
+            return Response::failure(
+                ProtocolError::new(
+                    ErrorCode::NotFound,
+                    format!("unknown session: {session_id}"),
+                )
+                .session(session_id),
+            );
+        };
+        let session = lock_session(&session_arc);
+        Response::success(&session.state.storage_result(&session_id))
     }
 }

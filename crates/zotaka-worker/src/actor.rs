@@ -6,7 +6,7 @@ use zotaka_core::Page;
 use zotaka_js::{
     FetchedResource, NavigateOutcome, PageRuntime, ScriptSettings, SnapshotOutcome, Watchdog,
 };
-use zotaka_protocol::{ProtocolError, SnapshotOptions};
+use zotaka_protocol::{ProtocolError, SessionOp, SessionReply, SnapshotOptions};
 
 pub enum ActorCommand {
     Init,
@@ -29,6 +29,10 @@ pub enum ActorEvent {
         url: String,
         headers: Vec<(String, String)>,
         reply: SyncSender<Result<FetchedResource, String>>,
+    },
+    Session {
+        op: SessionOp,
+        reply: SyncSender<SessionReply>,
     },
     Ready {
         page_create_us: u32,
@@ -99,7 +103,14 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
                         let mut fetch = subresource_fetch(events.clone());
-                        runtime.load_and_run(&url, &body, settings, &mut fetch)
+                        let mut session = session_bridge(events.clone());
+                        runtime.load_and_run_with_session(
+                            &url,
+                            &body,
+                            settings,
+                            &mut fetch,
+                            &mut session,
+                        )
                     }
                     None => Err(ProtocolError::new(
                         zotaka_protocol::ErrorCode::Internal,
@@ -112,7 +123,8 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 let result = match pages.get_mut(page) {
                     Some(runtime) => {
                         let mut fetch = subresource_fetch(events.clone());
-                        runtime.snapshot_with_fetch(&options, &mut fetch)
+                        let mut session = session_bridge(events.clone());
+                        runtime.snapshot_with_session(&options, &mut fetch, &mut session)
                     }
                     None => Err(ProtocolError::new(
                         zotaka_protocol::ErrorCode::Internal,
@@ -160,6 +172,22 @@ fn subresource_fetch(
         reply_receiver
             .recv()
             .unwrap_or_else(|_| Err("worker fetch channel closed".to_owned()))
+    }
+}
+
+fn session_bridge(events: Sender<ActorEvent>) -> impl FnMut(SessionOp) -> SessionReply {
+    move |op| {
+        let (reply_sender, reply_receiver) = sync_channel(1);
+        let sent = events.send(ActorEvent::Session {
+            op,
+            reply: reply_sender,
+        });
+        if sent.is_err() {
+            return SessionReply::Error("worker event channel closed".to_owned());
+        }
+        reply_receiver
+            .recv()
+            .unwrap_or_else(|_| SessionReply::Error("worker session channel closed".to_owned()))
     }
 }
 

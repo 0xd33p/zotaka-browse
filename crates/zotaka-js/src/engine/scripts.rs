@@ -2,13 +2,13 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use url::Url;
-use zotaka_protocol::{PageError, PageErrorKind, ProtocolError};
+use zotaka_protocol::{PageError, PageErrorKind, ProtocolError, SessionOp, SessionReply};
 
 use super::{
     MAX_EXTERNAL_SCRIPTS, NavigateOutcome, PageRuntime, ScriptSettings, internal_error,
     validate_script_resource,
 };
-use crate::host::{FetchBridge, FetchedResource, SIGNAL_NONE};
+use crate::host::{FetchBridge, FetchedResource, SIGNAL_NONE, SessionBridge};
 use crate::isolate::RunStatus;
 use crate::watchdog::WatchdogToken;
 
@@ -23,15 +23,34 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
+        let mut no_session =
+            |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
+        self.load_and_run_with_session(url, body, settings, fetch, &mut no_session)
+    }
+
+    pub fn load_and_run_with_session<F, S>(
+        &mut self,
+        url: &str,
+        body: &[u8],
+        settings: ScriptSettings,
+        fetch: &mut F,
+        session: &mut S,
+    ) -> Result<NavigateOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+        S: FnMut(SessionOp) -> SessionReply,
+    {
         self.settings = settings;
         {
             let mut page = self.host.page.borrow_mut();
             page.load(url, body)?;
         }
         self.host.clear_activity();
-        self.ensure_isolate().map_err(internal_error)?;
+        self.isolate = None;
         self.host.reset_navigation();
+        self.ensure_isolate().map_err(internal_error)?;
         self.host.set_fetch(Some(FetchBridge::new(fetch)));
+        self.host.set_session(Some(SessionBridge::new(session)));
         let scripts = self.host.page.borrow().dom().scripts();
         let mut external_count = 0usize;
         for (index, script) in scripts.iter().enumerate() {
@@ -102,6 +121,8 @@ impl PageRuntime {
         }
         self.drain_timers();
         self.flush_lifecycle();
+        let reload = self.host.take_reload_request();
+        self.host.set_session(None);
         self.host.set_fetch(None);
         let page = self.host.page.borrow();
         Ok(NavigateOutcome {
@@ -110,6 +131,7 @@ impl PageRuntime {
             generation: page.generation(),
             page_errors: self.host.page_errors(),
             console: self.host.console_messages(),
+            reload,
         })
     }
 

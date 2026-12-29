@@ -5,14 +5,17 @@ use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{
-    ConsoleLevel, ConsoleMessage, PageError, PageErrorKind, sanitize_request_headers,
+    ConsoleLevel, ConsoleMessage, PageError, PageErrorKind, SessionOp, SessionReply,
+    sanitize_request_headers,
 };
 
 use crate::importmap::ImportMap;
 
 mod loader;
 
-pub use loader::{FetchBridge, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES};
+pub use loader::{
+    FetchBridge, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES, SessionBridge,
+};
 
 pub const SIGNAL_NONE: u8 = 0;
 pub const SIGNAL_TIMEOUT: u8 = 1;
@@ -30,6 +33,8 @@ pub struct Host {
     fetch_requests: Cell<usize>,
     pending_rejections: RefCell<Vec<(i32, PageError)>>,
     fetch: Cell<Option<FetchBridge>>,
+    session: Cell<Option<SessionBridge>>,
+    reload_requested: Cell<bool>,
     origin: Instant,
 }
 
@@ -45,6 +50,8 @@ impl Host {
             fetch_requests: Cell::new(0),
             pending_rejections: RefCell::new(Vec::new()),
             fetch: Cell::new(None),
+            session: Cell::new(None),
+            reload_requested: Cell::new(false),
             origin: Instant::now(),
         }
     }
@@ -55,6 +62,25 @@ impl Host {
 
     pub fn set_fetch(&self, fetch: Option<FetchBridge>) {
         self.fetch.set(fetch);
+    }
+
+    pub fn set_session(&self, session: Option<SessionBridge>) {
+        self.session.set(session);
+    }
+
+    pub fn session_call(&self, op: SessionOp) -> SessionReply {
+        match self.session.get() {
+            Some(bridge) => bridge.invoke(op),
+            None => SessionReply::Error("session state is unavailable".to_owned()),
+        }
+    }
+
+    pub fn request_reload(&self) {
+        self.reload_requested.set(true);
+    }
+
+    pub fn take_reload_request(&self) -> bool {
+        self.reload_requested.replace(false)
     }
 
     pub fn clear_loader_modules(&self) {
@@ -73,6 +99,7 @@ impl Host {
         loader.import_map = ImportMap::default();
         loader.module_attempts = 0;
         self.fetch_requests.set(0);
+        self.reload_requested.set(false);
     }
 
     pub fn fetch_resource(

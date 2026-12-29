@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 pub const DEFAULT_MAX_TABS: u32 = 8;
@@ -45,17 +45,6 @@ impl DaemonConfig {
 
     pub fn idle_timeout_ms(&self) -> u64 {
         self.idle_timeout.as_millis() as u64
-    }
-
-    pub fn resolved_state_dir(&self, socket_path: &Path) -> PathBuf {
-        if let Some(directory) = &self.state_dir {
-            return directory.clone();
-        }
-        socket_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .map(|parent| parent.join("sessions"))
-            .unwrap_or_else(|| PathBuf::from("sessions"))
     }
 }
 

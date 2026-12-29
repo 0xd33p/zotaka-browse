@@ -3,8 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::request::SnapshotOptions;
+use crate::session::{SessionOp, SessionReply};
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 3;
+pub const WORKER_PROTOCOL_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -28,6 +29,10 @@ pub enum WorkerRequest {
         body: Vec<u8>,
         error: Option<String>,
     },
+    SessionResult {
+        request_id: u64,
+        reply: SessionReply,
+    },
     Shutdown,
 }
 
@@ -40,6 +45,7 @@ pub enum WorkerResponse {
         generation: u64,
         page_errors: Vec<PageError>,
         console: Vec<ConsoleMessage>,
+        reload: bool,
     },
     Snapshot {
         url: String,
@@ -57,6 +63,10 @@ pub enum WorkerResponse {
         request_id: u64,
         url: String,
         headers: Vec<(String, String)>,
+    },
+    Session {
+        request_id: u64,
+        op: SessionOp,
     },
     Status(WorkerStatus),
     Error {
