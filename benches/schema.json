@@ -152,6 +152,9 @@
                 "pss_observed_max_gap_ms": { "type": "number", "minimum": 0 },
                 "pss_method": { "const": "smaps_rollup" },
                 "snapshot_bytes": { "type": "integer", "minimum": 1 },
+                "session_start": { "enum": ["warm", "cold", null] },
+                "warm_start_ms": { "type": ["number", "null"], "minimum": 0 },
+                "cold_worker_start_ms": { "type": ["number", "null"], "minimum": 0 },
                 "ok": { "const": true }
               }
             }

@@ -42,8 +42,12 @@ class ZotakaEngine:
         if not self.daemon_binary.is_file():
             raise RuntimeError(f"zotakad binary missing: {self.daemon_binary}")
 
+    def worker_binary(self) -> Path:
+        return self.daemon_binary.parent / "zotaka-worker"
+
     def metadata(self) -> dict:
-        return {
+        worker = self.worker_binary()
+        metadata = {
             "name": self.name,
             "version": workspace_version(),
             "profile": self.profile,
@@ -57,11 +61,17 @@ class ZotakaEngine:
                 "SPA fixture skipped until JavaScript and fetch land",
             ],
         }
+        if worker.is_file():
+            metadata["worker_binary"] = binary_info(worker)
+        return metadata
 
     def cache_targets(self) -> list[Path]:
-        paths = [self.cli_binary, self.daemon_binary, config.FIXTURES_DIR]
+        paths = [self.cli_binary, self.daemon_binary, self.worker_binary(), config.FIXTURES_DIR]
         paths.extend(page_cache.collect_dependency_files(self.cli_binary))
         paths.extend(page_cache.collect_dependency_files(self.daemon_binary))
+        worker = self.worker_binary()
+        if worker.is_file():
+            paths.extend(page_cache.collect_dependency_files(worker))
         return page_cache.collect_files(paths)
 
     def measure_run(self, url: str, ready_expression: str | None, pss_interval_ms: float) -> dict:
@@ -119,6 +129,15 @@ class ZotakaEngine:
             snapshot_text = snapshot_result.get("snapshot") or ""
             if not snapshot_text:
                 raise ZotakaProtocolError("snapshot answer was empty")
+            daemon_status = request(
+                socket_path,
+                {"verb": "daemon.status", "params": None},
+            )
+            daemon_metrics = daemon_status.get("metrics") or {}
+            session_status = request(
+                socket_path,
+                {"verb": "session.status", "session": session_id, "params": None},
+            )
             sampler_result = sampler.stop()
             sampler = None
             return {
@@ -126,6 +145,9 @@ class ZotakaEngine:
                 "snapshot_ms": round(snapshot_ms, 3),
                 "snapshot_bytes": len(snapshot_text.encode("utf-8")),
                 "snapshot_generation": snapshot_result.get("generation"),
+                "session_start": session_status.get("start"),
+                "warm_start_ms": daemon_metrics.get("warm_start_ms"),
+                "cold_worker_start_ms": daemon_metrics.get("cold_start_ms"),
                 "ok": True,
                 **sampler_result,
             }
