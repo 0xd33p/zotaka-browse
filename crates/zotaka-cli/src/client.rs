@@ -1,6 +1,6 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use zotaka_protocol::{ErrorCode, ProtocolError, Request, Response};
@@ -12,6 +12,10 @@ pub struct Client {
 impl Client {
     pub fn new(socket_path: PathBuf) -> Self {
         Self { socket_path }
+    }
+
+    pub fn reachable(socket_path: &Path) -> bool {
+        UnixStream::connect(socket_path).is_ok()
     }
 
     pub fn send(&self, request: &Request) -> Result<Response, ProtocolError> {

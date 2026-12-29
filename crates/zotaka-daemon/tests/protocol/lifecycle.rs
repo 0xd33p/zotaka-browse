@@ -1,5 +1,6 @@
 use std::fs;
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+use std::process::Command;
 
 use serde_json::Value;
 use tempfile::tempdir;
@@ -46,4 +47,18 @@ fn env_socket_override_starts_daemon_at_custom_path() {
     assert!(socket.exists());
     let response = daemon.request(&Request::new("bogus", None, Value::Null));
     assert!(!response.ok);
+}
+
+#[test]
+fn existing_regular_file_at_socket_path_is_not_removed() {
+    let dir = tempdir().expect("tempdir");
+    let socket = dir.path().join("not-a-socket");
+    fs::write(&socket, "keep").expect("write regular file");
+    let output = Command::new(env!("CARGO_BIN_EXE_zotakad"))
+        .arg("--socket")
+        .arg(&socket)
+        .output()
+        .expect("run zotakad");
+    assert!(!output.status.success());
+    assert_eq!(fs::read_to_string(&socket).expect("read file"), "keep");
 }

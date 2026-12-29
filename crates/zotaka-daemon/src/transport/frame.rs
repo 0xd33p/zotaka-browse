@@ -9,21 +9,24 @@ pub enum FrameError {
     Empty,
     TooLarge,
     InvalidUtf8,
-    Io(io::Error),
+    Io,
 }
 
 pub fn read_request_line(stream: &UnixStream) -> Result<String, FrameError> {
-    let reader_stream = stream.try_clone().map_err(FrameError::Io)?;
+    let reader_stream = stream.try_clone().map_err(|_| FrameError::Io)?;
     let mut reader = BufReader::new(reader_stream);
     let mut bytes = Vec::new();
     {
-        let mut limited = (&mut reader).take((MAX_MESSAGE_BYTES + 1) as u64);
+        let mut limited = (&mut reader).take((MAX_MESSAGE_BYTES + 2) as u64);
         limited
             .read_until(b'\n', &mut bytes)
-            .map_err(FrameError::Io)?;
+            .map_err(|_| FrameError::Io)?;
     }
     if bytes.is_empty() {
         return Err(FrameError::Empty);
+    }
+    if bytes.last() == Some(&b'\n') {
+        bytes.pop();
     }
     if bytes.len() > MAX_MESSAGE_BYTES {
         return Err(FrameError::TooLarge);

@@ -10,7 +10,9 @@ use serde_json::Value;
 use tempfile::TempDir;
 use zotaka_protocol::socket::{RUNTIME_DIR_NAME, SOCKET_FILE_NAME};
 
+#[path = "../../shared/fixture_server.rs"]
 mod server;
+
 pub use server::FixtureServer;
 use zotaka_protocol::{ActResult, ProtocolError, Request, Response, SnapshotResult, verbs};
 

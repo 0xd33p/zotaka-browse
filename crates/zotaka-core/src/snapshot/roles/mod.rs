@@ -1,8 +1,15 @@
 mod classify;
 mod name;
 
-pub(crate) use classify::{classify, has_semantic_children, is_interactive};
+use crate::dom::{Dom, NodeId};
+
+pub(crate) use classify::{classify, has_structured_child, is_interactive};
 pub(crate) use name::accessible_name;
+
+fn non_empty_attribute(dom: &Dom, id: NodeId, name: &str) -> Option<String> {
+    dom.attribute(id, name)
+        .filter(|value| !value.trim().is_empty())
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RoleKind {

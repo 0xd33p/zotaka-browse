@@ -1,7 +1,7 @@
 use zotaka_core::{Page, Snapshot};
 use zotaka_protocol::{ProtocolError, SnapshotOptions};
 
-pub trait PageHost: Send {
+pub trait PageBackend: Send {
     fn navigate(&mut self, url: &str, body: &[u8]) -> Result<(), ProtocolError>;
     fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError>;
     fn generation(&self) -> u64;
@@ -9,23 +9,23 @@ pub trait PageHost: Send {
     fn title(&self) -> String;
 }
 
-pub struct LocalPageHost {
+pub struct LocalPageBackend {
     page: Page,
 }
 
-impl LocalPageHost {
+impl LocalPageBackend {
     pub fn new() -> Self {
         Self { page: Page::new() }
     }
 }
 
-impl Default for LocalPageHost {
+impl Default for LocalPageBackend {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl PageHost for LocalPageHost {
+impl PageBackend for LocalPageBackend {
     fn navigate(&mut self, url: &str, body: &[u8]) -> Result<(), ProtocolError> {
         self.page.load(url, body)
     }

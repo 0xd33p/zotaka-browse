@@ -25,28 +25,6 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::StaleRef => "stale_ref",
-            Self::Covered => "covered",
-            Self::Disabled => "disabled",
-            Self::Navigating => "navigating",
-            Self::NotFound => "not_found",
-            Self::Timeout => "timeout",
-            Self::SandboxDenied => "sandbox_denied",
-            Self::QuotaExceeded => "quota_exceeded",
-            Self::WorkerCrashed => "worker_crashed",
-            Self::Unsupported => "unsupported",
-            Self::FetchFailed => "fetch_failed",
-            Self::ParseFailed => "parse_failed",
-            Self::MalformedJson => "malformed_json",
-            Self::MalformedRequest => "malformed_request",
-            Self::UnknownVerb => "unknown_verb",
-            Self::DaemonUnavailable => "daemon_unavailable",
-            Self::Internal => "internal",
-        }
-    }
-
     pub fn default_retryable(self) -> bool {
         matches!(
             self,
@@ -57,7 +35,10 @@ impl ErrorCode {
 
 impl fmt::Display for ErrorCode {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.as_str())
+        match serde_json::to_value(self) {
+            Ok(serde_json::Value::String(name)) => formatter.write_str(&name),
+            _ => formatter.write_str("internal"),
+        }
     }
 }
 

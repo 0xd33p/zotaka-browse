@@ -1,6 +1,6 @@
 use crate::dom::{Dom, NodeId};
 
-use super::{RoleInfo, RoleKind};
+use super::{RoleInfo, RoleKind, non_empty_attribute};
 
 pub(crate) fn is_interactive(role: &str) -> bool {
     matches!(
@@ -74,12 +74,15 @@ pub(crate) fn classify(dom: &Dom, id: NodeId) -> RoleInfo {
     }
 }
 
-fn input_role(dom: &Dom, id: NodeId) -> RoleInfo {
-    let input_type = dom
-        .attribute(id, "type")
+pub(super) fn input_type_of(dom: &Dom, id: NodeId) -> String {
+    dom.attribute(id, "type")
         .unwrap_or_default()
         .trim()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn input_role(dom: &Dom, id: NodeId) -> RoleInfo {
+    let input_type = input_type_of(dom, id);
     let role = match input_type.as_str() {
         "hidden" => return RoleInfo::skip(),
         "submit" | "button" | "reset" | "image" => "button",
@@ -94,13 +97,7 @@ fn input_role(dom: &Dom, id: NodeId) -> RoleInfo {
 }
 
 fn is_hidden(dom: &Dom, id: NodeId, local: &str) -> bool {
-    if local == "input"
-        && dom
-            .attribute(id, "type")
-            .unwrap_or_default()
-            .trim()
-            .eq_ignore_ascii_case("hidden")
-    {
+    if local == "input" && input_type_of(dom, id) == "hidden" {
         return true;
     }
     if dom.has_attribute(id, "hidden") {
@@ -118,23 +115,11 @@ fn is_hidden(dom: &Dom, id: NodeId, local: &str) -> bool {
             return true;
         }
     }
-    if let Some(style) = dom.attribute(id, "style") {
-        let compact: String = style
-            .chars()
-            .filter(|character| !character.is_whitespace())
-            .collect::<String>()
-            .to_ascii_lowercase();
-        if compact.contains("display:none") || compact.contains("visibility:hidden") {
-            return true;
-        }
-    }
     false
 }
 
-pub(crate) fn has_label_attribute(dom: &Dom, id: NodeId) -> bool {
-    dom.attribute(id, "aria-label")
-        .is_some_and(|value| !value.trim().is_empty())
-        || dom.has_attribute(id, "aria-labelledby")
+fn has_label_attribute(dom: &Dom, id: NodeId) -> bool {
+    non_empty_attribute(dom, id, "aria-label").is_some() || dom.has_attribute(id, "aria-labelledby")
 }
 
 fn is_inline_formatting(local: &str) -> bool {
@@ -160,7 +145,7 @@ fn is_inline_formatting(local: &str) -> bool {
     )
 }
 
-pub(crate) fn has_semantic_children(dom: &Dom, id: NodeId) -> bool {
+pub(crate) fn has_structured_child(dom: &Dom, id: NodeId) -> bool {
     dom.children(id).into_iter().any(|child| {
         if !dom.is_element(child) {
             return false;

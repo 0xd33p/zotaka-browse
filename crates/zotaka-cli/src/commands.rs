@@ -1,4 +1,3 @@
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -9,7 +8,8 @@ use zotaka_protocol::{ActResult, ErrorCode, ProtocolError, Request, SnapshotResu
 
 use crate::args::{Command, Invocation};
 use crate::client::Client;
-use crate::daemon::{ensure_daemon, read_last_session, write_last_session};
+use crate::daemon::ensure_daemon;
+use crate::session_file::{read_last_session, write_last_session};
 
 pub struct CommandOutput {
     pub json: Value,
@@ -78,7 +78,7 @@ fn snapshot_with_client(
 }
 
 fn stop(socket_path: &Path) -> Result<CommandOutput, ProtocolError> {
-    if UnixStream::connect(socket_path).is_err() {
+    if !Client::reachable(socket_path) {
         return Ok(CommandOutput {
             json: json!({ "stopped": false }),
             human: "daemon is not running".to_owned(),

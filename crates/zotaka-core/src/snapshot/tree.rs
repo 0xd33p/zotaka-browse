@@ -1,24 +1,21 @@
-use std::collections::HashMap;
-
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
 use super::roles::{self, RoleInfo, RoleKind};
 use crate::dom::{Dom, NodeId, collapse_whitespace};
+use crate::refs::Refs;
 
 const NAME_LIMIT: usize = 120;
 
 pub(crate) fn render_tree(
     dom: &Dom,
     options: &SnapshotOptions,
-    refs: &mut HashMap<NodeId, u64>,
-    next_ref: &mut u64,
+    refs: &mut Refs,
 ) -> Result<String, ProtocolError> {
     let start = resolve_start(dom, options, refs)?;
     let mut renderer = Renderer {
         dom,
         options,
         refs,
-        next_ref,
         lines: Vec::new(),
     };
     renderer.walk_node(start, 0);
@@ -28,7 +25,7 @@ pub(crate) fn render_tree(
 fn resolve_start(
     dom: &Dom,
     options: &SnapshotOptions,
-    refs: &HashMap<NodeId, u64>,
+    refs: &Refs,
 ) -> Result<NodeId, ProtocolError> {
     let Some(scope) = options.scope.as_deref() else {
         return Ok(dom.find_element("body").unwrap_or_else(|| dom.document()));
@@ -36,10 +33,7 @@ fn resolve_start(
     let number = scope
         .strip_prefix('e')
         .and_then(|digits| digits.parse::<u64>().ok());
-    let found = number.and_then(|number| {
-        refs.iter()
-            .find_map(|(node, value)| (*value == number).then_some(*node))
-    });
+    let found = number.and_then(|number| refs.node_for(number));
     found.ok_or_else(|| {
         ProtocolError::new(
             ErrorCode::NotFound,
@@ -51,8 +45,7 @@ fn resolve_start(
 struct Renderer<'a> {
     dom: &'a Dom,
     options: &'a SnapshotOptions,
-    refs: &'a mut HashMap<NodeId, u64>,
-    next_ref: &'a mut u64,
+    refs: &'a mut Refs,
     lines: Vec<String>,
 }
 
@@ -73,7 +66,7 @@ impl Renderer<'_> {
             RoleKind::Label => self.walk_children(id, depth, true),
             RoleKind::Leaf => self.emit_element(id, depth, &info, false),
             RoleKind::TextContainer => {
-                if roles::has_semantic_children(self.dom, id) {
+                if roles::has_structured_child(self.dom, id) {
                     self.emit_element(id, depth, &info, false);
                     self.walk_children(id, depth + 1, false);
                 } else {
@@ -159,13 +152,7 @@ impl Renderer<'_> {
     }
 
     fn ref_for(&mut self, id: NodeId) -> u64 {
-        if let Some(existing) = self.refs.get(&id) {
-            return *existing;
-        }
-        *self.next_ref += 1;
-        let number = *self.next_ref;
-        self.refs.insert(id, number);
-        number
+        self.refs.assign(id)
     }
 }
 
