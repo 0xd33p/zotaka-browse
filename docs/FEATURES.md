@@ -2,7 +2,7 @@
 
 > **Scope:** Feature acceptance checklist: what the product does, how to try it, and what must happen. Tick a feature only after trying it against the code; maintenance rules live in [AGENTS.md](../AGENTS.md#documentation-maintenance).
 
-What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, `wait`, `observe`, `read`, `find`, `screenshot` (with `--annotate` labels mapped to Refs and PNG images fetched only while rasterizing), and the `console`/`network`/`download` diagnostics work through the protocol and CLI with documented retention limits, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
+What the product does, for acceptance. Each row says what to do and what must happen. Checked against the repo on 2026-12-30: the walking skeleton builds, `zotaka open` returns a Snapshot through a per-session worker, styled fixtures expose computed styles and layout boxes, page JavaScript runs in V8 from a startup snapshot with events and form controls, timers, layout APIs and observers, ES modules, import maps, `import.meta`, `fetch`, XHR, `AbortController`, typed page errors, a watchdog, and a heap cap, `act` runs Ref-addressed batches with Settle, deltas, revisions, and actionability errors, `wait`, `observe`, `read`, `find`, `screenshot` (with `--annotate` labels mapped to Refs and PNG images fetched only while rasterizing), and the `console`/`network`/`download` diagnostics work through the protocol and CLI with documented retention limits, per-session cookies with SameSite, Web Storage, and history persist across reloads and stay isolated across sessions (incognito by default, nothing written to disk without `--state-dir`), the sessions and isolation rows are built, the `zotaka-app` watch window is built and visually verified on X11 (Wayland visual check blocked on the dev host without a compositor), and the bench harness records pinned-Chrome baselines; the remaining rows are not built. Tick a row only after trying it.
 
 ✅ in the code · 🟡 partly · ❌ not built.
 
@@ -78,8 +78,8 @@ Code: `zotaka-app`
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ❌ | Window opens from app menu | Install the `.deb` / AppImage, launch Zotaka from the menu | Window opens on Wayland and X11; icon and app-menu association work (`app_id` matches `.desktop`); window position is not persisted |
-| ❌ | Session list and connect | Start daemon with two sessions | App lists both sessions; selecting one connects over the daemon socket |
-| ❌ | Watch a session | Agent runs `open` + `act`; open the session in the app | Viewport shows the rendered page (tiny-skia); timeline shows each action with target role/name; last acted element highlighted |
+| ✅ | Session list and connect | Start daemon with two sessions | App lists both sessions; selecting one connects over the daemon socket (integration-tested with two sessions; visual check on X11 showed the list and `--session` connection) |
+| 🟡 | Watch a session | Agent runs `open` + `act`; open the session in the app | Viewport shows the rendered page (tiny-skia); timeline shows each action with target role/name, URL, status, and duration; last acted element highlighted. Visually verified on X11 on Ubuntu 24.04 base (`xwd` window capture: rendered fixture, timeline rows after `act`, highlight box on the acted button, `app_id`/WM_CLASS `zotaka-app`, no persisted window files); Wayland visual check blocked because the dev host has no Wayland compositor (build enables both `wayland` and `x11`) |
 | ❌ | Live frames while watching | Keep the session open in the app; agent navigates and clicks | Frames update at 5–10 fps, latest-frame-wins, no queue growth when the viewer stalls; CPU only while a human watches |
 | ❌ | Takeover | Toggle takeover and click/type in the viewport | Input maps through the letterboxed image rect to page coordinates; page receives the events; agent pause/resume is explicit |
 | ❌ | Failure recording | Watch a session that ends in an error | Event timeline stays readable; failure snapshot/screenshot available |
@@ -102,7 +102,7 @@ Code: repository root
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
 | ✅ | Benchmark harness | `./bench --json` against pinned `chrome-headless-shell` and zotaka | Raw per-run JSON, machine spec in every result, PSS of the process tree, cold and warm runs separate; works outside shared CI |
-| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 79.6 / 51.2 ms and PSS 24.6 / 25.5 MiB (PSS p50 target 20 MB), static throughput 47.3 / 46.6 pages/s trailing Chrome 69.3 / 69.9, binary size 81.54 MiB over the 30 MiB budget (V8 static link); pinned-host baseline still open |
+| 🟡 | Performance budgets | Run the bench suite on a pinned host | Mini run published in [ARCHITECTURE.md](ARCHITECTURE.md#9-roadmap--budgets): static cold start 79.6 / 51.2 ms and PSS 24.6 / 25.5 MiB (PSS p50 target 20 MB), static throughput 47.3 / 46.6 pages/s trailing Chrome 69.3 / 69.9, binary size 100.48 MiB over the 30 MiB budget (V8 static link plus the eframe/wgpu app); pinned-host baseline still open |
 | ❌ | WPT tracking | Run the WPT subset job | Pass count and failure classes published per commit; trend diff in the report |
 | ❌ | Differential vs Chromium | Run the differential harness on the fixture corpus | DOM text, accessibility tree, and layout boxes compared with pinned Chromium; differences listed |
 | ❌ | Fuzzing and property tests | `cargo fuzz` targets and proptest suite in CI | CSS parser, protocol decoder, and image decoders have fuzz targets; round-trips have property tests |
@@ -127,7 +127,7 @@ Code: repository root
 - [x] `wait`, `observe`, and `read` behave as specified against the fixtures.
 - [x] Cookie, storage, and history persist in a session and are absent from a fresh one.
 - [ ] Two sessions run in separate workers; `kill -9` on one leaves the daemon up and the session retryable.
-- [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action.
+- [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action. (X11 visually verified; Wayland visual check blocked on the dev host with no Wayland compositor.)
 - [ ] Packaging installs and launches from the desktop menu on Ubuntu 24.04.
 - [x] `bench --json` produces reproducible numbers against pinned `chrome-headless-shell`; the machine spec is in every result.
 - [ ] WPT subset, differential harness, and fuzz targets run in CI and publish their results.
