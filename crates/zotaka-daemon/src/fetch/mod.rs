@@ -56,10 +56,14 @@ pub struct FetchedResource {
     pub status_text: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+}
+
+pub struct FetchOutcome {
+    pub resource: Result<FetchedResource, ProtocolError>,
     pub set_cookies: Vec<SetCookie>,
 }
 
-impl FetchedResource {
+impl FetchOutcome {
     pub fn apply_cookies(&self, jar: &mut CookieJar) {
         for cookie in &self.set_cookies {
             jar.apply_set_cookie(&cookie.header, &cookie.url);
@@ -71,13 +75,26 @@ pub fn fetch_resource(
     raw_url: &str,
     mut cookies: FetchCookies,
     options: FetchOptions<'_>,
+) -> FetchOutcome {
+    let mut set_cookies = Vec::new();
+    let resource = fetch_inner(raw_url, &mut cookies, options, &mut set_cookies);
+    FetchOutcome {
+        resource,
+        set_cookies,
+    }
+}
+
+fn fetch_inner(
+    raw_url: &str,
+    cookies: &mut FetchCookies,
+    options: FetchOptions<'_>,
+    set_cookies: &mut Vec<SetCookie>,
 ) -> Result<FetchedResource, ProtocolError> {
     let sanitized = sanitize_request_headers(options.headers);
     let mut url = request::parse_url(raw_url)?;
     let mut method = options.method;
     let mut body = options.body.map(<[u8]>::to_vec);
     let mut content_type = options.content_type.map(str::to_owned);
-    let mut set_cookies = Vec::new();
     let mut redirects = 0usize;
     loop {
         let same_site =
@@ -131,7 +148,6 @@ pub fn fetch_resource(
             status_text,
             headers,
             body,
-            set_cookies,
         });
     }
 }

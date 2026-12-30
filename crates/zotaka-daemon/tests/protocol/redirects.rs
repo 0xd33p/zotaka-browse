@@ -1,7 +1,9 @@
 use serde_json::json;
-use zotaka_protocol::ActResult;
+use zotaka_protocol::{ActResult, ErrorCode};
 
-use crate::support::{FixtureServer, act_result, find_ref, navigate, open, snapshot, start_daemon};
+use crate::support::{
+    FixtureServer, act_result, cookies, error_of, find_ref, navigate, open, snapshot, start_daemon,
+};
 
 #[test]
 fn redirect_matrix_applies_fetch_method_rules_for_get_and_post() {
@@ -64,5 +66,27 @@ fn cookies_from_every_redirect_hop_apply_before_the_next_request() {
     assert!(
         after.contains("- paragraph \"cookie=hop1=one; hop2=two\""),
         "{after}"
+    );
+}
+
+#[test]
+fn cookies_from_completed_hops_survive_a_later_hop_failure() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = start_daemon();
+    let opened = open(&daemon, &server.url("/fixture.html"));
+    let error = error_of(navigate(
+        &daemon,
+        Some(&opened.session),
+        &server.url("/hop/fail"),
+    ));
+    assert_eq!(error.code, ErrorCode::FetchFailed);
+    let jar = cookies(&daemon, &opened.session);
+    assert!(
+        jar["cookies"]
+            .as_array()
+            .expect("cookies")
+            .iter()
+            .any(|cookie| cookie["name"] == "hopfail" && cookie["value"] == "1"),
+        "{jar}"
     );
 }

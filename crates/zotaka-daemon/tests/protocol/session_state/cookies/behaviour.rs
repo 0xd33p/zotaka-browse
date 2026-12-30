@@ -61,7 +61,12 @@ fn secure_and_prefix_cookies_use_localhost_as_a_secure_context() {
     let opened = open(&daemon, &server.localhost_url("/secure-set"));
     let snap = snapshot(&daemon, &opened.session).snapshot;
     let doc_line = paragraph(&snap, "doc=");
-    for expected in ["secure=1", "__Host-host=1", "__Secure-sec=1"] {
+    for expected in [
+        "secure=1",
+        "__Host-host=1",
+        "__Host-nopath=1",
+        "__Secure-sec=1",
+    ] {
         assert!(doc_line.contains(expected), "{doc_line}");
     }
     for rejected in [
@@ -79,8 +84,14 @@ fn secure_and_prefix_cookies_use_localhost_as_a_secure_context() {
         .iter()
         .map(|cookie| cookie["name"].as_str().unwrap_or_default().to_owned())
         .collect::<Vec<_>>();
-    assert_eq!(names.len(), 4, "{names:?}");
-    for expected in ["secure", "__Host-host", "__Secure-sec", "secret"] {
+    assert_eq!(names.len(), 5, "{names:?}");
+    for expected in [
+        "secure",
+        "__Host-host",
+        "__Host-nopath",
+        "__Secure-sec",
+        "secret",
+    ] {
         assert!(names.contains(&expected.to_owned()), "{names:?}");
     }
     let echoed: ActResult = navigate(
@@ -93,6 +104,7 @@ fn secure_and_prefix_cookies_use_localhost_as_a_secure_context() {
     for expected in [
         "secure=1",
         "__Host-host=1",
+        "__Host-nopath=1",
         "__Secure-sec=1",
         "secret=hidden",
     ] {
@@ -107,6 +119,7 @@ fn secure_and_prefix_cookies_use_localhost_as_a_secure_context() {
     let insecure_doc = paragraph(&insecure_snap, "doc=");
     assert!(!insecure_doc.contains("secure=1"), "{insecure_doc}");
     assert!(!insecure_doc.contains("__Host-host"), "{insecure_doc}");
+    assert!(!insecure_doc.contains("__Host-nopath"), "{insecure_doc}");
     assert!(!insecure_doc.contains("__Secure-sec"), "{insecure_doc}");
     let insecure_jar = cookies(&daemon, &insecure.session);
     let insecure_names = insecure_jar["cookies"]

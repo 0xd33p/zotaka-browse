@@ -29,6 +29,7 @@ pub fn respond(
         "/redirect/307" => redirect("307 Temporary Redirect", "/echo-request?status=307"),
         "/redirect/308" => redirect("308 Permanent Redirect", "/echo-request?status=308"),
         "/hop/first" => hop("302 Found", "/hop/second", "hop1=one; Path=/\r\n"),
+        "/hop/fail" => hop("302 Found", "/drop", "hopfail=1; Path=/\r\n"),
         "/hop/second" => hop(
             "303 See Other",
             "/echo-request?status=303",
@@ -87,7 +88,7 @@ fn secure_set() -> RouteResponse {
         status: "200 OK",
         content_type: "text/html; charset=utf-8",
         body: b"<!DOCTYPE html><html><head><title>Secure Set</title></head><body><h1>Secure Set</h1><script>const out=document.createElement(\"p\");out.textContent=\"doc=\"+document.cookie;document.body.appendChild(out);</script></body></html>".to_vec(),
-        extra_headers: "Set-Cookie: secure=1; Path=/; Secure\r\nSet-Cookie: __Host-host=1; Path=/; Secure\r\nSet-Cookie: __Secure-sec=1; Path=/; Secure\r\nSet-Cookie: __Host-badpath=1; Path=/admin; Secure\r\nSet-Cookie: __Host-baddomain=1; Path=/; Secure; Domain=localhost\r\nSet-Cookie: __Secure-nosecure=1; Path=/\r\nSet-Cookie: secret=hidden; Path=/; HttpOnly\r\n"
+        extra_headers: "Set-Cookie: secure=1; Path=/; Secure\r\nSet-Cookie: __Host-host=1; Path=/; Secure\r\nSet-Cookie: __Host-nopath=1; Secure\r\nSet-Cookie: __Secure-sec=1; Path=/; Secure\r\nSet-Cookie: __Host-badpath=1; Path=/admin; Secure\r\nSet-Cookie: __Host-baddomain=1; Path=/; Secure; Domain=localhost\r\nSet-Cookie: __Secure-nosecure=1; Path=/\r\nSet-Cookie: secret=hidden; Path=/; HttpOnly\r\n"
             .to_owned(),
     })
 }
