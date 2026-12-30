@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Fetch Errors</title>
+  </head>
+  <body>
+    <h1>Fetch Errors</h1>
+    <script type="module">
+      fetch("/post-echo", { method: "PUT" });
+      fetch("/post-echo", { method: "POST", body: new ArrayBuffer(4) });
+    </script>
+  </body>
+</html>

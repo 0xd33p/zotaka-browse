@@ -32,6 +32,7 @@ fn click_event(reference: Option<&str>, ok: bool) -> SessionEvent {
             Some("stale_ref: missing".to_owned())
         },
         duration_ms: 32,
+        files: Vec::new(),
     }
 }
 
@@ -47,6 +48,7 @@ fn navigate_event() -> SessionEvent {
         status: "ok".to_owned(),
         error: None,
         duration_ms: 41,
+        files: Vec::new(),
     }
 }
 

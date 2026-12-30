@@ -12,6 +12,7 @@ pub struct DeferredFetch {
     activity_id: u64,
     url: String,
     kind: String,
+    method: FetchMethod,
     started: Instant,
     receiver: Receiver<FetchOutcome>,
 }
@@ -29,6 +30,9 @@ impl DeferredFetches {
         activity_id: u64,
         url: String,
         kind: String,
+        method: FetchMethod,
+        body: Option<Vec<u8>>,
+        content_type: Option<String>,
         started: Instant,
         cookies: FetchCookies,
         headers: Vec<(String, String)>,
@@ -41,9 +45,9 @@ impl DeferredFetches {
                 &target,
                 cookies,
                 FetchOptions {
-                    method: FetchMethod::Get,
-                    body: None,
-                    content_type: None,
+                    method,
+                    body: body.as_deref(),
+                    content_type: content_type.as_deref(),
                     headers: &headers,
                     accept_language: &accept_language,
                     max_body_bytes: None,
@@ -56,6 +60,7 @@ impl DeferredFetches {
             activity_id,
             url,
             kind,
+            method,
             started,
             receiver,
         });
@@ -74,6 +79,7 @@ impl DeferredFetches {
                         entry.request_id,
                         &entry.url,
                         &entry.kind,
+                        entry.method.as_str(),
                         entry.started,
                         outcome,
                     );
@@ -105,12 +111,14 @@ impl DeferredFetches {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn complete(
     session: &mut Session,
     disk_max_bytes: u64,
     request_id: u64,
     url: &str,
     kind: &str,
+    method: &str,
     started: Instant,
     outcome: FetchOutcome,
 ) -> FetchDelivery {
@@ -126,7 +134,7 @@ fn complete(
         page_url: &session.url,
         origin,
     };
-    match finish_subresource_fetch(&mut context, url, kind, started, outcome.resource) {
+    match finish_subresource_fetch(&mut context, url, kind, method, started, outcome.resource) {
         Ok(resource) => FetchDelivery {
             request_id,
             url: resource.url,

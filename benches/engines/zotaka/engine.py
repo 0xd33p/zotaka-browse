@@ -55,9 +55,9 @@ class ZotakaEngine:
             "daemon_binary": binary_info(self.daemon_binary),
             "capabilities": config.ENGINE_CAPABILITY_NOTES[self.name],
             "limitations": [
-                "fetch and XMLHttpRequest are GET-only and route through the daemon broker; ES modules, import maps, import.meta, and AbortController are supported",
+                "fetch and XMLHttpRequest support GET and POST with string, URLSearchParams, and FormData bodies through the daemon broker; ES modules, import maps, import.meta, and AbortController are supported",
                 "external link stylesheets are not fetched yet",
-                "form POST submits application/x-www-form-urlencoded; actions cover click, type, select, check, hover, scroll, key, and navigate with a default 25 ms settle quiet window",
+                "form POST submits application/x-www-form-urlencoded or multipart/form-data with file inputs; actions cover click, type, select, check, hover, scroll, key, navigate, and upload with a default 25 ms settle quiet window",
             ],
         }
         if worker.is_file():

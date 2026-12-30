@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use zotaka_protocol::{ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
+use zotaka_protocol::{ErrorCode, NavigationMethod, ProtocolError, WorkerRequest, WorkerResponse};
 
 use super::Daemon;
-use super::bridge::{FetchContext, apply_session_op, fetch_subresource};
+use super::bridge::{FetchContext, SubresourceRequest, apply_session_op, fetch_subresource};
 use super::deferred::DeferredFetches;
-use crate::fetch::FetchCookies;
+use crate::fetch::{FetchCookies, FetchMethod, prepare_body};
 use crate::session::{Session, StartKind};
 use crate::worker::{BridgeCall, BridgeReply, FetchReply, WorkerCallError, WorkerHandle};
 
@@ -82,6 +82,7 @@ impl Daemon {
             let Session {
                 worker: worker_slot,
                 state,
+                uploads,
                 disk_bytes,
                 url: page_url,
                 activity,
@@ -95,6 +96,7 @@ impl Daemon {
                     .with_context(Some(session_id), generation_before));
             };
             let disk_max_bytes = self.config.disk_max_bytes;
+            let max_request_body_bytes = self.config.max_request_body_bytes;
             let accept_language = self.config.accept_language.clone();
             let origin = *session_created;
             let mut bridge = |call: BridgeCall| -> BridgeReply {
@@ -105,7 +107,28 @@ impl Daemon {
                         headers,
                         kind,
                         defer,
+                        method,
+                        body,
+                        content_type,
+                        parts,
                     } => {
+                        let fetch_method = match method {
+                            NavigationMethod::Get => FetchMethod::Get,
+                            NavigationMethod::Post => FetchMethod::Post,
+                        };
+                        let prepared = match prepare_body(
+                            fetch_method,
+                            body.as_deref(),
+                            content_type.as_deref(),
+                            &parts,
+                            uploads,
+                            max_request_body_bytes,
+                        ) {
+                            Ok(prepared) => prepared,
+                            Err(error) => {
+                                return BridgeReply::Fetch(FetchReply::Failed(error.message));
+                            }
+                        };
                         if defer && let Some(deferred) = deferred.as_deref_mut() {
                             let cookies = FetchCookies {
                                 jar: state.cookies.clone(),
@@ -118,6 +141,9 @@ impl Daemon {
                                 activity_id,
                                 url,
                                 kind,
+                                fetch_method,
+                                prepared.bytes,
+                                prepared.content_type,
                                 Instant::now(),
                                 cookies,
                                 headers,
@@ -135,11 +161,20 @@ impl Daemon {
                             page_url: &*page_url,
                             origin,
                         };
+                        let request = SubresourceRequest {
+                            url,
+                            headers,
+                            kind,
+                            method: fetch_method,
+                            body,
+                            content_type,
+                            parts,
+                        };
                         match fetch_subresource(
                             &mut context,
-                            &url,
-                            &headers,
-                            &kind,
+                            uploads,
+                            max_request_body_bytes,
+                            request,
                             &accept_language,
                         ) {
                             Ok(resource) => BridgeReply::Fetch(FetchReply::Ready(resource)),

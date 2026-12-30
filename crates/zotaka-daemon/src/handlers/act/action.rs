@@ -1,8 +1,9 @@
 use zotaka_protocol::{
-    ActionRequest, ActionTarget, ErrorCode, NavigationTarget, ProtocolError, WorkerRequest,
-    WorkerResponse,
+    ActionRequest, ActionTarget, ErrorCode, NavigationTarget, ProtocolError, UploadFileInfo,
+    WorkerRequest, WorkerResponse,
 };
 
+use super::upload::apply_upload;
 use crate::daemon::Daemon;
 use crate::handlers::PageErrors;
 use crate::session::Session;
@@ -11,6 +12,7 @@ pub(super) struct ActionOutcome {
     pub navigation: Option<NavigationTarget>,
     pub reload: bool,
     pub target: Option<ActionTarget>,
+    pub files: Vec<UploadFileInfo>,
 }
 
 pub(super) fn apply_action(
@@ -20,6 +22,9 @@ pub(super) fn apply_action(
     action: ActionRequest,
     errors: &mut PageErrors,
 ) -> Result<ActionOutcome, ProtocolError> {
+    if action.op == "upload" {
+        return apply_upload(daemon, session_id, session, action, errors);
+    }
     let args = serde_json::to_string(&action.args).map_err(|error| {
         ProtocolError::new(
             ErrorCode::MalformedRequest,
@@ -45,6 +50,7 @@ pub(super) fn apply_action(
                 navigation,
                 reload,
                 target,
+                files: Vec::new(),
             })
         }
         other => Err(ProtocolError::new(

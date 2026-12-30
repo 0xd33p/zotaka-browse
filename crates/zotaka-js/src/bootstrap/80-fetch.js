@@ -140,13 +140,14 @@
       return Promise.reject(unsupportedError(formatArg(error), ""));
     }
     const method = options.method === undefined ? "GET" : String(options.method).toUpperCase();
-    if (method !== "GET") {
+    if (method !== "GET" && method !== "POST") {
       return Promise.reject(
-        unsupportedError("fetch method is not supported: " + method + " (GET only)", url),
+        unsupportedError("fetch method is not supported: " + method + " (GET and POST only)", url),
       );
     }
-    if (options.body !== undefined && options.body !== null) {
-      return Promise.reject(unsupportedError("fetch request bodies are not supported (GET only)", url));
+    const encoded = buildRequestBody(method, options.body);
+    if (!encoded.ok) {
+      return Promise.reject(unsupportedError(encoded.message, url));
     }
     let requestHeaders;
     try {
@@ -154,7 +155,12 @@
     } catch (error) {
       return Promise.reject(unsupportedError(formatArg(error), url));
     }
-    const result = native.fetch_request(url, requestHeaders, "fetch");
+    const result = native.fetch_request(
+      url,
+      requestHeaders,
+      "fetch",
+      JSON.stringify(encoded.request),
+    );
     if (result.pending) {
       const requestId = result.id;
       return new Promise(function (resolve, reject) {

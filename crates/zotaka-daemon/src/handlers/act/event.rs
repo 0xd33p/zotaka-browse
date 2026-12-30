@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use zotaka_protocol::{ActionTarget, ProtocolError, SessionEvent};
+use zotaka_protocol::{ActionTarget, ProtocolError, SessionEvent, UploadFileInfo};
 
 use crate::session::Session;
 
@@ -9,6 +9,7 @@ pub(super) fn push_action_event(
     op: &str,
     reference: &Option<String>,
     target: Option<ActionTarget>,
+    files: &[UploadFileInfo],
     result: &Result<(), ProtocolError>,
     started: Instant,
 ) {
@@ -44,5 +45,6 @@ pub(super) fn push_action_event(
         status,
         error,
         duration_ms: started.elapsed().as_millis() as u64,
+        files: files.to_vec(),
     });
 }

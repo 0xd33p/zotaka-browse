@@ -4,16 +4,19 @@ use std::sync::atomic::Ordering;
 use serde_json::Value;
 use zotaka_core::dom::NodeId;
 use zotaka_protocol::{
-    ErrorCode, NavigationMethod, NavigationTarget, ProtocolError, SessionOp, SessionReply,
+    ErrorCode, MultipartPart, MultipartValue, NavigationMethod, NavigationTarget, ProtocolError,
+    SessionOp, SessionReply,
 };
 
 use super::{ActOutcome, PageRuntime, internal_error};
-use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge, WebRequest};
 use crate::isolate::ActionRun;
 use crate::watchdog::WatchdogToken;
 
-const REF_ACTIONS: &[&str] = &["click", "type", "select", "check", "hover"];
-const OPS: &[&str] = &["click", "type", "select", "check", "hover", "scroll", "key"];
+const REF_ACTIONS: &[&str] = &["click", "type", "select", "check", "hover", "upload"];
+const OPS: &[&str] = &[
+    "click", "type", "select", "check", "hover", "scroll", "key", "upload",
+];
 
 impl PageRuntime {
     pub fn act<F, S>(
@@ -25,7 +28,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<ActOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));
@@ -141,7 +144,7 @@ impl PageRuntime {
         let Some(target) = target else {
             return Ok(());
         };
-        if matches!(op, "click" | "type" | "select" | "check") {
+        if matches!(op, "click" | "type" | "select" | "check" | "upload") {
             let page = self.host.page.borrow();
             if page.effective_disabled(target) {
                 let generation = page.generation();
@@ -201,36 +204,90 @@ fn parse_action_result(json: &str) -> Result<ActionResult, ProtocolError> {
             .to_owned();
         return Err(ProtocolError::new(code, message));
     }
-    let navigation = value.get("navigation").and_then(Value::as_str).map(|url| {
-        let method = value
-            .get("method")
-            .and_then(Value::as_str)
-            .and_then(|method| {
-                if method.eq_ignore_ascii_case("POST") {
-                    Some(NavigationMethod::Post)
-                } else if method.eq_ignore_ascii_case("GET") {
-                    Some(NavigationMethod::Get)
-                } else {
-                    None
+    let navigation = match value.get("navigation").and_then(Value::as_str) {
+        Some(url) => {
+            let method = value
+                .get("method")
+                .and_then(Value::as_str)
+                .and_then(|method| {
+                    if method.eq_ignore_ascii_case("POST") {
+                        Some(NavigationMethod::Post)
+                    } else if method.eq_ignore_ascii_case("GET") {
+                        Some(NavigationMethod::Get)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or(NavigationMethod::Get);
+            Some(match method {
+                NavigationMethod::Post => {
+                    if let Some(parts) = value.get("multipart") {
+                        NavigationTarget::post_multipart(
+                            url.to_owned(),
+                            parse_multipart_parts(parts)?,
+                        )
+                    } else {
+                        let body = value
+                            .get("body")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned();
+                        let content_type = value
+                            .get("contentType")
+                            .and_then(Value::as_str)
+                            .unwrap_or("application/x-www-form-urlencoded")
+                            .to_owned();
+                        NavigationTarget::post(url, body, content_type)
+                    }
                 }
+                NavigationMethod::Get => NavigationTarget::get(url),
             })
-            .unwrap_or(NavigationMethod::Get);
-        match method {
-            NavigationMethod::Post => {
-                let body = value
-                    .get("body")
+        }
+        None => None,
+    };
+    Ok(ActionResult { navigation })
+}
+
+fn parse_multipart_parts(value: &Value) -> Result<Vec<MultipartPart>, ProtocolError> {
+    let entries = value.as_array().ok_or_else(|| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            "action returned invalid multipart parts",
+        )
+    })?;
+    let mut parts = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let name = entry
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                ProtocolError::new(ErrorCode::Internal, "multipart part is missing a name")
+            })?
+            .to_owned();
+        let part_value = match entry.get("kind").and_then(Value::as_str) {
+            Some("text") => MultipartValue::Text(
+                entry
+                    .get("value")
                     .and_then(Value::as_str)
                     .unwrap_or_default()
-                    .to_owned();
-                let content_type = value
-                    .get("contentType")
-                    .and_then(Value::as_str)
-                    .unwrap_or("application/x-www-form-urlencoded")
-                    .to_owned();
-                NavigationTarget::post(url, body, content_type)
+                    .to_owned(),
+            ),
+            Some("file") => MultipartValue::File {
+                id: entry.get("id").and_then(Value::as_u64).ok_or_else(|| {
+                    ProtocolError::new(ErrorCode::Internal, "multipart file part is missing an id")
+                })?,
+            },
+            _ => {
+                return Err(ProtocolError::new(
+                    ErrorCode::Internal,
+                    "multipart part has an unknown kind",
+                ));
             }
-            NavigationMethod::Get => NavigationTarget::get(url),
-        }
-    });
-    Ok(ActionResult { navigation })
+        };
+        parts.push(MultipartPart {
+            name,
+            value: part_value,
+        });
+    }
+    Ok(parts)
 }

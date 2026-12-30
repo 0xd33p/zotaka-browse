@@ -109,10 +109,12 @@ fn worker_messages_round_trip_through_frames() {
             console: Vec::new(),
         },
         WorkerResponse::Acted {
-            navigation: Some(zotaka_protocol::NavigationTarget::post(
+            navigation: Some(zotaka_protocol::NavigationTarget::post_multipart(
                 "http://example.test/next",
-                "field=value",
-                "application/x-www-form-urlencoded",
+                vec![zotaka_protocol::MultipartPart {
+                    name: "document".to_owned(),
+                    value: zotaka_protocol::MultipartValue::File { id: 2 },
+                }],
             )),
             reload: false,
             page_errors: Vec::new(),
@@ -129,8 +131,15 @@ fn worker_messages_round_trip_through_frames() {
             request_id: 3,
             url: "http://example.test/app.js".to_owned(),
             headers: vec![("x-test".to_owned(), "alpha".to_owned())],
-            kind: "script".to_owned(),
+            kind: "fetch".to_owned(),
             defer: false,
+            method: zotaka_protocol::NavigationMethod::Post,
+            body: Some("field=value".to_owned()),
+            content_type: Some("application/x-www-form-urlencoded".to_owned()),
+            parts: vec![zotaka_protocol::MultipartPart {
+                name: "document".to_owned(),
+                value: zotaka_protocol::MultipartValue::File { id: 4 },
+            }],
         },
         WorkerResponse::WaitStepped {
             met: true,

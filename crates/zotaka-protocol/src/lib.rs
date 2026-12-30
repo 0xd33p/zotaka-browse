@@ -19,8 +19,8 @@ pub mod worker;
 pub mod worker_frame;
 
 pub use act::{
-    ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange, NavigationMethod,
-    NavigationTarget,
+    ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange, MultipartPart,
+    MultipartValue, NavigationMethod, NavigationTarget, UploadFileInfo,
 };
 pub use charset::{content_type_charset, decode_html, decode_text};
 pub use diagnostics::{

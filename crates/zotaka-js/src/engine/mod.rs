@@ -7,7 +7,7 @@ use zotaka_protocol::{
     ProtocolError, ScreenshotAnnotation, ScreenshotBox, SessionOp, SessionReply, SnapshotOptions,
 };
 
-use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge, WebRequest};
 use crate::isolate::{IsolateState, termination_error};
 use crate::watchdog::Watchdog;
 
@@ -151,13 +151,10 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
-        let mut adapted =
-            |url: &str, headers: &[(String, String)], _kind: &str, _defer: bool| match fetch(
-                url, headers,
-            ) {
-                Ok(resource) => FetchOutcome::Ready(resource),
-                Err(message) => FetchOutcome::Failed(message),
-            };
+        let mut adapted = |request: WebRequest| match fetch(&request.url, &request.headers) {
+            Ok(resource) => FetchOutcome::Ready(resource),
+            Err(message) => FetchOutcome::Failed(message),
+        };
         let mut no_session =
             |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
         self.snapshot_with_session(options, &mut adapted, &mut no_session)
@@ -170,7 +167,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<SnapshotOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));

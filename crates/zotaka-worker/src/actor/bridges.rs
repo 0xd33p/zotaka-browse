@@ -2,21 +2,18 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, sync_channel};
 
 use zotaka_core::Page;
-use zotaka_js::{FetchOutcome, PageRuntime, Watchdog};
+use zotaka_js::{FetchOutcome, PageRuntime, Watchdog, WebRequest};
 use zotaka_protocol::{SessionOp, SessionReply};
 
 use super::ActorEvent;
 
 pub(super) fn subresource_fetch(
     events: Sender<ActorEvent>,
-) -> impl FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome {
-    move |target: &str, headers: &[(String, String)], kind: &str, defer: bool| {
+) -> impl FnMut(WebRequest) -> FetchOutcome {
+    move |request: WebRequest| {
         let (reply_sender, reply_receiver) = sync_channel(1);
         let sent = events.send(ActorEvent::Fetch {
-            url: target.to_owned(),
-            headers: headers.to_vec(),
-            kind: kind.to_owned(),
-            defer,
+            request,
             reply: reply_sender,
         });
         if sent.is_err() {

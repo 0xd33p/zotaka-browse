@@ -4,6 +4,7 @@ mod pages;
 mod scripts;
 mod state;
 mod support;
+mod upload;
 
 pub use support::RouteResponse;
 
@@ -23,6 +24,7 @@ pub fn respond(
         network::respond,
         state::respond,
         auth::respond,
+        upload::respond,
     ];
     for route in routes {
         if let Some(response) = route(method, path, query, cookie, headers, body) {

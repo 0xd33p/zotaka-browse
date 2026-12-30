@@ -1,4 +1,4 @@
-use zotaka_protocol::{SessionOp, SessionReply};
+use zotaka_protocol::{MultipartPart, NavigationMethod, SessionOp, SessionReply};
 
 pub struct FetchedSubresource {
     pub url: String,
@@ -21,6 +21,10 @@ pub enum BridgeCall {
         headers: Vec<(String, String)>,
         kind: String,
         defer: bool,
+        method: NavigationMethod,
+        body: Option<String>,
+        content_type: Option<String>,
+        parts: Vec<MultipartPart>,
     },
     Session(SessionOp),
 }

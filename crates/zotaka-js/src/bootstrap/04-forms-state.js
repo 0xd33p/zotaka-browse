@@ -146,8 +146,12 @@
       return String(element.textContent || "");
     }
     if (local === "input") {
-      if (hasOwn(state, "value")) return String(state.value);
       const kind = inputKind(element);
+      if (kind === "file") {
+        const files = inputFiles(element);
+        return files.length === 0 ? "" : files[0].name;
+      }
+      if (hasOwn(state, "value")) return String(state.value);
       if (kind === "checkbox" || kind === "radio") {
         const raw = element.getAttribute("value");
         return raw === null ? "on" : raw;
@@ -162,6 +166,7 @@
 
   function setValueOf(element, value) {
     const text = value === null || value === undefined ? "" : String(value);
+    if (element.localName === "input" && inputKind(element) === "file") return;
     if (element.localName === "select") {
       ensureSelectSelection(element);
       const options = selectOptions(element);

@@ -13,7 +13,7 @@ pub use engine::{
 };
 pub use host::{
     CONSOLE_RETENTION_LIMIT, FetchOutcome, FetchedResource, MAX_FETCH_REQUESTS, MAX_MODULES,
-    SIGNAL_HEAP, SIGNAL_NONE, SIGNAL_TIMEOUT,
+    SIGNAL_HEAP, SIGNAL_NONE, SIGNAL_TIMEOUT, WebRequest,
 };
 pub use isolate::{init_v8, startup_snapshot_bytes};
 pub use watchdog::{NoWatchdog, Watchdog, WatchdogToken};

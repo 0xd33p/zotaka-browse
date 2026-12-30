@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Fetch Upload</title>
+  </head>
+  <body>
+    <h1>Fetch Upload</h1>
+    <form id="upload-form">
+      <p>
+        <label for="title">Title</label>
+        <input id="title" name="title" type="text" value="Report">
+      </p>
+      <p>
+        <label for="doc">Attachment</label>
+        <input id="doc" name="doc" type="file">
+      </p>
+    </form>
+    <button id="send" type="button">Send</button>
+    <div id="result"></div>
+    <script>
+      document.getElementById("send").addEventListener("click", async function () {
+        const form = new FormData(document.getElementById("upload-form"));
+        form.append("extra", "value");
+        const response = await fetch("/upload?format=json", { method: "POST", body: form });
+        const data = await response.json();
+        const lines = ["status=" + response.status];
+        for (const name of Object.keys(data.fields)) {
+          lines.push("field." + name + "=" + data.fields[name]);
+        }
+        for (const file of data.files) {
+          lines.push("file." + file.field + ".filename=" + file.filename);
+          lines.push("file." + file.field + ".contentType=" + file.contentType);
+          lines.push("file." + file.field + ".bytes=" + file.bytes);
+          lines.push("file." + file.field + ".sha256=" + file.sha256);
+        }
+        for (const line of lines) {
+          const row = document.createElement("p");
+          row.textContent = line;
+          document.getElementById("result").appendChild(row);
+        }
+        document.title = "Fetch Upload Done";
+      });
+    </script>
+  </body>
+</html>

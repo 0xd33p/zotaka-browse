@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::act::{ActionTarget, NavigationTarget};
+use crate::act::{ActionTarget, MultipartPart, NavigationMethod, NavigationTarget};
 use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::read::ReadExtract;
@@ -9,7 +9,7 @@ use crate::screenshot::{ScreenshotAnnotation, ScreenshotBox};
 use crate::session::{SessionOp, SessionReply};
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 10;
+pub const WORKER_PROTOCOL_VERSION: u32 = 11;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -96,6 +96,10 @@ pub enum WorkerResponse {
         headers: Vec<(String, String)>,
         kind: String,
         defer: bool,
+        method: NavigationMethod,
+        body: Option<String>,
+        content_type: Option<String>,
+        parts: Vec<MultipartPart>,
     },
     WaitStepped {
         met: bool,

@@ -61,21 +61,20 @@ fn main() -> ExitCode {
         let mut io = io.borrow_mut();
         let (writer, reader) = &mut *io;
         match call {
-            BridgeRequest::Fetch {
-                url,
-                headers,
-                kind,
-                defer,
-            } => {
+            BridgeRequest::Fetch(request) => {
                 let request_id = next_id(&sequence);
                 if write_frame(
                     writer,
                     &WorkerResponse::Fetch {
                         request_id,
-                        url: url.clone(),
-                        headers: headers.clone(),
-                        kind,
-                        defer,
+                        url: request.url,
+                        headers: request.headers,
+                        kind: request.kind,
+                        defer: request.defer,
+                        method: request.method,
+                        body: request.body,
+                        content_type: request.content_type,
+                        parts: request.parts,
                     },
                 )
                 .is_err()

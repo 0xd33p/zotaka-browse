@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::act::Delta;
+use crate::act::{Delta, UploadFileInfo};
 use crate::page::ConsoleLevel;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -31,6 +31,8 @@ pub enum SessionEvent {
         error: Option<String>,
         #[serde(rename = "durationMs", default)]
         duration_ms: u64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<UploadFileInfo>,
     },
     Navigation {
         revision: u64,
