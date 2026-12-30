@@ -8,6 +8,7 @@ members = [
     "crates/zotaka-worker",
     "crates/zotaka-cli",
     "crates/zotaka-app",
+    "crates/zotaka-mcp",
 ]
 
 [workspace.package]
