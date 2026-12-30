@@ -10,7 +10,7 @@ pub use cookies::CookieJar;
 pub use document::{AppliedState, StateDocument, StateError};
 pub use history::{History, HistoryEntry};
 pub use site::same_site;
-pub use storage::{MAX_STORAGE_BYTES, SessionStorage};
+pub use storage::{MAX_STORAGE_BYTES, SessionStorage, StorageImportError};
 
 #[derive(Debug, Clone, Default)]
 pub struct SessionState {

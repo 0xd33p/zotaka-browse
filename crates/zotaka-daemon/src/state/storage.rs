@@ -5,6 +5,12 @@ use zotaka_protocol::StorageKind;
 
 pub const MAX_STORAGE_BYTES: usize = 64 * 1024;
 
+#[derive(Debug)]
+pub enum StorageImportError {
+    Malformed(String),
+    Quota(String),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SessionStorage {
     pub local: BTreeMap<String, BTreeMap<String, String>>,
@@ -109,12 +115,15 @@ impl SessionStorage {
     pub fn import_local(
         &mut self,
         origins: &BTreeMap<String, BTreeMap<String, String>>,
-    ) -> Result<(), String> {
+    ) -> Result<(), StorageImportError> {
         let mut next = self.local.clone();
         for (origin, entries) in origins {
-            let canonical = origin_of(&format!("{origin}/"))?;
+            let canonical =
+                origin_of(&format!("{origin}/")).map_err(StorageImportError::Malformed)?;
             if canonical != *origin {
-                return Err(format!("invalid origin: {origin}"));
+                return Err(StorageImportError::Malformed(format!(
+                    "invalid origin: {origin}"
+                )));
             }
             if entries.is_empty() {
                 continue;
@@ -126,9 +135,9 @@ impl SessionStorage {
         }
         let total = bytes_of(&next).saturating_add(bytes_of(&self.session));
         if total > MAX_STORAGE_BYTES {
-            return Err(format!(
+            return Err(StorageImportError::Quota(format!(
                 "storage quota exceeded: {total} bytes over limit {MAX_STORAGE_BYTES}"
-            ));
+            )));
         }
         self.local = next;
         Ok(())

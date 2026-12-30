@@ -4,28 +4,11 @@ use serde_json::{Value, json};
 use zotaka_protocol::{ActResult, ErrorCode, Request, verbs};
 
 use crate::support::{
-    FixtureServer, act_result, cookies, error_of, find_ref, navigate, open, snapshot, start_daemon,
-    storage,
+    DaemonProcess, FixtureServer, cookies, error_of, login_account, navigate, open, snapshot,
+    start_daemon, storage,
 };
 
-fn login(daemon: &crate::support::DaemonProcess, session: &str) {
-    let text = snapshot(daemon, session).snapshot;
-    let username = find_ref(&text, "textbox", "Username");
-    let password = find_ref(&text, "textbox", "Password");
-    let sign_in = find_ref(&text, "button", "Sign in");
-    let logged_in = act_result(
-        daemon,
-        session,
-        json!([
-            { "op": "type", "ref": username, "args": { "text": "ada" } },
-            { "op": "type", "ref": password, "args": { "text": "secret" } },
-            { "op": "click", "ref": sign_in }
-        ]),
-    );
-    assert_eq!(logged_in.title, "Account");
-}
-
-fn export(daemon: &crate::support::DaemonProcess, session: &str) -> Value {
+fn export(daemon: &DaemonProcess, session: &str) -> Value {
     daemon
         .request(&Request::new(
             verbs::STATE_EXPORT,
@@ -36,7 +19,7 @@ fn export(daemon: &crate::support::DaemonProcess, session: &str) -> Value {
         .expect("state export")
 }
 
-fn import(daemon: &crate::support::DaemonProcess, session: &str, document: Value) -> Value {
+fn import(daemon: &DaemonProcess, session: &str, document: Value) -> Value {
     daemon
         .request(&Request::new(
             verbs::STATE_IMPORT,
@@ -52,7 +35,7 @@ fn state_export_and_import_move_login_between_sessions() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let first = open(&daemon, &server.url("/login.html"));
-    login(&daemon, &first.session);
+    login_account(&daemon, &first.session);
     let origin = server.url("");
     let document = export(&daemon, &first.session);
     assert_eq!(document["session"], first.session);
