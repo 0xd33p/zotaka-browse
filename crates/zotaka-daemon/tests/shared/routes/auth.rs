@@ -20,6 +20,7 @@ pub fn respond(
         "/redirect-matrix.html" => html(REDIRECT_MATRIX_HTML),
         "/samesite-post.html" => html(SAMESITE_POST_HTML),
         "/secure-set" => secure_set(),
+        "/protected.html" => protected(cookie),
         "/login" if method == "POST" => login_post(body),
         "/login" => html(LOGIN_HTML),
         "/account" => account(cookie),
@@ -80,6 +81,15 @@ fn account(cookie: &str) -> RouteResponse {
     }
     html(
         "<!DOCTYPE html><html><head><title>Account</title></head><body><h1>Welcome Ada</h1><p>signed in</p><script>localStorage.setItem(\"user\", \"ada\");sessionStorage.setItem(\"last_section\", \"account\");</script></body></html>",
+    )
+}
+
+fn protected(cookie: &str) -> RouteResponse {
+    if !has_cookie(cookie, SESSION_COOKIE) {
+        return redirect("303 See Other", "/login");
+    }
+    html(
+        "<!DOCTYPE html><html><head><title>Protected</title></head><body><h1>Protected</h1><script>function line(text){const item=document.createElement(\"p\");item.textContent=text;document.body.appendChild(item);}line(\"user=\"+localStorage.getItem(\"user\"));line(\"old=\"+sessionStorage.getItem(\"last_section\"));</script></body></html>",
     )
 }
 

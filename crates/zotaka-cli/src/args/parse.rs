@@ -160,6 +160,46 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             };
             Ok(Invocation { command, options })
         }
+        "state" => {
+            let subcommand = args.next();
+            match subcommand.as_deref() {
+                Some("export") => {
+                    let flags = parse_flags(args, true, false, &["--out"])?;
+                    require_no_positional(&flags, "state export")?;
+                    let options = flags.options();
+                    Ok(Invocation {
+                        command: Command::StateExport {
+                            out: flags.out,
+                            session: flags.session,
+                        },
+                        options,
+                    })
+                }
+                Some("import") => {
+                    let flags = parse_flags(args, true, false, &["--in"])?;
+                    let options = flags.options();
+                    let path = match (flags.input, flags.positional.len()) {
+                        (Some(path), 0) => path,
+                        (None, 1) => flags.positional[0].clone(),
+                        _ => {
+                            return Err(format!(
+                                "zotaka: state import requires a state file path\n{USAGE}"
+                            ));
+                        }
+                    };
+                    Ok(Invocation {
+                        command: Command::StateImport {
+                            path,
+                            session: flags.session,
+                        },
+                        options,
+                    })
+                }
+                _ => Err(format!(
+                    "zotaka: state requires the export or import subcommand\n{USAGE}"
+                )),
+            }
+        }
         "daemon" => {
             let subcommand = args.next();
             if subcommand.as_deref() != Some("stop") {

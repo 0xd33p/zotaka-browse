@@ -22,6 +22,7 @@ use crate::metrics::Metrics;
 use crate::posture::{self, Posture};
 use crate::reaper;
 use crate::session::Session;
+use crate::state::SessionState;
 use crate::worker::WorkerPool;
 
 pub struct DispatchOutcome {
@@ -39,6 +40,7 @@ pub struct Daemon {
     pub(crate) next_session: AtomicU64,
     pub(crate) shutdown: AtomicBool,
     pub(crate) metrics: Arc<Metrics>,
+    pub(crate) warnings: Mutex<Vec<String>>,
     reaper: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -63,6 +65,7 @@ impl Daemon {
             next_session: AtomicU64::new(0),
             shutdown: AtomicBool::new(false),
             metrics,
+            warnings: Mutex::new(Vec::new()),
             reaper: Mutex::new(None),
         });
         let handle = reaper::spawn(Arc::downgrade(&daemon));
@@ -84,17 +87,44 @@ impl Daemon {
         if let Some(handle) = lock(&self.reaper).take() {
             let _ = handle.join();
         }
-        let sessions: Vec<Arc<Mutex<Session>>> = {
+        let sessions: Vec<(String, Arc<Mutex<Session>>)> = {
             let mut map = self.lock_sessions();
-            map.drain().map(|(_, session)| session).collect()
+            map.drain().collect()
         };
-        for session in sessions {
+        for (id, session) in sessions {
             let mut session = lock_session(&session);
+            self.save_session_state(&mut session, &id);
             if let Some(mut worker) = session.worker.take() {
                 worker.terminate();
             }
         }
         self.pool.shutdown();
+    }
+
+    pub(crate) fn warn(&self, message: String) {
+        eprintln!("zotakad: warning: {message}");
+        let mut warnings = self
+            .warnings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        warnings.push(message);
+    }
+
+    pub(crate) fn warnings(&self) -> Vec<String> {
+        let warnings = self
+            .warnings
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        warnings.clone()
+    }
+
+    pub(crate) fn save_session_state(&self, session: &mut Session, id: &str) {
+        let Some(state_dir) = &self.config.state_dir else {
+            return;
+        };
+        if let Err(error) = session.state.save(state_dir, id) {
+            self.warn(format!("failed to save state for session {id}: {error}"));
+        }
     }
 
     pub fn dispatch(&self, request: Request) -> DispatchOutcome {
@@ -163,6 +193,14 @@ impl Daemon {
                 response: self.handle_storage(request),
                 shutdown: false,
             },
+            verbs::STATE_EXPORT => DispatchOutcome {
+                response: self.handle_state_export(request),
+                shutdown: false,
+            },
+            verbs::STATE_IMPORT => DispatchOutcome {
+                response: self.handle_state_import(request),
+                shutdown: false,
+            },
             verbs::DAEMON_STOP => DispatchOutcome {
                 response: Response::success(&serde_json::json!({ "stopped": true })),
                 shutdown: true,
@@ -205,7 +243,20 @@ impl Daemon {
     pub(crate) fn create_session(&self) -> (String, Arc<Mutex<Session>>) {
         let number = self.next_session.fetch_add(1, Ordering::SeqCst) + 1;
         let id = format!("s{number}");
-        let session = Arc::new(Mutex::new(Session::new(id.clone())));
+        let mut session = Session::new(id.clone());
+        if let Some(state_dir) = &self.config.state_dir {
+            match SessionState::load(state_dir, &id) {
+                Ok(Some(document)) => {
+                    if let Err(error) = session.state.apply_document(&document) {
+                        session.state = SessionState::default();
+                        self.warn(format!("ignored state for session {id}: {error}"));
+                    }
+                }
+                Ok(None) => {}
+                Err(error) => self.warn(format!("ignored state for session {id}: {error}")),
+            }
+        }
+        let session = Arc::new(Mutex::new(session));
         self.lock_sessions()
             .insert(id.clone(), Arc::clone(&session));
         self.metrics.sessions_created.fetch_add(1, Ordering::SeqCst);
@@ -218,6 +269,7 @@ impl Daemon {
             return false;
         };
         let mut session = lock_session(&session_arc);
+        self.save_session_state(&mut session, id);
         if let Some(mut worker) = session.worker.take() {
             worker.terminate();
         }

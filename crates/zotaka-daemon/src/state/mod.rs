@@ -1,17 +1,13 @@
 mod cookies;
+mod document;
 mod history;
 mod site;
 mod storage;
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use serde::Serialize;
-use zotaka_protocol::{CookieInfo, StorageResult};
+use zotaka_protocol::StorageResult;
 
 pub use cookies::CookieJar;
+pub use document::{AppliedState, StateDocument, StateError};
 pub use history::{History, HistoryEntry};
 pub use site::same_site;
 pub use storage::{MAX_STORAGE_BYTES, SessionStorage};
@@ -21,17 +17,6 @@ pub struct SessionState {
     pub cookies: CookieJar,
     pub storage: SessionStorage,
     pub history: History,
-}
-
-#[derive(Serialize)]
-struct SavedState<'a> {
-    session: &'a str,
-    cookies: BTreeMap<String, String>,
-    cookie_jar: Vec<CookieInfo>,
-    local_storage: &'a BTreeMap<String, BTreeMap<String, String>>,
-    session_storage: &'a BTreeMap<String, BTreeMap<String, String>>,
-    history: &'a History,
-    saved_at: u64,
 }
 
 impl SessionState {
@@ -110,29 +95,6 @@ impl SessionState {
                 },
             },
         }
-    }
-
-    pub fn save(&mut self, state_dir: &Path, session: &str) -> std::io::Result<PathBuf> {
-        fs::create_dir_all(state_dir)?;
-        let saved_at = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_secs())
-            .unwrap_or(0);
-        let cookies = self.cookies.legacy_map();
-        let cookie_jar = self.cookies.cookies_info();
-        let payload = SavedState {
-            session,
-            cookies,
-            cookie_jar,
-            local_storage: &self.storage.local,
-            session_storage: &self.storage.session,
-            history: &self.history,
-            saved_at,
-        };
-        let bytes = serde_json::to_vec_pretty(&payload).map_err(std::io::Error::other)?;
-        let path = state_dir.join(format!("{session}.json"));
-        fs::write(&path, bytes)?;
-        Ok(path)
     }
 }
 

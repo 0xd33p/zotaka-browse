@@ -82,7 +82,7 @@ pub(super) fn parse_cookie_string(header: &str) -> Option<ParsedCookie> {
     Some(parsed)
 }
 
-fn valid_cookie_name(name: &str) -> bool {
+pub(super) fn valid_cookie_name(name: &str) -> bool {
     !name.is_empty()
         && name.bytes().all(|byte| {
             byte.is_ascii_alphanumeric()

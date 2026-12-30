@@ -22,7 +22,7 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 - ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR with POST bodies and multipart `FormData`, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
 - 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`/`upload` plus ref-less `back`/`forward`/`reload`, trusted user-order input events, actionability checks, bounded Settle, `revision` + `delta`.
 - 🔐 **Sandboxed workers** — one process per Session with user/PID/network namespaces, Landlock, seccomp, and cgroup v2; warm spare, crash/OOM retry, quotas.
-- 🍪 **Session state** — cookie jar with SameSite, Web Storage, and single-document history; cookies and session storage survive `back`/`forward`/`reload`; incognito by default, `--state-dir` opt-in.
+- 🍪 **Session state** — cookie jar with SameSite, Web Storage, and single-document history; cookies and session storage survive `back`/`forward`/`reload`; with `--state-dir`, cookies and localStorage persist across Daemon restarts, and `zotaka state export`/`import` move a profile between Sessions; incognito by default.
 - ⏳ **Wait and observation** — selector/text/state/networkQuiet waits with deferred `fetch()`, `observe --since`, Markdown `read`, `find`, bounded console/network/download logs.
 - 🖼️ **Screenshots** — `1280×800` PNG via `tiny-skia`, annotated refs, images fetched only during screenshot; agent verbs never paint.
 - 🪟 **Watch window** — `zotaka-app` Session list, rendered viewport, action timeline, and highlight; auto-starts the daemon.
@@ -81,7 +81,7 @@ In a second terminal:
 ./target/release/zotaka daemon stop
 ```
 
-`zotaka` auto-starts `zotakad` next to it when the socket is missing (`ZOTAKA_DAEMON_BIN` overrides the binary; `--socket` or `ZOTAKA_SOCKET` overrides the default `$XDG_RUNTIME_DIR/zotaka/zotakad.sock`). Each Session is a fresh incognito context, and `--session ID` picks one explicitly; otherwise the last opened Session is used. Add `--json` to any command for the typed protocol result.
+`zotaka` auto-starts `zotakad` next to it when the socket is missing (`ZOTAKA_DAEMON_BIN` overrides the binary; `--socket` or `ZOTAKA_SOCKET` overrides the default `$XDG_RUNTIME_DIR/zotaka/zotakad.sock`). Each Session is a fresh incognito context, and `--session ID` picks one explicitly; otherwise the last opened Session is used. Add `--json` to any command for the typed protocol result. Start `zotakad --state-dir DIR` explicitly when Sessions should persist cookies and localStorage; `zotaka state export --out profile.json` and `zotaka state import profile.json --session ID` move that state between Sessions.
 
 ### 3. Watch a Session
 
@@ -131,7 +131,7 @@ Daemon flags (`zotakad --help`):
 | `--settle-timeout-ms N` | Settle bound | `5000` |
 | `--wait-timeout-ms N` | Default `wait` bound | `5000` |
 | `--wait-poll-ms N` | `wait` poll interval | `25` |
-| `--state-dir PATH` | Save idle Session state as `<session>.json`; unset keeps sessions incognito and writes nothing | unset |
+| `--state-dir PATH` | Save and load Session cookies and localStorage as `<session>.json` (0600) on reap, close, stop, and Session creation; unset keeps sessions incognito with no reads or writes | unset |
 | `--accept-language VALUE` | Default `Accept-Language` request header | `en-US,en;q=0.9` |
 
 Environment variables:

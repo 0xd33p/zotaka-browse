@@ -8,6 +8,7 @@ mod read;
 mod screenshot;
 mod session;
 mod session_queries;
+mod state;
 mod wait;
 
 pub(crate) use page_errors::PageErrors;

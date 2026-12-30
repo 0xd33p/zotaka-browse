@@ -68,6 +68,12 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
         Command::Download { session } => diagnostics::download(&socket_path, session),
         Command::Cookies { session } => session_state::cookies(&socket_path, session),
         Command::Storage { session } => session_state::storage(&socket_path, session),
+        Command::StateExport { out, session } => {
+            session_state::state_export(&socket_path, out, session)
+        }
+        Command::StateImport { path, session } => {
+            session_state::state_import(&socket_path, path, session)
+        }
         Command::DaemonStop => stop(&socket_path),
     }
 }

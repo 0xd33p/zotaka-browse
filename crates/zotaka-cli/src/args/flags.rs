@@ -14,6 +14,7 @@ pub(super) struct RawFlags {
     pub(super) network_quiet: bool,
     pub(super) annotate: bool,
     pub(super) out: Option<String>,
+    pub(super) input: Option<String>,
     pub(super) timeout_ms: Option<String>,
     pub(super) since: Option<String>,
     pub(super) extract: Option<String>,
@@ -59,6 +60,7 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
         network_quiet: false,
         annotate: false,
         out: None,
+        input: None,
         timeout_ms: None,
         since: None,
         extract: None,
@@ -116,6 +118,7 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
                 "--max" => flags.max = Some(value),
                 "--context" => flags.context = Some(value),
                 "--out" => flags.out = Some(value),
+                "--in" => flags.input = Some(value),
                 _ => return Err(format!("zotaka: unknown flag: {name}\n{USAGE}")),
             }
         } else if argument.starts_with('-') && argument != "-" {
