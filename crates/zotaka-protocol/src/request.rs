@@ -32,6 +32,9 @@ pub struct SnapshotOptions {
     pub compact: bool,
     pub depth: Option<u32>,
     pub scope: Option<String>,
+    pub geometry: bool,
+    #[serde(rename = "maxTokens")]
+    pub max_tokens: Option<u32>,
     pub json: bool,
 }
 
@@ -43,6 +46,8 @@ impl Default for SnapshotOptions {
             compact: true,
             depth: None,
             scope: None,
+            geometry: false,
+            max_tokens: None,
             json: false,
         }
     }

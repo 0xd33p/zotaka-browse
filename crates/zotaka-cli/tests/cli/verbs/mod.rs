@@ -24,4 +24,5 @@ fn open_json(socket: &str, url: &str) -> Value {
 mod diagnostics;
 mod observe;
 mod read_find;
+mod snapshot;
 mod wait;

@@ -109,7 +109,7 @@ pub fn snapshot(client: &Client, session: &str) -> SnapshotResult {
         .result(Request::new(
             verbs::SNAPSHOT,
             Some(session.to_owned()),
-            Value::Null,
+            serde_json::json!({ "geometry": true }),
         ))
         .expect("snapshot result")
 }

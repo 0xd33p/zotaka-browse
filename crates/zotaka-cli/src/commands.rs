@@ -6,7 +6,7 @@ use zotaka_protocol::socket::resolve_socket_path;
 use zotaka_protocol::verbs;
 use zotaka_protocol::{ActResult, ErrorCode, ProtocolError, Request, SnapshotResult};
 
-use crate::args::{Command, Invocation};
+use crate::args::{Command, Invocation, SnapshotFlags};
 use crate::client::Client;
 use crate::daemon::ensure_daemon;
 use crate::session_file::{read_last_session, write_last_session};
@@ -27,7 +27,7 @@ pub fn execute(invocation: Invocation) -> Result<CommandOutput, ProtocolError> {
     let socket_path = resolve_socket_path(invocation.options.socket);
     match invocation.command {
         Command::Open { url, session } => open(&socket_path, &url, session),
-        Command::Snapshot { session } => snapshot(&socket_path, session),
+        Command::Snapshot { session, flags } => snapshot(&socket_path, session, flags),
         Command::Act { ops, session } => act::act(&socket_path, &ops, session),
         Command::Wait {
             selector,
@@ -103,14 +103,62 @@ fn open(
         }
     };
     write_last_session(socket_path, &act.session);
-    snapshot_with_client(&client, act.session)
+    snapshot_with_client(&client, act.session, Value::Null)
 }
 
-fn snapshot(socket_path: &Path, session: Option<String>) -> Result<CommandOutput, ProtocolError> {
+fn snapshot(
+    socket_path: &Path,
+    session: Option<String>,
+    flags: SnapshotFlags,
+) -> Result<CommandOutput, ProtocolError> {
     let session_id = resolve_session(socket_path, session)?;
     ensure_daemon(socket_path)?;
     let client = Client::new(socket_path.to_path_buf());
-    snapshot_with_client(&client, session_id)
+    let params = snapshot_params(&flags)?;
+    snapshot_with_client(&client, session_id, params)
+}
+
+fn snapshot_params(flags: &SnapshotFlags) -> Result<Value, ProtocolError> {
+    let mut params = serde_json::Map::new();
+    for (name, value) in [
+        ("interactive", flags.interactive),
+        ("visible", flags.visible),
+        ("compact", flags.compact),
+        ("geometry", flags.geometry),
+    ] {
+        if let Some(value) = value {
+            params.insert(name.to_owned(), Value::Bool(value));
+        }
+    }
+    if let Some(raw) = &flags.depth {
+        let depth: u32 = raw.parse().map_err(|_| {
+            ProtocolError::new(ErrorCode::MalformedRequest, "--depth requires a number")
+        })?;
+        params.insert("depth".to_owned(), json!(depth));
+    }
+    if let Some(scope) = &flags.scope {
+        params.insert("scope".to_owned(), Value::String(scope.clone()));
+    }
+    if let Some(raw) = &flags.max_tokens {
+        let max_tokens: u32 = raw.parse().map_err(|_| {
+            ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                "--max-tokens requires a number",
+            )
+        })?;
+        if max_tokens == 0 {
+            return Err(ProtocolError::new(
+                ErrorCode::MalformedRequest,
+                "--max-tokens must be at least 1",
+            ));
+        }
+        params.insert("maxTokens".to_owned(), json!(max_tokens));
+    }
+    Ok(if params.is_empty() {
+        Value::Null
+    } else {
+        Value::Object(params)
+    })
 }
 
 fn resolve_session(socket_path: &Path, session: Option<String>) -> Result<String, ProtocolError> {
@@ -149,8 +197,9 @@ pub(super) fn encode_result<T: serde::Serialize>(
 fn snapshot_with_client(
     client: &Client,
     session_id: String,
+    params: Value,
 ) -> Result<CommandOutput, ProtocolError> {
-    let request = Request::new(verbs::SNAPSHOT, Some(session_id), Value::Null);
+    let request = Request::new(verbs::SNAPSHOT, Some(session_id), params);
     let response = client.send(&request)?;
     let snapshot: SnapshotResult = response.into_result()?;
     let json = serde_json::to_value(&snapshot).map_err(|error| {
@@ -159,10 +208,14 @@ fn snapshot_with_client(
             format!("failed to encode snapshot: {error}"),
         )
     })?;
-    Ok(CommandOutput {
-        json,
-        human: snapshot.snapshot,
-    })
+    let mut human = snapshot.snapshot;
+    if snapshot.truncated {
+        human.push_str(&format!(
+            "\ntruncated; estimated {} tokens",
+            snapshot.estimated_tokens
+        ));
+    }
+    Ok(CommandOutput { json, human })
 }
 
 fn stop(socket_path: &Path) -> Result<CommandOutput, ProtocolError> {

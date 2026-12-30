@@ -297,7 +297,14 @@ pub fn parse_snapshot_options(params: &Value) -> Result<SnapshotOptions, Protoco
     if params.is_null() {
         return Ok(SnapshotOptions::default());
     }
-    parse_params(params, "snapshot options")
+    let options: SnapshotOptions = parse_params(params, "snapshot options")?;
+    if options.max_tokens == Some(0) {
+        return Err(ProtocolError::new(
+            ErrorCode::MalformedRequest,
+            "maxTokens must be at least 1",
+        ));
+    }
+    Ok(options)
 }
 
 pub fn parse_params<T: DeserializeOwned>(params: &Value, label: &str) -> Result<T, ProtocolError> {

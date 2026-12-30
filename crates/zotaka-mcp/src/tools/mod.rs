@@ -12,15 +12,17 @@ pub enum ToolName {
     Act,
     Wait,
     Read,
+    Find,
     Screenshot,
 }
 
 impl ToolName {
-    pub const ALL: [ToolName; 5] = [
+    pub const ALL: [ToolName; 6] = [
         ToolName::Snapshot,
         ToolName::Act,
         ToolName::Wait,
         ToolName::Read,
+        ToolName::Find,
         ToolName::Screenshot,
     ];
 
@@ -30,6 +32,7 @@ impl ToolName {
             Self::Act => "browser_act",
             Self::Wait => "browser_wait",
             Self::Read => "browser_read",
+            Self::Find => "browser_find",
             Self::Screenshot => "browser_screenshot",
         }
     }
@@ -50,6 +53,9 @@ impl ToolName {
                 "Wait until a Page condition holds and the Page is settled: selector, text, textGone, state, or networkQuiet, with an optional timeout."
             }
             Self::Read => "Read the current Page as ref-free Markdown or visible text.",
+            Self::Find => {
+                "Search the current Page Snapshot for nodes by text or role and return refs with surrounding context."
+            }
             Self::Screenshot => {
                 "Rasterize the current Page to a 1280x800 PNG, optionally with numbered annotations mapped to refs."
             }

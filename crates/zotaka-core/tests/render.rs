@@ -12,6 +12,13 @@ fn page_with(url: &str, html: &str) -> Page {
     page
 }
 
+fn geometry_options() -> SnapshotOptions {
+    SnapshotOptions {
+        geometry: true,
+        ..SnapshotOptions::default()
+    }
+}
+
 fn pixel(pixmap: &Pixmap, x: u32, y: u32) -> [u8; 4] {
     let offset = ((y * pixmap.width() + x) * 4) as usize;
     let data = pixmap.data();
@@ -56,7 +63,7 @@ fn parse_ref(line: &str) -> String {
 #[test]
 fn styled_fixture_renders_backgrounds_borders_and_text_on_box_positions() {
     let mut page = page_with("http://127.0.0.1:9/styled.html", STYLED);
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap();
+    let snapshot = page.snapshot(&geometry_options()).unwrap();
     let hero = line(&snapshot.text, "\"Hero copy\"");
     assert_eq!(parse_box(hero), (0.0, 0.0, 300.0, 120.0));
     let mut no_images =
@@ -104,7 +111,7 @@ fn styled_fixture_renders_backgrounds_borders_and_text_on_box_positions() {
 #[test]
 fn annotated_screenshot_maps_interactive_refs_and_draws_badges_on_boxes() {
     let mut page = page_with("http://127.0.0.1:9/screenshot.html", SCREENSHOT);
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap();
+    let snapshot = page.snapshot(&geometry_options()).unwrap();
     let link_line = line(&snapshot.text, "- link \"Link control\"");
     let button_line = line(&snapshot.text, "- button \"Action\"");
     let input_line = line(&snapshot.text, "- textbox \"Name field\"");
@@ -160,7 +167,7 @@ fn annotated_screenshot_maps_interactive_refs_and_draws_badges_on_boxes() {
 #[test]
 fn image_element_renders_at_its_layout_box() {
     let mut page = page_with("http://127.0.0.1:9/screenshot.html", SCREENSHOT);
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap();
+    let snapshot = page.snapshot(&geometry_options()).unwrap();
     let image_line = line(&snapshot.text, "- img \"Pixel\"");
     let (x, y, width, height) = parse_box(image_line);
     assert_eq!((width, height), (64.0, 48.0));

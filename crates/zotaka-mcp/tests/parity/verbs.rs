@@ -39,6 +39,63 @@ fn snapshot_read_wait_and_screenshot_match_cli_for_same_session() {
     let mcp_text_read = client.tool_result("browser_read", json!({ "extract": "text" }));
     assert_eq!(mcp_text_read["structuredContent"], cli_text_read);
 
+    let geometry_snapshot = client.tool_result("browser_snapshot", json!({ "geometry": true }));
+    assert_eq!(geometry_snapshot["isError"], false, "{geometry_snapshot}");
+    let cli_geometry = cli_json(&["snapshot", "--geometry", "--json", "--socket", &socket]);
+    assert_eq!(geometry_snapshot["structuredContent"], cli_geometry);
+
+    let budgeted_snapshot = client.tool_result("browser_snapshot", json!({ "maxTokens": 50 }));
+    assert_eq!(budgeted_snapshot["isError"], false, "{budgeted_snapshot}");
+    assert_eq!(budgeted_snapshot["structuredContent"]["truncated"], true);
+    let cli_budgeted = cli_json(&[
+        "snapshot",
+        "--max-tokens",
+        "50",
+        "--json",
+        "--socket",
+        &socket,
+    ]);
+    assert_eq!(budgeted_snapshot["structuredContent"], cli_budgeted);
+
+    open_json(&socket, &server.url("/find.html"));
+    let mcp_find = client.tool_result("browser_find", json!({ "query": "Save" }));
+    assert_eq!(mcp_find["isError"], false, "{mcp_find}");
+    let cli_find = cli_json(&["find", "Save", "--json", "--socket", &socket]);
+    assert_eq!(mcp_find["structuredContent"], cli_find);
+    let matches = mcp_find["structuredContent"]["matches"]
+        .as_array()
+        .expect("matches");
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["role"], "button");
+    assert_eq!(matches[0]["name"], "Save changes");
+    assert!(
+        mcp_find["content"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("- button \"Save changes\"")),
+        "{mcp_find}"
+    );
+    let role_find = client.tool_result(
+        "browser_find",
+        json!({ "role": "listitem", "max": 1, "context": 0 }),
+    );
+    assert_eq!(role_find["isError"], false, "{role_find}");
+    assert_eq!(
+        role_find["structuredContent"]["matches"]
+            .as_array()
+            .expect("matches")
+            .len(),
+        1
+    );
+    assert_eq!(role_find["structuredContent"]["truncated"], true);
+    let bad_find = client.tool_result("browser_find", json!({ "role": "bogus" }));
+    assert_eq!(bad_find["isError"], true);
+    assert_eq!(bad_find["structuredContent"]["code"], "malformed_request");
+    let unknown_find_arg = client.request(
+        "tools/call",
+        json!({ "name": "browser_find", "arguments": { "bogus": true } }),
+    );
+    assert_eq!(unknown_find_arg["error"]["code"], -32602);
+
     open_json(&socket, &server.url("/wait.html"));
     let cli_wait = cli_json(&[
         "wait",

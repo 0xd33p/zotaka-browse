@@ -20,7 +20,8 @@ Session selection:
 
 Tools:
   --tools LIST       comma-separated subset of browser_snapshot, browser_act,
-                     browser_wait, browser_read, browser_screenshot (default: all 5)
+                     browser_wait, browser_read, browser_find, browser_screenshot
+                     (default: all 6)
   ZOTAKA_MCP_TOOLS   environment default for --tools
 
 Other:

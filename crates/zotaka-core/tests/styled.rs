@@ -13,10 +13,17 @@ struct Box {
     height: f32,
 }
 
+fn geometry_options() -> SnapshotOptions {
+    SnapshotOptions {
+        geometry: true,
+        ..SnapshotOptions::default()
+    }
+}
+
 fn snapshot_of(html: &str) -> String {
     let mut page = Page::new();
     page.load(URL, html.as_bytes()).unwrap();
-    page.snapshot(&SnapshotOptions::default()).unwrap().text
+    page.snapshot(&geometry_options()).unwrap().text
 }
 
 fn line_with<'a>(snapshot: &'a str, label: &str) -> &'a str {
@@ -135,8 +142,8 @@ fn snapshots_and_boxes_are_stable_across_runs() {
     assert_eq!(first, second);
     let mut page = Page::new();
     page.load(URL, STYLED.as_bytes()).unwrap();
-    let repeated = page.snapshot(&SnapshotOptions::default()).unwrap().text;
-    let again = page.snapshot(&SnapshotOptions::default()).unwrap().text;
+    let repeated = page.snapshot(&geometry_options()).unwrap().text;
+    let again = page.snapshot(&geometry_options()).unwrap().text;
     assert_eq!(first, repeated);
     assert_eq!(repeated, again);
 }

@@ -20,7 +20,11 @@ fn worker_messages_round_trip_through_frames() {
             args: "{}".to_owned(),
         },
         WorkerRequest::Snapshot {
-            options: SnapshotOptions::default(),
+            options: SnapshotOptions {
+                geometry: true,
+                max_tokens: Some(2000),
+                ..SnapshotOptions::default()
+            },
         },
         WorkerRequest::OpenPage,
         WorkerRequest::Status,
@@ -105,6 +109,11 @@ fn worker_messages_round_trip_through_frames() {
             text: "title: Post Script".to_owned(),
             tree: "- heading \"Post Script\" [level=1] [ref=e1]".to_owned(),
             next_ref: 1,
+            truncated: false,
+            estimated_tokens: 12,
+            incomplete: Some(zotaka_protocol::Incomplete {
+                reasons: vec!["canvas".to_owned()],
+            }),
             page_errors: Vec::new(),
             console: Vec::new(),
         },

@@ -17,7 +17,7 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 
 ## ✨ Features
 
-- 🤖 **Five-verb agent protocol** — `snapshot`, `act`, `wait`, `observe`, `read` plus `find`, `screenshot`, and diagnostics; one JSON message per call over the daemon Unix socket, typed errors, refs that never recycle.
+- 🤖 **Five-verb agent protocol** — `snapshot`, `act`, `wait`, `observe`, `read` plus `find`, `screenshot`, and diagnostics; Snapshot v2 omits geometry by default (opt-in `--geometry`), deduplicates names, enforces `--max-tokens` budgets with `truncated`/`estimatedTokens`, and flags incomplete trees; one JSON message per call over the daemon Unix socket, typed errors, refs that never recycle.
 - 🧠 **Own Rust engine** — `html5ever` DOM, `cssparser`/`selectors`/`stylo` cascade, `taffy` layout, `parley` text with embedded DejaVu Sans; no GTK, WebKit, or Electron.
 - ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR with POST bodies and multipart `FormData`, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
 - 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`/`upload` plus ref-less `back`/`forward`/`reload`, trusted user-order input events, actionability checks, bounded Settle, `revision` + `delta`.
@@ -26,10 +26,10 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 - ⏳ **Wait and observation** — selector/text/state/networkQuiet waits with deferred `fetch()`, `observe --since`, Markdown `read`, `find`, bounded console/network/download logs.
 - 🖼️ **Screenshots** — `1280×800` PNG via `tiny-skia`, annotated refs, images fetched only during screenshot; agent verbs never paint.
 - 🪟 **Watch window** — `zotaka-app` Session list, rendered viewport, action timeline, and highlight; auto-starts the daemon.
-- 🔌 **MCP adapter** — `zotaka-mcp` over stdio and Streamable HTTP with five browser tools, `structuredContent`, a per-request Session header, and a tool selector.
+- 🔌 **MCP adapter** — `zotaka-mcp` over stdio and Streamable HTTP with six browser tools (including `browser_find` and Snapshot options), `structuredContent`, a per-request Session header, and a tool selector.
 - 📦 **Packaging** — tarball, `.deb`, and AppImage with desktop entry and icons; clean Ubuntu 24.04 install verified on X11; installed size 67.29 MiB over the 30 MiB budget.
 - 📊 **Benchmark harness** — pinned `chrome-headless-shell`, cold and warm series, PSS, throughput, machine spec in every result.
-- ✅ **Quality gates** — fmt, clippy, 242 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
+- ✅ **Quality gates** — fmt, clippy, 266 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
 
 ## 🧱 Tech stack
 
@@ -75,6 +75,8 @@ In a second terminal:
 ```sh
 ./target/release/zotaka open http://127.0.0.1:8000/fixture.html
 ./target/release/zotaka snapshot
+./target/release/zotaka snapshot --geometry
+./target/release/zotaka snapshot --max-tokens 1000
 ./target/release/zotaka act '[{"op":"type","ref":"e9","args":{"text":"agent@example.test"}}]'
 ./target/release/zotaka read --extract markdown
 ./target/release/zotaka screenshot --annotate --out shot.png
@@ -141,7 +143,7 @@ Environment variables:
 | `ZOTAKA_SOCKET` | Default daemon socket for CLI, app, and MCP | `$XDG_RUNTIME_DIR/zotaka/zotakad.sock` |
 | `ZOTAKA_DAEMON_BIN` | Daemon binary the CLI and app auto-start | `zotakad` beside the caller |
 | `ZOTAKA_WORKER_BIN` | Worker binary the daemon spawns | `zotaka-worker` beside `zotakad` |
-| `ZOTAKA_MCP_TOOLS` | Default MCP tool subset | all five tools |
+| `ZOTAKA_MCP_TOOLS` | Default MCP tool subset | all six tools |
 | `V8_FROM_SOURCE` | Build V8 from source instead of the prebuilt archive | unset |
 | `ZOTAKA_VERSION`, `ZOTAKA_PROFILE`, `DIST_DIR`, `CARGO_TARGET_DIR` | Packaging overrides | `Cargo.toml` version, `dist`, `.dist`, `target` |
 | `ZOTAKA_APPIMAGETOOL`, `ZOTAKA_APPIMAGE_RUNTIME` | Override pinned AppImage tools | downloaded with sha256 verification into `.dist/tools` |
@@ -189,7 +191,7 @@ M1 is implemented and verified ticket by ticket, with these published shortfalls
 - Installed size is 67.29 MiB against the 30 MiB budget, dominated by the 53.07 MiB static-V8 Worker; release binaries total 101.50 MiB and distribution-profile binaries 67.28 MiB ([Architecture §9](docs/ARCHITECTURE.md#9-roadmap--budgets)).
 - The one-run mini benchmark trails Chrome on static throughput (47 vs 69 pages/s) and sits above the 20 MB idle PSS p50 target (24.6–27.9 MiB); pinned-host baseline still open.
 - Wayland visual verification is blocked on the development host (no Wayland compositor); both Wayland and X11 backends build, and X11 is verified on the host, clean Ubuntu 24.04 `.deb`, tarball, and AppImage.
-- Remaining ❌/🟡 rows in [docs/FEATURES.md](docs/FEATURES.md) are not built yet: shadow DOM and `MutationObserver`, snapshot compaction CLI flags, `zotaka watch` CLI, CDP endpoint, WPT/differential/fuzzing.
+- Remaining ❌/🟡 rows in [docs/FEATURES.md](docs/FEATURES.md) are not built yet: shadow DOM and `MutationObserver`, `zotaka watch` CLI, CDP endpoint, WPT/differential/fuzzing.
 
 ## 📚 Documentation
 

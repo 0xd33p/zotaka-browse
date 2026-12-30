@@ -54,7 +54,9 @@ class ZotakaEngine:
             "binary": binary_info(self.cli_binary),
             "daemon_binary": binary_info(self.daemon_binary),
             "capabilities": config.ENGINE_CAPABILITY_NOTES[self.name],
+            "snapshot_format": "v2",
             "limitations": [
+                "snapshot v2 omits computed style, boxes, and text geometry by default; geometry is opt-in, parent/child duplicate names are removed, maxTokens trims deepest non-interactive content first, and incomplete trees report canvas/iframe/shadow-root reasons",
                 "fetch and XMLHttpRequest support GET and POST with string, URLSearchParams, and FormData bodies through the daemon broker; ES modules, import maps, import.meta, and AbortController are supported",
                 "external link stylesheets are not fetched yet",
                 "form POST submits application/x-www-form-urlencoded or multipart/form-data with file inputs; actions cover click, type, select, check, hover, scroll, key, navigate, and upload with a default 25 ms settle quiet window",

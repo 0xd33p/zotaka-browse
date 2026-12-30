@@ -7,9 +7,10 @@ use crate::read::ReadExtract;
 use crate::request::SnapshotOptions;
 use crate::screenshot::{ScreenshotAnnotation, ScreenshotBox};
 use crate::session::{SessionOp, SessionReply};
+use crate::snapshot::Incomplete;
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 11;
+pub const WORKER_PROTOCOL_VERSION: u32 = 12;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -77,6 +78,9 @@ pub enum WorkerResponse {
         text: String,
         tree: String,
         next_ref: u64,
+        truncated: bool,
+        estimated_tokens: u64,
+        incomplete: Option<Incomplete>,
         page_errors: Vec<PageError>,
         console: Vec<ConsoleMessage>,
     },

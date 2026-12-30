@@ -2,17 +2,19 @@
 mod support;
 
 mod handshake;
+mod schema;
 mod selector;
 mod tools;
 mod wire;
 
 use serde_json::{Value, json};
 
-const TOOL_NAMES: [&str; 5] = [
+const TOOL_NAMES: [&str; 6] = [
     "browser_snapshot",
     "browser_act",
     "browser_wait",
     "browser_read",
+    "browser_find",
     "browser_screenshot",
 ];
 

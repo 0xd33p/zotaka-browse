@@ -16,6 +16,7 @@ mod sandbox;
 mod screenshot;
 mod session_state;
 mod snapshot;
+mod snapshot_v2;
 mod styled;
 mod support;
 mod upload_errors;

@@ -21,6 +21,13 @@ pub(super) struct RawFlags {
     pub(super) role: Option<String>,
     pub(super) max: Option<String>,
     pub(super) context: Option<String>,
+    pub(super) interactive: Option<bool>,
+    pub(super) visible: Option<bool>,
+    pub(super) compact: Option<bool>,
+    pub(super) geometry: Option<bool>,
+    pub(super) depth: Option<String>,
+    pub(super) scope: Option<String>,
+    pub(super) max_tokens: Option<String>,
     pub(super) positional: Vec<String>,
 }
 
@@ -67,6 +74,13 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
         role: None,
         max: None,
         context: None,
+        interactive: None,
+        visible: None,
+        compact: None,
+        geometry: None,
+        depth: None,
+        scope: None,
+        max_tokens: None,
         positional: Vec::new(),
     };
     while let Some(argument) = args.next() {
@@ -97,6 +111,21 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
             flags.network_quiet = true;
         } else if allowed.contains(&"--annotate") && argument == "--annotate" {
             flags.annotate = true;
+        } else if let Some((name, inline)) = split_flag(&argument)
+            && allowed.contains(&name)
+            && is_bool_flag(name)
+        {
+            let value = match inline {
+                Some(value) => parse_bool(name, value)?,
+                None => true,
+            };
+            match name {
+                "--interactive" => flags.interactive = Some(value),
+                "--visible" => flags.visible = Some(value),
+                "--compact" => flags.compact = Some(value),
+                "--geometry" => flags.geometry = Some(value),
+                _ => return Err(format!("zotaka: unknown flag: {name}\n{USAGE}")),
+            }
         } else if let Some((name, value)) = split_flag(&argument)
             && allowed.contains(&name)
         {
@@ -119,6 +148,9 @@ pub(super) fn parse_flags<I: Iterator<Item = String>>(
                 "--context" => flags.context = Some(value),
                 "--out" => flags.out = Some(value),
                 "--in" => flags.in_path = Some(value),
+                "--depth" => flags.depth = Some(value),
+                "--scope" => flags.scope = Some(value),
+                "--max-tokens" => flags.max_tokens = Some(value),
                 _ => return Err(format!("zotaka: unknown flag: {name}\n{USAGE}")),
             }
         } else if argument.starts_with('-') && argument != "-" {
@@ -137,5 +169,20 @@ fn split_flag(argument: &str) -> Option<(&str, Option<&str>)> {
     match argument.split_once('=') {
         Some((name, value)) => Some((name, Some(value))),
         None => Some((argument, None)),
+    }
+}
+
+fn is_bool_flag(name: &str) -> bool {
+    matches!(
+        name,
+        "--interactive" | "--visible" | "--compact" | "--geometry"
+    )
+}
+
+fn parse_bool(name: &str, value: &str) -> Result<bool, String> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(format!("zotaka: {name} must be true or false\n{USAGE}")),
     }
 }

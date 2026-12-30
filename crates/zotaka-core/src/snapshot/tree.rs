@@ -1,6 +1,7 @@
 use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
 
 use super::format::{box_full_text, is_display_none, style_text, text_layout_text};
+use super::lines::{Line, dedupe};
 use super::roles::{self, RoleInfo, RoleKind};
 use crate::css::StyleMap;
 use crate::dom::{Dom, NodeId, collapse_whitespace};
@@ -18,13 +19,13 @@ pub(crate) fn compact_name(text: &str) -> String {
     format!("{truncated}...")
 }
 
-pub(crate) fn render_tree(
+pub(crate) fn collect(
     dom: &Dom,
     options: &SnapshotOptions,
     refs: &mut Refs,
     styles: &StyleMap,
     layout: &LayoutMap,
-) -> Result<String, ProtocolError> {
+) -> Result<Vec<Line>, ProtocolError> {
     let start = resolve_start(dom, options, refs)?;
     let mut renderer = Renderer {
         dom,
@@ -35,7 +36,7 @@ pub(crate) fn render_tree(
         lines: Vec::new(),
     };
     renderer.walk_node(start, 0);
-    Ok(renderer.lines.join("\n"))
+    Ok(dedupe(renderer.lines))
 }
 
 fn resolve_start(
@@ -64,7 +65,7 @@ struct Renderer<'a> {
     refs: &'a mut Refs,
     styles: &'a StyleMap,
     layout: &'a LayoutMap,
-    lines: Vec<String>,
+    lines: Vec<Line>,
 }
 
 impl Renderer<'_> {
@@ -132,32 +133,30 @@ impl Renderer<'_> {
             return;
         }
         let reference = self.ref_for(id);
-        let mut line = String::new();
-        line.push_str(&"  ".repeat(depth as usize));
-        line.push_str("- ");
-        line.push_str(info.role);
-        if !name.is_empty() {
-            line.push_str(" \"");
-            line.push_str(&escape_name(&name));
-            line.push('"');
+        let mut geometry = String::new();
+        if self.options.geometry {
+            if let Some(style) = self.styles.get(&id) {
+                geometry.push(' ');
+                geometry.push_str(&style_text(style));
+            }
+            if let Some(box_) = self.layout.boxes.get(&id) {
+                geometry.push(' ');
+                geometry.push_str(&box_full_text(box_));
+            }
+            if text_leaf && let Some(text_layout) = self.text_layout_under(id) {
+                geometry.push(' ');
+                geometry.push_str(&text_layout_text(text_layout));
+            }
         }
-        if let Some(level) = info.level {
-            line.push_str(&format!(" [level={level}]"));
-        }
-        line.push_str(&format!(" [ref=e{reference}]"));
-        if let Some(style) = self.styles.get(&id) {
-            line.push(' ');
-            line.push_str(&style_text(style));
-        }
-        if let Some(box_) = self.layout.boxes.get(&id) {
-            line.push(' ');
-            line.push_str(&box_full_text(box_));
-        }
-        if text_leaf && let Some(text_layout) = self.text_layout_under(id) {
-            line.push(' ');
-            line.push_str(&text_layout_text(text_layout));
-        }
-        self.lines.push(line);
+        self.lines.push(Line {
+            depth,
+            role: Some(info.role),
+            name,
+            level: info.level,
+            reference: Some(reference),
+            geometry,
+            interactive,
+        });
     }
 
     fn emit_text(&mut self, id: NodeId, text: &str, depth: u32) {
@@ -168,20 +167,26 @@ impl Renderer<'_> {
         if normalized.is_empty() {
             return;
         }
-        let mut line = format!(
-            "{}- text \"{}\"",
-            "  ".repeat(depth as usize),
-            escape_name(&normalized)
-        );
-        if let Some(box_) = self.layout.boxes.get(&id) {
-            line.push(' ');
-            line.push_str(&box_full_text(box_));
+        let mut geometry = String::new();
+        if self.options.geometry {
+            if let Some(box_) = self.layout.boxes.get(&id) {
+                geometry.push(' ');
+                geometry.push_str(&box_full_text(box_));
+            }
+            if let Some(text_layout) = self.layout.text.get(&id) {
+                geometry.push(' ');
+                geometry.push_str(&text_layout_text(text_layout));
+            }
         }
-        if let Some(text_layout) = self.layout.text.get(&id) {
-            line.push(' ');
-            line.push_str(&text_layout_text(text_layout));
-        }
-        self.lines.push(line);
+        self.lines.push(Line {
+            depth,
+            role: None,
+            name: normalized,
+            level: None,
+            reference: None,
+            geometry,
+            interactive: false,
+        });
     }
 
     fn text_layout_under(&self, id: NodeId) -> Option<&crate::layout::TextLayout> {
@@ -210,16 +215,4 @@ impl Renderer<'_> {
     fn ref_for(&mut self, id: NodeId) -> u64 {
         self.refs.assign(id)
     }
-}
-
-fn escape_name(name: &str) -> String {
-    let mut escaped = String::with_capacity(name.len());
-    for character in name.chars() {
-        match character {
-            '\\' => escaped.push_str("\\\\"),
-            '"' => escaped.push_str("\\\""),
-            other => escaped.push(other),
-        }
-    }
-    escaped
 }

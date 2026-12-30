@@ -1,9 +1,14 @@
+mod budget;
 mod format;
+mod incomplete;
+pub(crate) mod lines;
 pub(crate) mod roles;
 mod tree;
 
+pub(crate) use budget::apply as apply_budget;
 pub(crate) use format::format_number;
-pub(crate) use tree::{compact_name, render_tree as render};
+pub(crate) use incomplete::detect as detect_incomplete;
+pub(crate) use tree::{collect, compact_name};
 
 use zotaka_protocol::ActionTarget;
 

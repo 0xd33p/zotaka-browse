@@ -59,7 +59,7 @@ fn stdio_tool_selector_exposes_subset_and_rejects_bad_flags() {
 
     let mut empty_env = StdioClient::spawn(&socket, &[], &[("ZOTAKA_MCP_TOOLS", "  ")]);
     empty_env.initialize();
-    assert_eq!(empty_env.tools_list().len(), 5);
+    assert_eq!(empty_env.tools_list().len(), 6);
     let status = empty_env.wait_exit();
     assert!(status.success());
 
@@ -90,6 +90,7 @@ fn stdio_tool_selector_exposes_subset_and_rejects_bad_flags() {
         "X-Zotaka-Session",
         "2026-07-28",
         "browser_snapshot",
+        "browser_find",
         "--http",
     ] {
         assert!(
