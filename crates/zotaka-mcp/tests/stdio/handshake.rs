@@ -40,9 +40,18 @@ fn stdio_initialize_lists_five_tools_and_snapshots_session() {
     let snapshot_props = tools[0]["inputSchema"]["properties"]
         .as_object()
         .expect("snapshot properties");
-    for key in ["interactive", "visible", "compact", "depth", "scope"] {
+    for key in [
+        "interactive",
+        "visible",
+        "compact",
+        "depth",
+        "scope",
+        "geometry",
+        "maxTokens",
+    ] {
         assert!(snapshot_props.contains_key(key), "missing {key}");
     }
+    assert_eq!(snapshot_props["maxTokens"]["minimum"], json!(1));
     assert_eq!(tools[1]["inputSchema"]["required"], json!(["ops"]));
     let wait_props = tools[2]["inputSchema"]["properties"]
         .as_object()
@@ -61,8 +70,14 @@ fn stdio_initialize_lists_five_tools_and_snapshots_session() {
         tools[3]["inputSchema"]["properties"]["extract"]["enum"],
         json!(["markdown", "text"])
     );
+    let find_props = tools[4]["inputSchema"]["properties"]
+        .as_object()
+        .expect("find properties");
+    for key in ["query", "role", "max", "context"] {
+        assert!(find_props.contains_key(key), "missing {key}");
+    }
     assert_eq!(
-        tools[4]["inputSchema"]["properties"]["annotate"]["type"],
+        tools[5]["inputSchema"]["properties"]["annotate"]["type"],
         "boolean"
     );
 

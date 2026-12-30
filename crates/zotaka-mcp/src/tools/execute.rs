@@ -46,13 +46,14 @@ pub fn call(request: ToolRequest<'_>) -> Result<Outcome, Failure> {
         ToolName::Act => act(&request, &args),
         ToolName::Wait => wait(&request, &args),
         ToolName::Read => read(&request, &args),
+        ToolName::Find => find(&request, &args),
         ToolName::Screenshot => screenshot(&request, &args),
     }
 }
 
 fn snapshot(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome, Failure> {
     let mut params = Map::new();
-    for key in ["interactive", "visible", "compact"] {
+    for key in ["interactive", "visible", "compact", "geometry"] {
         if let Some(value) = bool_arg(args, key)? {
             params.insert(key.to_owned(), Value::Bool(value));
         }
@@ -62,6 +63,9 @@ fn snapshot(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outc
     }
     if let Some(scope) = string_arg(args, "scope")? {
         params.insert("scope".to_owned(), Value::String(scope));
+    }
+    if let Some(max_tokens) = u32_arg(args, "maxTokens")? {
+        params.insert("maxTokens".to_owned(), json!(max_tokens));
     }
     let session = match require_session(request) {
         Ok(session) => session,
@@ -125,6 +129,26 @@ fn read(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome,
     finish(request, protocol)
 }
 
+fn find(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome, Failure> {
+    let mut params = Map::new();
+    for key in ["query", "role"] {
+        if let Some(value) = string_arg(args, key)? {
+            params.insert(key.to_owned(), Value::String(value));
+        }
+    }
+    for key in ["max", "context"] {
+        if let Some(value) = u32_arg(args, key)? {
+            params.insert(key.to_owned(), json!(value));
+        }
+    }
+    let session = match require_session(request) {
+        Ok(session) => session,
+        Err(error) => return Ok(error_outcome(&error)),
+    };
+    let protocol = Request::new(verbs::FIND, Some(session), Value::Object(params));
+    finish(request, protocol)
+}
+
 fn screenshot(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome, Failure> {
     let annotate = bool_arg(args, "annotate")?.unwrap_or(false);
     let session = match require_session(request) {
@@ -184,6 +208,7 @@ fn success_outcome(tool: ToolName, result: Value) -> Outcome {
                 .unwrap_or_default()
                 .trim_end(),
         )],
+        ToolName::Find => vec![text_content(&find_text(&result))],
         ToolName::Act | ToolName::Wait => {
             vec![text_content(
                 &serde_json::to_string(&result).unwrap_or_default(),
@@ -196,6 +221,32 @@ fn success_outcome(tool: ToolName, result: Value) -> Outcome {
         structured_content: result,
         is_error: false,
     }
+}
+
+fn find_text(result: &Value) -> String {
+    let Some(matches) = result.get("matches").and_then(Value::as_array) else {
+        return String::new();
+    };
+    if matches.is_empty() {
+        return "no matches".to_owned();
+    }
+    let mut lines = Vec::new();
+    for found in matches {
+        if let Some(line) = found.get("line").and_then(Value::as_str) {
+            lines.push(line.to_owned());
+        }
+        if let Some(context) = found.get("context").and_then(Value::as_array) {
+            for entry in context {
+                if let Some(text) = entry.as_str() {
+                    lines.push(format!("  {text}"));
+                }
+            }
+        }
+    }
+    if result.get("truncated").and_then(Value::as_bool) == Some(true) {
+        lines.push("truncated".to_owned());
+    }
+    lines.join("\n")
 }
 
 fn screenshot_content(result: &Value) -> Vec<Value> {

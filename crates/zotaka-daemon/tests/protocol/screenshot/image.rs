@@ -2,14 +2,16 @@ use serde_json::Value;
 use zotaka_protocol::{Request, verbs};
 
 use super::*;
-use crate::support::{FixtureServer, daemon_status, open, session_status, snapshot, start_daemon};
+use crate::support::{
+    FixtureServer, daemon_status, open, session_status, snapshot_geometry, start_daemon,
+};
 
 #[test]
 fn image_element_renders_at_layout_box_and_fetches_only_for_screenshot() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/screenshot.html"));
-    let snap = snapshot(&daemon, &opened.session);
+    let snap = snapshot_geometry(&daemon, &opened.session);
     let image_line = line(&snap, "- img \"Pixel\"");
     let (x, y, width, height) = parse_box(image_line);
     assert_eq!((width, height), (64.0, 48.0));
@@ -84,7 +86,7 @@ fn oversized_image_is_skipped_before_shipping_and_not_charged_to_disk() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/screenshot-oversized.html"));
-    let snap = snapshot(&daemon, &opened.session);
+    let snap = snapshot_geometry(&daemon, &opened.session);
     let image_line = line(&snap, "- img \"Oversized\"");
     let (x, y, width, height) = parse_box(image_line);
     let result = screenshot(&daemon, &opened.session, false);

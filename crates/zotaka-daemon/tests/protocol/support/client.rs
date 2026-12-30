@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use zotaka_protocol::{ActResult, ProtocolError, Request, Response, SnapshotResult, verbs};
 
 use super::DaemonProcess;
@@ -96,6 +96,21 @@ pub fn snapshot(daemon: &DaemonProcess, session: &str) -> SnapshotResult {
         .request(&snapshot_request(session))
         .into_result::<SnapshotResult>()
         .expect("snapshot result")
+}
+
+pub fn snapshot_with(daemon: &DaemonProcess, session: &str, params: Value) -> SnapshotResult {
+    daemon
+        .request(&Request::new(
+            verbs::SNAPSHOT,
+            Some(session.to_owned()),
+            params,
+        ))
+        .into_result::<SnapshotResult>()
+        .expect("snapshot result")
+}
+
+pub fn snapshot_geometry(daemon: &DaemonProcess, session: &str) -> SnapshotResult {
+    snapshot_with(daemon, session, json!({ "geometry": true }))
 }
 
 pub fn error_of(response: Response) -> ProtocolError {

@@ -9,7 +9,10 @@ const LAYOUT: &str = include_str!("../../../zotaka-daemon/tests/fixtures/layout.
 fn layout_apis_fixture_reports_geometry_observers_raf_and_media() {
     let mut runtime = runtime_with(LAYOUT, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),
@@ -79,7 +82,10 @@ fn bounding_rect_edges_and_offset_properties_are_consistent() {
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),
@@ -115,7 +121,10 @@ fn append_remove_and_text_mutations_update_rect_and_snapshot() {
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),

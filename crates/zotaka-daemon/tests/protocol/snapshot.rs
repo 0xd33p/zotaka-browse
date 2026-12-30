@@ -27,6 +27,15 @@ fn open_and_snapshot_return_fields_refs_and_generation() {
     assert!(first.snapshot.contains("- link \"Read the docs\" [ref=e"));
     assert!(first.snapshot.contains("- button \"Subscribe\" [ref=e"));
     assert!(refs_in(&first.snapshot).len() >= 11);
+    assert!(!first.truncated);
+    assert!(first.estimated_tokens > 0);
+    assert_eq!(
+        first.estimated_tokens,
+        zotaka_protocol::estimate_tokens(&first.snapshot)
+    );
+    assert!(first.incomplete.is_none());
+    assert!(!first.snapshot.contains("[style="));
+    assert!(!first.snapshot.contains("[box="));
     let second = snapshot(&daemon, &act.session);
     assert_eq!(first, second);
 }

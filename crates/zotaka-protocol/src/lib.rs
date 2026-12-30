@@ -39,6 +39,8 @@ pub use request::{Request, SnapshotOptions};
 pub use response::Response;
 pub use screenshot::{ScreenshotAnnotation, ScreenshotBox, ScreenshotParams, ScreenshotResult};
 pub use session::{CookieInfo, CookiesResult, SessionOp, SessionReply, StorageKind, StorageResult};
-pub use snapshot::{SnapshotResult, is_known_role};
+pub use snapshot::{
+    Incomplete, SnapshotResult, estimate_tokens, estimate_tokens_bytes, is_known_role,
+};
 pub use wait::{WaitCheck, WaitCondition, WaitParams, WaitResult};
 pub use worker::{FetchDelivery, WorkerReady, WorkerRequest, WorkerResponse, WorkerStatus};

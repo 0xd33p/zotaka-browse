@@ -1,12 +1,12 @@
 use super::*;
-use crate::support::{FixtureServer, open, snapshot, start_daemon};
+use crate::support::{FixtureServer, open, snapshot_geometry, start_daemon};
 
 #[test]
 fn annotated_screenshot_labels_interactive_elements_and_maps_numbers_to_refs() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/screenshot.html"));
-    let snap = snapshot(&daemon, &opened.session);
+    let snap = snapshot_geometry(&daemon, &opened.session);
     assert!(!snap.snapshot.contains("Secret"), "{}", snap.snapshot);
     let link_line = line(&snap, "- link \"Link control\"");
     let button_line = line(&snap, "- button \"Action\"");

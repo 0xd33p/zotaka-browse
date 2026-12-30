@@ -4,7 +4,7 @@ use zotaka_protocol::{ActResult, PageErrorKind};
 
 use crate::support::{
     FixtureServer, daemon_status, navigate, open, process_alive, session_status, snapshot,
-    start_daemon, start_daemon_with_args,
+    snapshot_geometry, start_daemon, start_daemon_with_args,
 };
 
 fn paragraph_line<'a>(snapshot: &'a str, name: &str) -> &'a str {
@@ -49,7 +49,7 @@ fn layout_apis_fixture_reports_real_geometry_through_protocol() {
     let act = open(&daemon, &server.url("/layout.html"));
     assert_eq!(act.title, "Layout APIs Fixture");
     assert!(act.page_errors.is_empty(), "{:?}", act.page_errors);
-    let result = snapshot(&daemon, &act.session);
+    let result = snapshot_geometry(&daemon, &act.session);
     assert_eq!(result.title, "Layout APIs Fixture");
     assert!(result.page_errors.is_empty(), "{:?}", result.page_errors);
     let text = &result.snapshot;

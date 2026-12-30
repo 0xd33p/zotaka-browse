@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 pub const USAGE: &str = "usage:
   zotaka open <url> [--json] [--session ID] [--socket PATH]
-  zotaka snapshot [--json] [--session ID] [--socket PATH]
+  zotaka snapshot [--interactive] [--visible] [--compact] [--depth N] [--scope REF] [--geometry] [--max-tokens N] [--json] [--session ID] [--socket PATH]
   zotaka act '<json>' [--json] [--session ID] [--socket PATH]
   zotaka wait (--selector CSS | --text TEXT | --text-gone TEXT | --state EXPR | --network-quiet) [--timeout-ms N] [--json] [--session ID] [--socket PATH]
   zotaka observe --since REV [--json] [--session ID] [--socket PATH]
@@ -23,6 +23,17 @@ pub struct Options {
     pub socket: Option<PathBuf>,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct SnapshotFlags {
+    pub interactive: Option<bool>,
+    pub visible: Option<bool>,
+    pub compact: Option<bool>,
+    pub depth: Option<String>,
+    pub scope: Option<String>,
+    pub geometry: Option<bool>,
+    pub max_tokens: Option<String>,
+}
+
 pub enum Command {
     Open {
         url: String,
@@ -30,6 +41,7 @@ pub enum Command {
     },
     Snapshot {
         session: Option<String>,
+        flags: SnapshotFlags,
     },
     Act {
         ops: String,

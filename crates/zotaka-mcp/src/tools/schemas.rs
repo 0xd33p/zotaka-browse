@@ -8,6 +8,7 @@ pub fn input_schema(tool: ToolName) -> Value {
         ToolName::Act => act_schema(),
         ToolName::Wait => wait_schema(),
         ToolName::Read => read_schema(),
+        ToolName::Find => find_schema(),
         ToolName::Screenshot => screenshot_schema(),
     }
 }
@@ -35,7 +36,16 @@ fn snapshot_schema() -> Value {
             },
             "scope": {
                 "type": "string",
-                "description": "Restrict the snapshot to a CSS selector."
+                "description": "Restrict the snapshot to a ref subtree."
+            },
+            "geometry": {
+                "type": "boolean",
+                "description": "Include computed style, layout boxes, and text geometry."
+            },
+            "maxTokens": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Snapshot token budget; trims deepest non-interactive content first."
             }
         },
         "additionalProperties": false
@@ -107,6 +117,35 @@ fn read_schema() -> Value {
                 "type": "string",
                 "enum": ["markdown", "text"],
                 "description": "Extraction format."
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
+fn find_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "Case-insensitive text matched against node roles and accessible names."
+            },
+            "role": {
+                "type": "string",
+                "description": "Filter matches to a known Snapshot role."
+            },
+            "max": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Maximum matches to return (default 20)."
+            },
+            "context": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10,
+                "description": "Neighboring context lines before and after each match (default 2)."
             }
         },
         "additionalProperties": false

@@ -11,7 +11,10 @@ const LAYOUT_HEAP: &str = include_str!("../../../zotaka-daemon/tests/fixtures/la
 fn observer_and_raf_callback_exceptions_are_typed_page_errors() {
     let mut runtime = runtime_with(LAYOUT_ERRORS, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert_eq!(snapshot.page_errors.len(), 2, "{:?}", snapshot.page_errors);
     assert!(
@@ -41,7 +44,10 @@ fn heap_exhaustion_in_raf_callback_is_heap_limit_and_page_survives() {
     };
     let mut runtime = runtime_with(LAYOUT_HEAP, settings);
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert_eq!(snapshot.page_errors.len(), 1, "{:?}", snapshot.page_errors);
     assert_eq!(snapshot.page_errors[0].kind, PageErrorKind::HeapLimit);
@@ -74,7 +80,10 @@ fn unobserve_disconnect_and_cancel_raf_prevent_callbacks() {
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),
@@ -108,7 +117,10 @@ fn resize_observer_fires_on_dom_driven_size_change() {
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),
@@ -146,7 +158,10 @@ fn intersection_observer_reports_enter_then_leave() {
     </script></body></html>"#;
     let mut runtime = runtime_with(html, ScriptSettings::default());
     let snapshot = runtime
-        .snapshot(&SnapshotOptions::default())
+        .snapshot(&SnapshotOptions {
+            geometry: true,
+            ..SnapshotOptions::default()
+        })
         .expect("snapshot");
     assert!(
         snapshot.page_errors.is_empty(),

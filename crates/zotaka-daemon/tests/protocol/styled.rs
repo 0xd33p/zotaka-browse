@@ -1,12 +1,18 @@
-use crate::support::{FixtureServer, open, snapshot, start_daemon};
+use crate::support::{FixtureServer, open, snapshot, snapshot_geometry, start_daemon};
 
 #[test]
 fn styled_fixture_snapshot_has_styles_and_boxes_through_worker() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let first = open(&daemon, &server.url("/styled.html"));
-    let first_snapshot = snapshot(&daemon, &first.session);
-    assert_eq!(first_snapshot.title, "Styled Fixture");
+    let default_snapshot = snapshot(&daemon, &first.session);
+    assert_eq!(default_snapshot.title, "Styled Fixture");
+    assert!(!default_snapshot.snapshot.contains("[style="));
+    assert!(!default_snapshot.snapshot.contains("[box="));
+    assert!(!default_snapshot.snapshot.contains("[lines="));
+    assert!(default_snapshot.snapshot.contains("\"Hero copy\""));
+    assert!(default_snapshot.snapshot.contains("[ref=e"));
+    let first_snapshot = snapshot_geometry(&daemon, &first.session);
     let hero = first_snapshot
         .snapshot
         .lines()
@@ -15,9 +21,10 @@ fn styled_fixture_snapshot_has_styles_and_boxes_through_worker() {
     assert!(
         hero.contains(
             "[style=color=#336699;font-size=20px;display=block;background-color=#f0f0f0]"
-        )
+        ),
+        "hero: {hero:?}"
     );
-    assert!(hero.contains("[box=0,0 300x120]"));
+    assert!(hero.contains("[box=0,0 300x120]"), "hero: {hero:?}");
     let wrapped = first_snapshot
         .snapshot
         .lines()
@@ -26,7 +33,7 @@ fn styled_fixture_snapshot_has_styles_and_boxes_through_worker() {
     assert!(wrapped.contains("[lines=2]"));
     assert!(wrapped.contains("[box=0,228 200x40]"));
     let second = open(&daemon, &server.url("/styled.html"));
-    let second_snapshot = snapshot(&daemon, &second.session);
+    let second_snapshot = snapshot_geometry(&daemon, &second.session);
     assert_eq!(first_snapshot.snapshot, second_snapshot.snapshot);
 }
 
@@ -35,7 +42,7 @@ fn cascade_fixture_snapshot_matches_through_worker() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/cascade.html"));
-    let result = snapshot(&daemon, &opened.session);
+    let result = snapshot_geometry(&daemon, &opened.session);
     assert_eq!(result.title, "Cascade Fixture");
     let text = &result.snapshot;
     assert!(

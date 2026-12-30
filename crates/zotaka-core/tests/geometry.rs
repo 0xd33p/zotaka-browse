@@ -10,6 +10,13 @@ fn page_with(html: &str) -> Page {
     page
 }
 
+fn geometry_options() -> SnapshotOptions {
+    SnapshotOptions {
+        geometry: true,
+        ..SnapshotOptions::default()
+    }
+}
+
 fn property<'a>(values: &'a [(String, String)], name: &str) -> &'a str {
     values
         .iter()
@@ -34,7 +41,7 @@ fn geometry_and_computed_style_match_the_cascade_before_snapshot() {
     assert_eq!(property(&values, "background-color"), "rgb(240, 240, 240)");
     assert_eq!(property(&values, "width"), "300px");
     assert_eq!(property(&values, "height"), "120px");
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap().text;
+    let snapshot = page.snapshot(&geometry_options()).unwrap().text;
     let line = snapshot
         .lines()
         .find(|line| line.contains("Hero copy"))
@@ -55,7 +62,7 @@ fn style_attribute_mutation_invalidates_and_updates_box_and_computed_width() {
     let values = page.computed_style_properties(hero).unwrap();
     assert_eq!(property(&values, "width"), "220px");
     assert_eq!(property(&values, "height"), "90px");
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap().text;
+    let snapshot = page.snapshot(&geometry_options()).unwrap().text;
     let line = snapshot
         .lines()
         .find(|line| line.contains("Hero copy"))
@@ -79,7 +86,7 @@ fn dom_removal_moves_following_box_and_updates_snapshot() {
         (moved.x, moved.y, moved.width, moved.height),
         (0.0, 0.0, 100.0, 20.0)
     );
-    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap().text;
+    let snapshot = page.snapshot(&geometry_options()).unwrap().text;
     let line = snapshot
         .lines()
         .find(|line| line.contains("\"B\""))

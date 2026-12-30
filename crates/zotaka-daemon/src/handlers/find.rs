@@ -65,6 +65,9 @@ impl Daemon {
                 text: _,
                 tree,
                 next_ref,
+                truncated: _,
+                estimated_tokens: _,
+                incomplete: _,
                 page_errors: _,
                 console,
             }) => {

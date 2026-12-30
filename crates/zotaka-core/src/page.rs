@@ -1,4 +1,6 @@
-use zotaka_protocol::{ActionTarget, ProtocolError, ScreenshotBox, SnapshotOptions, decode_html};
+use zotaka_protocol::{
+    ActionTarget, Incomplete, ProtocolError, ScreenshotBox, SnapshotOptions, decode_html,
+};
 
 use crate::actionability;
 use crate::css::{self, StyleMap};
@@ -15,6 +17,9 @@ pub struct Snapshot {
     pub generation: u64,
     pub tree: String,
     pub text: String,
+    pub truncated: bool,
+    pub estimated_tokens: u64,
+    pub incomplete: Option<Incomplete>,
 }
 
 struct RenderCache {
@@ -231,7 +236,8 @@ impl Page {
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, ProtocolError> {
         self.ensure_render();
         let cache = self.render.as_ref().expect("render cache");
-        let tree = snapshot::render(
+        let incomplete = snapshot::detect_incomplete(&self.dom);
+        let lines = snapshot::collect(
             &self.dom,
             options,
             &mut self.refs,
@@ -239,16 +245,31 @@ impl Page {
             &cache.layout,
         )?;
         let title = self.dom.title();
-        let text = format!(
-            "url: {}\ntitle: {}\ngeneration: {}\n{}",
-            self.url, title, self.generation, tree
+        let mut header = format!(
+            "url: {}\ntitle: {}\ngeneration: {}",
+            self.url, title, self.generation
         );
+        if let Some(info) = &incomplete {
+            header.push_str(&format!(
+                "\nwarning: snapshot incomplete: {}",
+                info.reasons.join(", ")
+            ));
+        }
+        let budgeted = snapshot::apply_budget(lines, &header, options.max_tokens);
+        let text = if budgeted.tree.is_empty() {
+            header
+        } else {
+            format!("{header}\n{}", budgeted.tree)
+        };
         Ok(Snapshot {
             url: self.url.clone(),
             title,
             generation: self.generation,
-            tree,
+            tree: budgeted.tree,
             text,
+            truncated: budgeted.truncated,
+            estimated_tokens: budgeted.estimated_tokens,
+            incomplete,
         })
     }
 

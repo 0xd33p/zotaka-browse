@@ -1,5 +1,5 @@
 use super::flags::{parse_flags, require_no_positional};
-use super::{Command, Invocation, USAGE};
+use super::{Command, Invocation, SnapshotFlags, USAGE};
 
 pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, String> {
     let Some(command) = args.next() else {
@@ -21,12 +21,34 @@ pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Invocation, Stri
             })
         }
         "snapshot" => {
-            let flags = parse_flags(args, true, false, &[])?;
+            let flags = parse_flags(
+                args,
+                true,
+                false,
+                &[
+                    "--interactive",
+                    "--visible",
+                    "--compact",
+                    "--depth",
+                    "--scope",
+                    "--geometry",
+                    "--max-tokens",
+                ],
+            )?;
             require_no_positional(&flags, "snapshot")?;
             let options = flags.options();
             Ok(Invocation {
                 command: Command::Snapshot {
                     session: flags.session,
+                    flags: SnapshotFlags {
+                        interactive: flags.interactive,
+                        visible: flags.visible,
+                        compact: flags.compact,
+                        depth: flags.depth,
+                        scope: flags.scope,
+                        geometry: flags.geometry,
+                        max_tokens: flags.max_tokens,
+                    },
                 },
                 options,
             })

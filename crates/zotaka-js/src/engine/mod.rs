@@ -3,8 +3,9 @@ use std::time::Instant;
 
 use zotaka_core::Page;
 use zotaka_protocol::{
-    ActionTarget, ConsoleMessage, ErrorCode, NavigationTarget, PageError, PageErrorKind,
-    ProtocolError, ScreenshotAnnotation, ScreenshotBox, SessionOp, SessionReply, SnapshotOptions,
+    ActionTarget, ConsoleMessage, ErrorCode, Incomplete, NavigationTarget, PageError,
+    PageErrorKind, ProtocolError, ScreenshotAnnotation, ScreenshotBox, SessionOp, SessionReply,
+    SnapshotOptions,
 };
 
 use crate::host::{FetchBridge, FetchOutcome, FetchedResource, Host, SessionBridge, WebRequest};
@@ -60,6 +61,9 @@ pub struct SnapshotOutcome {
     pub text: String,
     pub tree: String,
     pub refs_next: u64,
+    pub truncated: bool,
+    pub estimated_tokens: u64,
+    pub incomplete: Option<Incomplete>,
     pub page_errors: Vec<PageError>,
     pub console: Vec<ConsoleMessage>,
 }
@@ -184,6 +188,9 @@ impl PageRuntime {
             text: snapshot.text,
             tree: snapshot.tree,
             refs_next,
+            truncated: snapshot.truncated,
+            estimated_tokens: snapshot.estimated_tokens,
+            incomplete: snapshot.incomplete,
             page_errors: self.host.page_errors(),
             console: self.host.console_messages(),
         })

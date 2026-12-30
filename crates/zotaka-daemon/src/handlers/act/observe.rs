@@ -28,6 +28,9 @@ pub(crate) fn observe_state(
             text: _,
             tree,
             next_ref,
+            truncated: _,
+            estimated_tokens: _,
+            incomplete: _,
             page_errors,
             console,
         } => {

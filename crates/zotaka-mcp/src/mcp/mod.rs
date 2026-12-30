@@ -15,7 +15,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const LEGACY_VERSION: &str = "2025-11-25";
 pub const LEGACY_VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 pub const MODERN_VERSION: &str = "2026-07-28";
-pub const INSTRUCTIONS: &str = "Drive a Zotaka Browse Session through browser_snapshot, browser_act, browser_wait, browser_read, and browser_screenshot.";
+pub const INSTRUCTIONS: &str = "Drive a Zotaka Browse Session through browser_snapshot, browser_act, browser_wait, browser_read, browser_find, and browser_screenshot.";
 
 pub struct Config {
     pub socket_path: PathBuf,

@@ -43,6 +43,9 @@ impl Daemon {
                 text,
                 tree,
                 next_ref,
+                truncated,
+                estimated_tokens,
+                incomplete,
                 page_errors,
                 console,
             }) => {
@@ -75,6 +78,9 @@ impl Daemon {
                     generation,
                     revision,
                     snapshot: text,
+                    truncated,
+                    estimated_tokens,
+                    incomplete,
                     page_errors,
                     console,
                 }

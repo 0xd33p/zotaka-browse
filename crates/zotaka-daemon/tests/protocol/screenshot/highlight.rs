@@ -1,12 +1,14 @@
 use super::*;
-use crate::support::{FixtureServer, act_result, open, session_status, snapshot, start_daemon};
+use crate::support::{
+    FixtureServer, act_result, open, session_status, snapshot_geometry, start_daemon,
+};
 
 #[test]
 fn screenshot_returns_highlight_box_for_a_live_ref_without_painting_it() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/screenshot.html"));
-    let snap = snapshot(&daemon, &opened.session);
+    let snap = snapshot_geometry(&daemon, &opened.session);
     let button_line = line(&snap, "- button \"Action\"");
     let button_ref = ref_of(button_line);
     let expected = parse_box(button_line);

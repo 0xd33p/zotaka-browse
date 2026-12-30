@@ -1,12 +1,12 @@
 use super::*;
-use crate::support::{FixtureServer, open, snapshot, start_daemon};
+use crate::support::{FixtureServer, open, snapshot_geometry, start_daemon};
 
 #[test]
 fn screenshot_renders_styled_fixture_at_viewport_size_from_snapshot_boxes() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
     let opened = open(&daemon, &server.url("/styled.html"));
-    let snap = snapshot(&daemon, &opened.session);
+    let snap = snapshot_geometry(&daemon, &opened.session);
     let hero = line(&snap, "\"Hero copy\"");
     assert_eq!(parse_box(hero), (0.0, 0.0, 300.0, 120.0));
     let result = screenshot(&daemon, &opened.session, false);
