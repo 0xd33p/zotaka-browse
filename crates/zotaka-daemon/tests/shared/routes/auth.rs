@@ -62,11 +62,8 @@ fn login_post(body: &[u8]) -> RouteResponse {
 
 fn login_error(message: &str) -> RouteResponse {
     let page = LOGIN_HTML.replace(
-        "<h1>Sign in</h1>",
-        &format!(
-            "<h1>Sign in</h1><p id=\"login-error\">{}</p>",
-            html_escape(message)
-        ),
+        "<!--login-error-->",
+        &format!("<p id=\"login-error\">{}</p>", html_escape(message)),
     );
     html(&page)
 }

@@ -59,6 +59,14 @@ pub struct FetchedResource {
     pub set_cookies: Vec<SetCookie>,
 }
 
+impl FetchedResource {
+    pub fn apply_cookies(&self, jar: &mut CookieJar) {
+        for cookie in &self.set_cookies {
+            jar.apply_set_cookie(&cookie.header, &cookie.url);
+        }
+    }
+}
+
 pub fn fetch_resource(
     raw_url: &str,
     mut cookies: FetchCookies,
@@ -80,15 +88,15 @@ pub fn fetch_resource(
             same_site,
             method.is_safe(),
         );
-        let builder = request::build(
-            &url,
+        let builder = request::build(request::HopRequest {
+            url: &url,
             method,
-            cookie_header.as_deref(),
-            &sanitized,
-            body.as_deref(),
-            content_type.as_deref(),
-            options.accept_language,
-        )?;
+            cookie_header: cookie_header.as_deref(),
+            body: body.as_deref(),
+            content_type: content_type.as_deref(),
+            headers: &sanitized,
+            accept_language: options.accept_language,
+        })?;
         let response = builder.send().map_err(response::map_reqwest_error)?;
         let status = response.status();
         let hop_url = url.to_string();

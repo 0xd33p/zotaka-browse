@@ -23,16 +23,18 @@ pub(super) fn parse_url(raw_url: &str) -> Result<Url, ProtocolError> {
     Ok(parsed)
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn build(
-    url: &Url,
-    method: FetchMethod,
-    cookie_header: Option<&str>,
-    headers: &[(String, String)],
-    body: Option<&[u8]>,
-    content_type: Option<&str>,
-    accept_language: &str,
-) -> Result<RequestBuilder, ProtocolError> {
+pub(super) struct HopRequest<'a> {
+    pub url: &'a Url,
+    pub method: FetchMethod,
+    pub cookie_header: Option<&'a str>,
+    pub body: Option<&'a [u8]>,
+    pub content_type: Option<&'a str>,
+    pub headers: &'a [(String, String)],
+    pub accept_language: &'a str,
+}
+
+pub(super) fn build(hop: HopRequest<'_>) -> Result<RequestBuilder, ProtocolError> {
+    let headers = hop.headers;
     let has_accept = headers
         .iter()
         .any(|(name, _)| name.eq_ignore_ascii_case("accept"));
@@ -42,12 +44,12 @@ pub(super) fn build(
     let has_content_type = headers
         .iter()
         .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
-    let method = match method {
+    let method = match hop.method {
         FetchMethod::Get => reqwest::Method::GET,
         FetchMethod::Post => reqwest::Method::POST,
     };
-    let mut request = client()?.request(method, url.as_str());
-    if let Some(cookie_header) = cookie_header {
+    let mut request = client()?.request(method, hop.url.as_str());
+    if let Some(cookie_header) = hop.cookie_header {
         request = request.header("Cookie", cookie_header);
     }
     request = request.header(USER_AGENT, default_user_agent());
@@ -57,7 +59,7 @@ pub(super) fn build(
     if !has_accept_language {
         request = request.header(
             ACCEPT_LANGUAGE,
-            HeaderValue::from_str(accept_language).map_err(|_| {
+            HeaderValue::from_str(hop.accept_language).map_err(|_| {
                 ProtocolError::new(
                     ErrorCode::MalformedRequest,
                     "invalid Accept-Language header value",
@@ -65,7 +67,7 @@ pub(super) fn build(
             })?,
         );
     }
-    if let Some(content_type) = content_type
+    if let Some(content_type) = hop.content_type
         && !has_content_type
     {
         request = request.header(
@@ -79,7 +81,7 @@ pub(super) fn build(
         );
     }
     request = apply_headers(request, headers)?;
-    if let Some(body) = body {
+    if let Some(body) = hop.body {
         request = request.body(body.to_vec());
     }
     Ok(request)

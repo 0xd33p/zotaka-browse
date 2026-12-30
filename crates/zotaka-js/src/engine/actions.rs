@@ -3,7 +3,9 @@ use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 use zotaka_core::dom::NodeId;
-use zotaka_protocol::{ErrorCode, NavigationTarget, ProtocolError, SessionOp, SessionReply};
+use zotaka_protocol::{
+    ErrorCode, NavigationMethod, NavigationTarget, ProtocolError, SessionOp, SessionReply,
+};
 
 use super::{ActOutcome, PageRuntime, internal_error};
 use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge};
@@ -200,21 +202,34 @@ fn parse_action_result(json: &str) -> Result<ActionResult, ProtocolError> {
         return Err(ProtocolError::new(code, message));
     }
     let navigation = value.get("navigation").and_then(Value::as_str).map(|url| {
-        let method = value.get("method").and_then(Value::as_str).unwrap_or("GET");
-        if method.eq_ignore_ascii_case("POST") {
-            let body = value
-                .get("body")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned();
-            let content_type = value
-                .get("contentType")
-                .and_then(Value::as_str)
-                .unwrap_or("application/x-www-form-urlencoded")
-                .to_owned();
-            NavigationTarget::post(url, body, content_type)
-        } else {
-            NavigationTarget::get(url)
+        let method = value
+            .get("method")
+            .and_then(Value::as_str)
+            .and_then(|method| {
+                if method.eq_ignore_ascii_case("POST") {
+                    Some(NavigationMethod::Post)
+                } else if method.eq_ignore_ascii_case("GET") {
+                    Some(NavigationMethod::Get)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(NavigationMethod::Get);
+        match method {
+            NavigationMethod::Post => {
+                let body = value
+                    .get("body")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let content_type = value
+                    .get("contentType")
+                    .and_then(Value::as_str)
+                    .unwrap_or("application/x-www-form-urlencoded")
+                    .to_owned();
+                NavigationTarget::post(url, body, content_type)
+            }
+            NavigationMethod::Get => NavigationTarget::get(url),
         }
     });
     Ok(ActionResult { navigation })
