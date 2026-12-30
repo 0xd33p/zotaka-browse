@@ -2,6 +2,7 @@ mod actions;
 mod crash;
 mod errors;
 mod fetch;
+mod honest_fetch;
 mod js;
 mod layout;
 mod lifecycle;

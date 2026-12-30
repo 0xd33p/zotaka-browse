@@ -113,6 +113,7 @@ fn worker_busy_script_is_terminated_by_watchdog() {
     let response = worker.call(&WorkerRequest::Navigate {
         url: "http://example.test/busy".to_owned(),
         body: b"<html><head><title>Busy</title></head><body><h1>Hi</h1><script>while(true){}</script></body></html>".to_vec(),
+        content_type: None,
         script_timeout_ms: 200,
         heap_max_bytes: 64 * 1024 * 1024,
         ref_floor: 0,
@@ -137,6 +138,7 @@ fn worker_handles_requests_and_exits_on_shutdown() {
         url: "http://example.test/page".to_owned(),
         body: b"<html><head><title>Sandboxed</title></head><body><h1>Hi</h1></body></html>"
             .to_vec(),
+        content_type: None,
         script_timeout_ms: 1000,
         heap_max_bytes: 64 * 1024 * 1024,
         ref_floor: 0,

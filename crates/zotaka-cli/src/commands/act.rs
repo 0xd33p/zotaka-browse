@@ -37,7 +37,17 @@ pub(super) fn act(
     };
     let client = Client::new(socket_path.to_path_buf());
     let response = client.send(&Request::new(verbs::ACT, session_id, params))?;
-    let result: ActResult = response.into_result()?;
+    let result: ActResult = match response.into_result() {
+        Ok(result) => result,
+        Err(error) => {
+            if error.code == ErrorCode::NeedsHuman
+                && let Some(session) = error.session.as_deref()
+            {
+                write_last_session(socket_path, session);
+            }
+            return Err(error);
+        }
+    };
     write_last_session(socket_path, &result.session);
     let json = serde_json::to_value(&result).map_err(|error| {
         ProtocolError::new(

@@ -24,13 +24,20 @@ pub(super) fn fetch_subresource(
     url: &str,
     headers: &[(String, String)],
     kind: &str,
+    accept_language: &str,
 ) -> Result<FetchedSubresource, String> {
     let same_site = !ctx.page_url.is_empty() && same_site(ctx.page_url, url);
     let cookie_header = ctx.state.cookie_header(url, false, same_site);
     let request_id = ctx.activity.begin(url);
     let started = Instant::now();
     let max_body = (kind == "image").then_some(fetch::MAX_IMAGE_BYTES);
-    let fetched = fetch::fetch_resource_limited(url, cookie_header.as_deref(), headers, max_body);
+    let fetched = fetch::fetch_resource_limited(
+        url,
+        cookie_header.as_deref(),
+        headers,
+        accept_language,
+        max_body,
+    );
     ctx.activity.finish(request_id);
     finish_subresource_fetch(ctx, url, kind, started, fetched)
 }

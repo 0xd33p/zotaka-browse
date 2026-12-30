@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use zotaka_protocol::{ConsoleMessage, DownloadRecord, NetworkRequest, SessionEvent};
+use zotaka_protocol::{ConsoleMessage, DownloadRecord, HumanHelp, NetworkRequest, SessionEvent};
 
 use crate::daemon::delta::TreeLines;
 use crate::daemon::history::RevisionState;
@@ -136,6 +136,7 @@ pub struct Session {
     pub events: VecDeque<SessionEvent>,
     pub evicted_event_revision: Option<u64>,
     pub paints: u64,
+    pub human_help: Option<HumanHelp>,
 }
 
 impl Session {
@@ -164,6 +165,7 @@ impl Session {
             events: VecDeque::new(),
             evicted_event_revision: None,
             paints: 0,
+            human_help: None,
         }
     }
 
@@ -235,6 +237,7 @@ impl Session {
         self.baseline = None;
         self.activity = NetworkActivity::default();
         self.pending_events.clear();
+        self.human_help = None;
         self.diagnostics.reset_console_tracking();
     }
 }

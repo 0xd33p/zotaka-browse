@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use zotaka_protocol::DEFAULT_ACCEPT_LANGUAGE;
+
 pub const DEFAULT_MAX_TABS: u32 = 8;
 pub const DEFAULT_IDLE_TIMEOUT_MS: u64 = 300_000;
 pub const DEFAULT_MEMORY_MAX_BYTES: u64 = 256 * 1024 * 1024;
@@ -31,6 +33,7 @@ pub struct DaemonConfig {
     pub wait_timeout: Duration,
     pub wait_poll: Duration,
     pub state_dir: Option<PathBuf>,
+    pub accept_language: String,
     pub worker_bin: PathBuf,
 }
 
@@ -51,6 +54,7 @@ impl DaemonConfig {
             wait_timeout: Duration::from_millis(DEFAULT_WAIT_TIMEOUT_MS),
             wait_poll: Duration::from_millis(DEFAULT_WAIT_POLL_MS),
             state_dir: None,
+            accept_language: DEFAULT_ACCEPT_LANGUAGE.to_owned(),
             worker_bin: resolve_worker_bin(),
         }
     }
@@ -103,6 +107,15 @@ pub fn apply_argument(
             config.wait_poll = Duration::from_millis(parse_number(flag, value)?);
         }
         "--state-dir" => config.state_dir = Some(PathBuf::from(require_value(flag, value)?)),
+        "--accept-language" => {
+            let value = require_value(flag, value)?;
+            if value.trim().is_empty() || reqwest::header::HeaderValue::from_str(&value).is_err() {
+                return Err(ConfigError::InvalidValue(
+                    "--accept-language requires a valid header value".to_owned(),
+                ));
+            }
+            config.accept_language = value;
+        }
         other => return Err(ConfigError::UnknownArgument(other.to_owned())),
     }
     Ok(())

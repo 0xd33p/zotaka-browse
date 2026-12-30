@@ -1,4 +1,4 @@
-use zotaka_protocol::{PageError, PageErrorKind};
+use zotaka_protocol::{PageError, PageErrorKind, decode_text, header_value};
 
 use super::super::errors::{capture_error, throw_tagged};
 use crate::engine::validate_script_resource;
@@ -119,7 +119,10 @@ pub(super) fn load_dependency<'s>(
         cache_failure(host, module_url, &error);
         return Err(ModuleFailure::Error(error));
     }
-    let source = String::from_utf8_lossy(&resource.body);
+    let source = decode_text(
+        &resource.body,
+        header_value(&resource.headers, "content-type"),
+    );
     compile_and_register(scope, host, module_url, module_url, &source)
 }
 

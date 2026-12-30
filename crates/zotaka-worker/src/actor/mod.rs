@@ -16,6 +16,7 @@ pub enum ActorCommand {
         page: usize,
         url: String,
         body: Vec<u8>,
+        content_type: Option<String>,
         settings: ScriptSettings,
         ref_floor: u64,
     },
@@ -139,6 +140,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                 page,
                 url,
                 body,
+                content_type,
                 settings,
                 ref_floor,
             } => {
@@ -149,6 +151,7 @@ fn run(commands: Receiver<ActorCommand>, events: Sender<ActorEvent>, watchdog: A
                         runtime.load_and_run_seeded_with_session(
                             &url,
                             &body,
+                            content_type.as_deref(),
                             settings,
                             ref_floor,
                             &mut fetch,

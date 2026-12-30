@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use zotaka_js::{FetchOutcome, Watchdog, startup_snapshot_bytes};
+use zotaka_js::{FetchOutcome, ScriptSettings, Watchdog, startup_snapshot_bytes};
 use zotaka_protocol::{
     ErrorCode, SessionOp, SessionReply, WorkerRequest, WorkerResponse, WorkerStatus,
 };
@@ -155,14 +155,18 @@ impl WorkerEngine {
             WorkerRequest::Navigate {
                 url,
                 body,
+                content_type,
                 script_timeout_ms,
                 heap_max_bytes,
                 ref_floor,
             } => self.navigate(
                 &url,
                 &body,
-                script_timeout_ms,
-                heap_max_bytes,
+                content_type.as_deref(),
+                ScriptSettings {
+                    timeout_ms: script_timeout_ms,
+                    heap_max_bytes,
+                },
                 ref_floor,
                 bridge,
             ),

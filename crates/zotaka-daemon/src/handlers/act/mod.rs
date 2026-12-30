@@ -54,7 +54,7 @@ impl Daemon {
         match outcome {
             Ok(result) => Response::success(&result),
             Err(error) => {
-                if created {
+                if created && error.code != ErrorCode::NeedsHuman {
                     self.close_session_by_id(&session_id);
                 }
                 Response::failure(error)

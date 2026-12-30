@@ -9,13 +9,14 @@ use crate::screenshot::{ScreenshotAnnotation, ScreenshotBox};
 use crate::session::{SessionOp, SessionReply};
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 8;
+pub const WORKER_PROTOCOL_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
     Navigate {
         url: String,
         body: Vec<u8>,
+        content_type: Option<String>,
         script_timeout_ms: u32,
         heap_max_bytes: u64,
         ref_floor: u64,

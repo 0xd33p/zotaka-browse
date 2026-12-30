@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use zotaka_core::Page;
-use zotaka_protocol::{ErrorCode, SnapshotOptions};
+use zotaka_protocol::SnapshotOptions;
 
 const FIXTURE: &str = include_str!("../../zotaka-daemon/tests/fixtures/fixture.html");
 const URL: &str = "http://127.0.0.1:9/fixture.html";
@@ -60,14 +60,23 @@ fn repeated_snapshot_returns_identical_text_and_refs() {
 }
 
 #[test]
-fn invalid_utf8_returns_parse_failed_and_preserves_page() {
-    let mut page = loaded_page();
-    let before = page.snapshot(&SnapshotOptions::default()).unwrap();
-    let error = page.load(URL, &[0xff, 0xfe, 0xfd]).unwrap_err();
-    assert_eq!(error.code, ErrorCode::ParseFailed);
+fn invalid_utf8_decodes_with_replacement_characters() {
+    let mut page = Page::new();
+    page.load_with_ref_floor_and_content_type(
+        URL,
+        b"<html><head><title>Bad \xff byte</title></head><body><p>bad \xfe byte</p></body></html>",
+        Some("text/html; charset=utf-8"),
+        0,
+    )
+    .unwrap();
     assert_eq!(page.generation(), 1);
-    let after = page.snapshot(&SnapshotOptions::default()).unwrap();
-    assert_eq!(before, after);
+    let snapshot = page.snapshot(&SnapshotOptions::default()).unwrap();
+    assert_eq!(snapshot.title, "Bad \u{fffd} byte");
+    assert!(
+        snapshot.text.contains("bad \u{fffd} byte"),
+        "{}",
+        snapshot.text
+    );
 }
 
 #[test]

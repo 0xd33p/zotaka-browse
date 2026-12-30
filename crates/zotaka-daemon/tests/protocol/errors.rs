@@ -72,14 +72,19 @@ fn fetch_failure_returns_typed_error_and_daemon_stays_up() {
 }
 
 #[test]
-fn parse_failure_returns_typed_error_and_daemon_stays_up() {
+fn invalid_utf8_decodes_with_replacement_and_daemon_stays_up() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();
-    let error = error_of(navigate(&daemon, None, &server.url("/invalid-utf8")));
-    assert_eq!(error.code, ErrorCode::ParseFailed);
-    assert!(!error.retryable);
-    let act = open(&daemon, &server.url("/fixture.html"));
-    assert_eq!(snapshot(&daemon, &act.session).title, "Zotaka Fixture");
+    let act = open(&daemon, &server.url("/invalid-utf8"));
+    assert_eq!(act.title, "Bad \u{fffd} byte");
+    let result = snapshot(&daemon, &act.session);
+    assert!(
+        result.snapshot.contains("bad \u{fffd} byte"),
+        "{}",
+        result.snapshot
+    );
+    let healthy = open(&daemon, &server.url("/fixture.html"));
+    assert_eq!(snapshot(&daemon, &healthy.session).title, "Zotaka Fixture");
 }
 
 #[test]

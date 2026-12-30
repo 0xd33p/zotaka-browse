@@ -36,6 +36,7 @@ impl Daemon {
         let proc = worker_pid.and_then(WorkerProcPosture::observe);
         let cookies = session.state.cookies.legacy_map();
         let storage = session.state.storage_result(&session_id);
+        let human_help = session.human_help.clone();
         let payload: Value = json!({
             "session": session_id,
             "worker_pid": worker_pid,
@@ -56,6 +57,7 @@ impl Daemon {
             "disk_bytes": session.disk_bytes,
             "disk_max_bytes": self.config.disk_max_bytes,
             "paints": session.paints,
+            "needs_human": human_help,
             "idle_ms": session.last_activity.elapsed().as_millis() as u64,
             "idle_timeout_ms": self.config.idle_timeout_ms(),
             "cgroup": cgroup,

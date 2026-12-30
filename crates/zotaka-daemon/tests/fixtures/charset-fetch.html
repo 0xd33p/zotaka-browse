@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Charset Fetch</title>
+  </head>
+  <body>
+    <h1>Charset Fetch</h1>
+    <p id="out">pending</p>
+    <script>
+      Promise.all([
+        fetch("/charset-text").then(function (response) { return response.text(); }),
+        fetch("/utf8-text").then(function (response) { return response.text(); }),
+      ]).then(function (texts) {
+        document.getElementById("out").textContent = texts.join(" | ");
+      });
+    </script>
+  </body>
+</html>

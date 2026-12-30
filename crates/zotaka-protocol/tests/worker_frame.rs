@@ -9,6 +9,7 @@ fn worker_messages_round_trip_through_frames() {
         WorkerRequest::Navigate {
             url: "http://example.test/".to_owned(),
             body: b"<html><title>x</title></html>".to_vec(),
+            content_type: Some("text/html; charset=utf-8".to_owned()),
             script_timeout_ms: 1000,
             heap_max_bytes: 64 * 1024 * 1024,
             ref_floor: 0,
