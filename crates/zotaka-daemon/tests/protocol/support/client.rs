@@ -59,6 +59,23 @@ pub fn open(daemon: &DaemonProcess, url: &str) -> ActResult {
         .expect("act result")
 }
 
+pub fn login_account(daemon: &DaemonProcess, session: &str) {
+    let text = snapshot(daemon, session).snapshot;
+    let username = find_ref(&text, "textbox", "Username");
+    let password = find_ref(&text, "textbox", "Password");
+    let sign_in = find_ref(&text, "button", "Sign in");
+    let logged_in = act_result(
+        daemon,
+        session,
+        serde_json::json!([
+            { "op": "type", "ref": username, "args": { "text": "ada" } },
+            { "op": "type", "ref": password, "args": { "text": "secret" } },
+            { "op": "click", "ref": sign_in }
+        ]),
+    );
+    assert_eq!(logged_in.title, "Account");
+}
+
 pub fn navigate(daemon: &DaemonProcess, session: Option<&str>, url: &str) -> Response {
     let params = serde_json::json!({
         "ops": [ { "op": "navigate", "args": { "url": url } } ]

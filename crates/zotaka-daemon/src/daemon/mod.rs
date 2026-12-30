@@ -25,6 +25,8 @@ use crate::session::Session;
 use crate::state::SessionState;
 use crate::worker::WorkerPool;
 
+const MAX_WARNINGS: usize = 100;
+
 pub struct DispatchOutcome {
     pub response: Response,
     pub shutdown: bool,
@@ -103,19 +105,15 @@ impl Daemon {
 
     pub(crate) fn warn(&self, message: String) {
         eprintln!("zotakad: warning: {message}");
-        let mut warnings = self
-            .warnings
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut warnings = lock(&self.warnings);
         warnings.push(message);
+        if warnings.len() > MAX_WARNINGS {
+            warnings.remove(0);
+        }
     }
 
     pub(crate) fn warnings(&self) -> Vec<String> {
-        let warnings = self
-            .warnings
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        warnings.clone()
+        lock(&self.warnings).clone()
     }
 
     pub(crate) fn save_session_state(&self, session: &mut Session, id: &str) {

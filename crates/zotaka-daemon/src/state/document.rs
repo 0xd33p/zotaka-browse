@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use zotaka_protocol::CookieInfo;
 
-use super::{History, SessionState};
+use super::{History, SessionState, StorageImportError};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateDocument {
@@ -96,12 +96,9 @@ impl SessionState {
     pub fn apply_document(&mut self, document: &StateDocument) -> Result<AppliedState, StateError> {
         self.storage
             .import_local(&document.local_storage)
-            .map_err(|message| {
-                if message.starts_with("storage quota exceeded") {
-                    StateError::Quota(message)
-                } else {
-                    StateError::Malformed(message)
-                }
+            .map_err(|error| match error {
+                StorageImportError::Malformed(message) => StateError::Malformed(message),
+                StorageImportError::Quota(message) => StateError::Quota(message),
             })?;
         let mut cookies = 0;
         for cookie in &document.cookie_jar {

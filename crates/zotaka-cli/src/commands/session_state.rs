@@ -69,15 +69,15 @@ pub(super) fn state_export(
         Value::Null,
     ))?;
     let result: Value = response.into_result()?;
+    let encoded = serde_json::to_vec_pretty(&result).map_err(|error| {
+        ProtocolError::new(
+            ErrorCode::Internal,
+            format!("failed to encode state document: {error}"),
+        )
+    })?;
     let human = match out {
         Some(path) => {
-            let bytes = serde_json::to_vec_pretty(&result).map_err(|error| {
-                ProtocolError::new(
-                    ErrorCode::Internal,
-                    format!("failed to encode state document: {error}"),
-                )
-            })?;
-            write_private(Path::new(&path), &bytes).map_err(|error| {
+            write_private(Path::new(&path), &encoded).map_err(|error| {
                 ProtocolError::new(
                     ErrorCode::Internal,
                     format!("failed to write state file {path}: {error}"),
@@ -85,7 +85,7 @@ pub(super) fn state_export(
             })?;
             format!("wrote {path}")
         }
-        None => serde_json::to_string_pretty(&result).map_err(|error| {
+        None => String::from_utf8(encoded).map_err(|error| {
             ProtocolError::new(
                 ErrorCode::Internal,
                 format!("failed to encode state document: {error}"),

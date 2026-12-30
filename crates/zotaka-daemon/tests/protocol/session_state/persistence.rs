@@ -5,27 +5,9 @@ use serde_json::{Value, json};
 use zotaka_protocol::{ActResult, Request, verbs};
 
 use crate::support::{
-    DaemonProcess, FixtureServer, act_result, close_session, cookies, daemon_status, find_ref,
-    open, snapshot, start_daemon_with_state, storage,
+    DaemonProcess, FixtureServer, close_session, cookies, daemon_status, login_account, open,
+    snapshot, start_daemon_with_state, storage,
 };
-
-fn login(daemon: &DaemonProcess, server: &FixtureServer, session: &str) {
-    let text = snapshot(daemon, session).snapshot;
-    let username = find_ref(&text, "textbox", "Username");
-    let password = find_ref(&text, "textbox", "Password");
-    let sign_in = find_ref(&text, "button", "Sign in");
-    let logged_in = act_result(
-        daemon,
-        session,
-        json!([
-            { "op": "type", "ref": username, "args": { "text": "ada" } },
-            { "op": "type", "ref": password, "args": { "text": "secret" } },
-            { "op": "click", "ref": sign_in }
-        ]),
-    );
-    assert_eq!(logged_in.url, server.url("/account"));
-    assert_eq!(logged_in.title, "Account");
-}
 
 #[test]
 fn state_dir_reloads_cookies_and_local_storage_after_daemon_restart() {
@@ -33,7 +15,7 @@ fn state_dir_reloads_cookies_and_local_storage_after_daemon_restart() {
     let (root, mut first, state_dir) = start_daemon_with_state(&[]);
     let opened = open(&first, &server.url("/login.html"));
     assert_eq!(opened.title, "Login");
-    login(&first, &server, &opened.session);
+    login_account(&first, &opened.session);
     let saved_before = storage(&first, &opened.session);
     let origin = server.url("");
     assert_eq!(saved_before["localStorage"][origin.as_str()]["user"], "ada");
