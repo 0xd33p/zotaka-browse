@@ -1,0 +1,19 @@
+[package]
+name = "zotaka-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "zotaka-mcp"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+libc.workspace = true
+serde_json.workspace = true
+zotaka-protocol.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

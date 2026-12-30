@@ -5545,6 +5545,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zotaka-mcp"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "libc",
+ "serde_json",
+ "tempfile",
+ "zotaka-protocol",
+]
+
+[[package]]
 name = "zotaka-protocol"
 version = "0.1.0"
 dependencies = [
