@@ -177,4 +177,11 @@ fn state_dir_ignores_malformed_shape_per_session_without_crashing() {
         let text = warning.as_str().unwrap_or_default();
         assert!(!text.contains("TOPSECRET-SHAPE"), "{text}");
     }
+    fs::write(state_dir.join("s2.json"), "{}").expect("write empty object");
+    let second = open(&daemon, &server.url("/fixture.html"));
+    assert_eq!(second.session, "s2");
+    assert_eq!(second.title, "Zotaka Fixture");
+    let status = daemon_status(&daemon);
+    let warnings = status["warnings"].as_array().expect("warnings");
+    assert!(warnings.len() >= 2, "{status}");
 }

@@ -192,27 +192,13 @@ fn incognito_default_writes_nothing_and_state_dir_saves_explicit_state() {
     assert_eq!(saved["session"], saved_open.session);
     let origin = server.url("");
     assert_eq!(saved["local_storage"][origin.as_str()]["theme"], "dark");
-    assert_eq!(saved["session_storage"][origin.as_str()]["reloaded"], "1");
+    assert!(saved.get("session_storage").is_none(), "{saved}");
+    assert!(saved.get("history").is_none(), "{saved}");
     let jar = saved["cookie_jar"].as_array().expect("cookie jar");
     assert_eq!(jar.len(), 3, "{jar:?}");
     assert!(jar.iter().any(|cookie| cookie["name"] == "client"
         && cookie["value"] == "one"
         && cookie["sameSite"] == "lax"));
-    assert!(
-        saved["history"]["entries"]
-            .as_array()
-            .expect("entries")
-            .len()
-            == 2
-    );
-    assert_eq!(saved["history"]["index"], 1);
-    assert!(
-        saved["history"]["entries"][1]["url"]
-            .as_str()
-            .expect("history url")
-            .ends_with("/state.html?step=2")
-    );
-    assert_eq!(saved["history"]["entries"][1]["state"], "{\"step\":2}");
 
     let fresh = open(&saved_daemon, &server.url("/echo-cookie"));
     assert_eq!(fresh.title, "Cookie none");

@@ -199,6 +199,12 @@ fn malformed_state_import_returns_typed_error_and_daemon_stays_up() {
     let error = error_of(bad);
     assert_eq!(error.code, ErrorCode::MalformedRequest);
     assert!(!error.message.contains("TOPSECRET-IMPORT"));
+    let empty = daemon.request(&Request::new(
+        verbs::STATE_IMPORT,
+        Some(target.session.clone()),
+        json!({}),
+    ));
+    assert_eq!(error_of(empty).code, ErrorCode::MalformedRequest);
     let healthy = open(&daemon, &server.url("/fixture.html"));
     assert_eq!(healthy.title, "Zotaka Fixture");
     assert!(

@@ -9,22 +9,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use zotaka_protocol::CookieInfo;
 
-use super::{History, SessionState, StorageImportError};
+use super::{SessionState, StorageImportError};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StateDocument {
     #[serde(default)]
     pub session: String,
     #[serde(default)]
     pub cookies: BTreeMap<String, String>,
-    #[serde(default)]
     pub cookie_jar: Vec<CookieInfo>,
-    #[serde(default)]
     pub local_storage: BTreeMap<String, BTreeMap<String, String>>,
-    #[serde(default)]
-    pub session_storage: BTreeMap<String, BTreeMap<String, String>>,
-    #[serde(default)]
-    pub history: History,
     #[serde(default)]
     pub saved_at: u64,
 }
@@ -59,8 +53,6 @@ impl SessionState {
             cookies: self.cookies.legacy_map(),
             cookie_jar: self.cookies.cookies_info(),
             local_storage: self.storage.local.clone(),
-            session_storage: self.storage.session.clone(),
-            history: self.history.clone(),
             saved_at: now_unix(),
         }
     }
