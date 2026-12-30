@@ -87,10 +87,17 @@ offset="$("$APPIMAGE" --appimage-offset)"
 if command -v unsquashfs >/dev/null 2>&1; then
     unsquashfs -o "$offset" -ll "$APPIMAGE" > "$verify_tmp/appimage-list.txt"
     for bin in "${BINARIES[@]}"; do
-        grep -qE "usr/bin/$bin\$" "$verify_tmp/appimage-list.txt" || fail "AppImage missing usr/bin/$bin"
+        grep -qE " squashfs-root/usr/bin/$bin\$" "$verify_tmp/appimage-list.txt" ||
+            fail "AppImage missing usr/bin/$bin"
     done
-    grep -qE "zotaka-app\.desktop\$" "$verify_tmp/appimage-list.txt" || fail "AppImage missing desktop entry"
-    grep -qE "zotaka-app\.png\$" "$verify_tmp/appimage-list.txt" || fail "AppImage missing root icon"
+    grep -qE '^-rwx.* squashfs-root/AppRun$' "$verify_tmp/appimage-list.txt" ||
+        fail "AppImage missing executable AppRun"
+    grep -qE ' squashfs-root/zotaka-app\.desktop$' "$verify_tmp/appimage-list.txt" ||
+        fail "AppImage missing root desktop entry"
+    grep -qE ' squashfs-root/zotaka-app\.png$' "$verify_tmp/appimage-list.txt" ||
+        fail "AppImage missing root icon"
+    grep -qE ' squashfs-root/\.DirIcon -> zotaka-app\.png$' "$verify_tmp/appimage-list.txt" ||
+        fail "AppImage missing .DirIcon"
     unsquashfs -o "$offset" -cat "$APPIMAGE" zotaka-app.desktop > "$verify_tmp/zotaka-app.desktop"
     desktop-file-validate "$verify_tmp/zotaka-app.desktop"
 fi

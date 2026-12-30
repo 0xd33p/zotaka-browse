@@ -23,7 +23,7 @@ fn desktop_entry_and_icons_match_the_app_id() {
     let desktop = root.join("packaging").join(format!("{APP_ID}.desktop"));
     assert_eq!(
         desktop.file_name().and_then(|name| name.to_str()),
-        Some(format!("{APP_ID}.desktop").as_str())
+        Some("zotaka-app.desktop")
     );
     let text = fs::read_to_string(&desktop).expect("packaging desktop entry");
     let fields: Vec<&str> = text.lines().map(str::trim).collect();

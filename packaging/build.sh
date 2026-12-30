@@ -101,8 +101,8 @@ deb_root="$WORK/deb"
 stage_binaries "$deb_root" usr/bin
 install_assets "$deb_root/usr/share"
 install -Dm644 LICENSE "$deb_root/usr/share/doc/zotaka-browse/copyright"
-install -Dm755 packaging/deb/postinst "$deb_root/DEBIAN/postinst"
-install -Dm755 packaging/deb/postrm "$deb_root/DEBIAN/postrm"
+install -Dm755 packaging/deb/refresh-metadata "$deb_root/DEBIAN/postinst"
+install -Dm755 packaging/deb/refresh-metadata "$deb_root/DEBIAN/postrm"
 installed_kib="$(du -sk --exclude=DEBIAN "$deb_root" | cut -f1)"
 cat > "$deb_root/DEBIAN/control" <<EOF
 Package: zotaka-browse
