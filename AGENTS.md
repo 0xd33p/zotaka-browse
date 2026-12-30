@@ -72,6 +72,15 @@ python3 -m unittest discover -s benches/tests -v
 
 `./bench --download` fetches and checksum-verifies the pinned `chrome-headless-shell` under the gitignored `benches/downloads/`. `cargo build --release` provides the `zotaka` binaries for the zotaka columns; missing binaries are recorded as unavailable rather than failing the chrome baseline.
 
+Packaging, from the repository root (writes the tarball, `.deb`, and AppImage under the gitignored `.dist/`):
+
+```sh
+packaging/build.sh
+packaging/verify.sh
+```
+
+`packaging/build.sh` builds `[profile.dist]` binaries and downloads pinned, sha256-verified `appimagetool` 1.9.1 and `type2-runtime` into `.dist/tools` on first run (`ZOTAKA_APPIMAGETOOL` and `ZOTAKA_APPIMAGE_RUNTIME` override); `packaging/verify.sh` validates the desktop entry, artifact contents, control fields, and dependencies, and reports sizes against the 30 MiB install budget.
+
 ## GitHub workflow
 
 - Work on a branch and open a pull request to `main`.
