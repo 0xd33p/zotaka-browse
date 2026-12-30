@@ -79,7 +79,7 @@ packaging/build.sh
 packaging/verify.sh
 ```
 
-`packaging/build.sh` builds `[profile.dist]` binaries and downloads pinned, sha256-verified `appimagetool` 1.9.1 and `type2-runtime` into `.dist/tools` on first run (`ZOTAKA_APPIMAGETOOL` and `ZOTAKA_APPIMAGE_RUNTIME` override); `packaging/verify.sh` validates the desktop entry, artifact contents, control fields, and dependencies, and reports sizes against the 30 MiB install budget.
+`packaging/build.sh` builds the distribution binaries and writes the tarball, `.deb`, and AppImage; `packaging/verify.sh` validates the artifacts and reports sizes against the 30 MiB install budget. Tool pins, artifact layout, and dependencies live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#6-deployment--infrastructure).
 
 ## GitHub workflow
 
