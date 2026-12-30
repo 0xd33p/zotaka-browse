@@ -10,6 +10,9 @@ use super::validate::{
 use crate::client::Client;
 use crate::session;
 
+mod find;
+mod screenshot;
+
 pub struct ToolRequest<'a> {
     pub tool: ToolName,
     pub arguments: &'a Value,
@@ -46,8 +49,8 @@ pub fn call(request: ToolRequest<'_>) -> Result<Outcome, Failure> {
         ToolName::Act => act(&request, &args),
         ToolName::Wait => wait(&request, &args),
         ToolName::Read => read(&request, &args),
-        ToolName::Find => find(&request, &args),
-        ToolName::Screenshot => screenshot(&request, &args),
+        ToolName::Find => find::find(&request, &args),
+        ToolName::Screenshot => screenshot::screenshot(&request, &args),
     }
 }
 
@@ -129,41 +132,7 @@ fn read(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome,
     finish(request, protocol)
 }
 
-fn find(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome, Failure> {
-    let mut params = Map::new();
-    for key in ["query", "role"] {
-        if let Some(value) = string_arg(args, key)? {
-            params.insert(key.to_owned(), Value::String(value));
-        }
-    }
-    for key in ["max", "context"] {
-        if let Some(value) = u32_arg(args, key)? {
-            params.insert(key.to_owned(), json!(value));
-        }
-    }
-    let session = match require_session(request) {
-        Ok(session) => session,
-        Err(error) => return Ok(error_outcome(&error)),
-    };
-    let protocol = Request::new(verbs::FIND, Some(session), Value::Object(params));
-    finish(request, protocol)
-}
-
-fn screenshot(request: &ToolRequest<'_>, args: &Map<String, Value>) -> Result<Outcome, Failure> {
-    let annotate = bool_arg(args, "annotate")?.unwrap_or(false);
-    let session = match require_session(request) {
-        Ok(session) => session,
-        Err(error) => return Ok(error_outcome(&error)),
-    };
-    let protocol = Request::new(
-        verbs::SCREENSHOT,
-        Some(session),
-        json!({ "annotate": annotate }),
-    );
-    finish(request, protocol)
-}
-
-fn require_session(request: &ToolRequest<'_>) -> Result<String, ProtocolError> {
+pub(super) fn require_session(request: &ToolRequest<'_>) -> Result<String, ProtocolError> {
     session::require(
         request.socket_path,
         request.browser_session,
@@ -171,7 +140,7 @@ fn require_session(request: &ToolRequest<'_>) -> Result<String, ProtocolError> {
     )
 }
 
-fn finish(request: &ToolRequest<'_>, protocol: Request) -> Result<Outcome, Failure> {
+pub(super) fn finish(request: &ToolRequest<'_>, protocol: Request) -> Result<Outcome, Failure> {
     let client = Client::new(request.socket_path);
     match client.call(&protocol) {
         Ok(result) => {
@@ -208,13 +177,13 @@ fn success_outcome(tool: ToolName, result: Value) -> Outcome {
                 .unwrap_or_default()
                 .trim_end(),
         )],
-        ToolName::Find => vec![text_content(&find_text(&result))],
+        ToolName::Find => vec![text_content(&find::find_text(&result))],
         ToolName::Act | ToolName::Wait => {
             vec![text_content(
                 &serde_json::to_string(&result).unwrap_or_default(),
             )]
         }
-        ToolName::Screenshot => screenshot_content(&result),
+        ToolName::Screenshot => screenshot::screenshot_content(&result),
     };
     Outcome {
         content,
@@ -223,65 +192,7 @@ fn success_outcome(tool: ToolName, result: Value) -> Outcome {
     }
 }
 
-fn find_text(result: &Value) -> String {
-    let Some(matches) = result.get("matches").and_then(Value::as_array) else {
-        return String::new();
-    };
-    if matches.is_empty() {
-        return "no matches".to_owned();
-    }
-    let mut lines = Vec::new();
-    for found in matches {
-        if let Some(line) = found.get("line").and_then(Value::as_str) {
-            lines.push(line.to_owned());
-        }
-        if let Some(context) = found.get("context").and_then(Value::as_array) {
-            for entry in context {
-                if let Some(text) = entry.as_str() {
-                    lines.push(format!("  {text}"));
-                }
-            }
-        }
-    }
-    if result.get("truncated").and_then(Value::as_bool) == Some(true) {
-        lines.push("truncated".to_owned());
-    }
-    lines.join("\n")
-}
-
-fn screenshot_content(result: &Value) -> Vec<Value> {
-    let data = result
-        .get("imageBase64")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let width = result.get("width").and_then(Value::as_u64).unwrap_or(0);
-    let height = result.get("height").and_then(Value::as_u64).unwrap_or(0);
-    let url = result
-        .get("url")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let title = result
-        .get("title")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let annotations = result
-        .get("annotations")
-        .and_then(Value::as_array)
-        .map_or(0, Vec::len);
-    let summary = format!(
-        "screenshot {width}x{height} png of {url} ({title}) with {annotations} annotation(s)"
-    );
-    vec![
-        json!({
-            "type": "image",
-            "data": data,
-            "mimeType": "image/png"
-        }),
-        text_content(&summary),
-    ]
-}
-
-fn error_outcome(error: &ProtocolError) -> Outcome {
+pub(super) fn error_outcome(error: &ProtocolError) -> Outcome {
     let structured_content = serde_json::to_value(error).unwrap_or_else(|_| {
         json!({
             "code": error.code.to_string(),
@@ -295,7 +206,7 @@ fn error_outcome(error: &ProtocolError) -> Outcome {
     }
 }
 
-fn text_content(text: &str) -> Value {
+pub(super) fn text_content(text: &str) -> Value {
     json!({
         "type": "text",
         "text": text
