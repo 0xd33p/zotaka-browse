@@ -1,10 +1,10 @@
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Instant;
 
-use zotaka_protocol::{FetchDelivery, ProtocolError};
+use zotaka_protocol::FetchDelivery;
 
 use crate::daemon::bridge::{FetchContext, finish_subresource_fetch};
-use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions, FetchedResource};
+use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions, FetchOutcome};
 use crate::session::Session;
 
 pub struct DeferredFetch {
@@ -13,7 +13,7 @@ pub struct DeferredFetch {
     url: String,
     kind: String,
     started: Instant,
-    receiver: Receiver<Result<FetchedResource, ProtocolError>>,
+    receiver: Receiver<FetchOutcome>,
 }
 
 #[derive(Default)]
@@ -66,7 +66,7 @@ impl DeferredFetches {
         let mut remaining = Vec::new();
         for entry in self.entries.drain(..) {
             match entry.receiver.try_recv() {
-                Ok(result) => {
+                Ok(outcome) => {
                     session.activity.finish(entry.activity_id);
                     let delivery = complete(
                         session,
@@ -75,7 +75,7 @@ impl DeferredFetches {
                         &entry.url,
                         &entry.kind,
                         entry.started,
-                        result,
+                        outcome,
                     );
                     deliveries.push(delivery);
                 }
@@ -112,8 +112,9 @@ fn complete(
     url: &str,
     kind: &str,
     started: Instant,
-    result: Result<FetchedResource, ProtocolError>,
+    outcome: FetchOutcome,
 ) -> FetchDelivery {
+    outcome.apply_cookies(&mut session.state.cookies);
     let origin = session.created_at;
     let mut context = FetchContext {
         state: &mut session.state,
@@ -125,7 +126,7 @@ fn complete(
         page_url: &session.url,
         origin,
     };
-    match finish_subresource_fetch(&mut context, url, kind, started, result) {
+    match finish_subresource_fetch(&mut context, url, kind, started, outcome.resource) {
         Ok(resource) => FetchDelivery {
             request_id,
             url: resource.url,

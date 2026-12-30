@@ -93,7 +93,8 @@ pub(super) fn apply_navigation(
             },
         );
         session.activity.finish(request_id);
-        let fetched = match fetched {
+        fetched.apply_cookies(&mut session.state.cookies);
+        let fetched = match fetched.resource {
             Ok(fetched) => fetched,
             Err(error) => {
                 session.record_network(NetworkCall {
@@ -108,7 +109,6 @@ pub(super) fn apply_navigation(
                 return Err(error);
             }
         };
-        fetched.apply_cookies(&mut session.state.cookies);
         let final_url = preserve_fragment(&fetch_url, &fetched.url);
         let body_len = fetched.body.len() as u64;
         let detected = challenge::detect(fetched.status, &fetched.headers, &fetched.body);

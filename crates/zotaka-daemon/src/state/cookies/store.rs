@@ -121,10 +121,16 @@ fn prefix_allowed(parsed: &ParsedCookie, url: &Url) -> bool {
         return parsed.secure && is_secure_context(url);
     }
     if parsed.name.starts_with("__Host-") {
-        return parsed.secure
-            && is_secure_context(url)
-            && parsed.domain.is_none()
-            && parsed.path.as_deref() == Some("/");
+        let request_path = if url.path().is_empty() {
+            "/"
+        } else {
+            url.path()
+        };
+        let path_is_root = match parsed.path.as_deref() {
+            Some(path) => path == "/",
+            None => default_path(request_path) == "/",
+        };
+        return parsed.secure && is_secure_context(url) && parsed.domain.is_none() && path_is_root;
     }
     true
 }

@@ -49,7 +49,8 @@ pub(super) fn fetch_subresource(
         },
     );
     ctx.activity.finish(request_id);
-    finish_subresource_fetch(ctx, url, kind, started, fetched)
+    fetched.apply_cookies(&mut ctx.state.cookies);
+    finish_subresource_fetch(ctx, url, kind, started, fetched.resource)
 }
 
 pub(super) fn finish_subresource_fetch(
@@ -115,7 +116,6 @@ pub(super) fn finish_subresource_fetch(
                 ));
             }
             *ctx.disk_bytes = ctx.disk_bytes.saturating_add(body_len);
-            fetched.apply_cookies(&mut ctx.state.cookies);
             Ok(FetchedSubresource {
                 url: fetched.url,
                 status: fetched.status,
