@@ -17,6 +17,14 @@ edition = "2024"
 license = "MIT"
 repository = "https://github.com/0xd33p/zotaka-browse"
 
+[profile.dist]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [workspace.dependencies]
 ab_glyph = { version = "0.2.33", default-features = false, features = ["std"] }
 base64 = "0.22.1"

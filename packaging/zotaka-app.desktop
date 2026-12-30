@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Zotaka Browse
+GenericName=Agent Browser
+Comment=Watch Zotaka agent browser sessions
+Exec=zotaka-app
+Icon=zotaka-app
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=browser;agent;automation;watch;
+StartupNotify=false
+StartupWMClass=zotaka-app
