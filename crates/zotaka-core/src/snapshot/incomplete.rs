@@ -21,7 +21,6 @@ fn scan(dom: &Dom, id: NodeId, found: &mut [bool; REASONS.len()]) {
         match dom.local_name(id).as_deref() {
             Some("canvas") => found[0] = true,
             Some("iframe") => found[1] = true,
-            Some("template") if dom.has_attribute(id, "shadowrootmode") => found[2] = true,
             Some("shadow-root") => found[2] = true,
             _ => {}
         }

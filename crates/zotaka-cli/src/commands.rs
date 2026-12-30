@@ -146,12 +146,6 @@ fn snapshot_params(flags: &SnapshotFlags) -> Result<Value, ProtocolError> {
                 "--max-tokens requires a number",
             )
         })?;
-        if max_tokens == 0 {
-            return Err(ProtocolError::new(
-                ErrorCode::MalformedRequest,
-                "--max-tokens must be at least 1",
-            ));
-        }
         params.insert("maxTokens".to_owned(), json!(max_tokens));
     }
     Ok(if params.is_empty() {

@@ -5,7 +5,7 @@ use crate::support::{DaemonGuard, FixtureServer, cli_json, open_json};
 use crate::{TOOL_NAMES, tool_names};
 
 #[test]
-fn stdio_initialize_lists_five_tools_and_snapshots_session() {
+fn stdio_initialize_lists_six_tools_and_snapshots_session() {
     let server = FixtureServer::start();
     let guard = DaemonGuard::new();
     let socket = guard.socket_arg();
