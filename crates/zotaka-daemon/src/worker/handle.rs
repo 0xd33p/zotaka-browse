@@ -80,6 +80,10 @@ impl WorkerHandle {
                     headers,
                     kind,
                     defer,
+                    method,
+                    body,
+                    content_type,
+                    parts,
                 }) => {
                     let reply = match bridge(BridgeCall::Fetch {
                         request_id,
@@ -87,6 +91,10 @@ impl WorkerHandle {
                         headers,
                         kind,
                         defer,
+                        method,
+                        body,
+                        content_type,
+                        parts,
                     }) {
                         BridgeReply::Fetch(FetchReply::Ready(resource)) => {
                             WorkerRequest::FetchResult {

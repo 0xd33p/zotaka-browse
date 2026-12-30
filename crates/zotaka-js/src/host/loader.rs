@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zotaka_protocol::{PageError, SessionOp, SessionReply};
+use zotaka_protocol::{MultipartPart, NavigationMethod, PageError, SessionOp, SessionReply};
 
 use crate::importmap::ImportMap;
 
@@ -53,18 +53,30 @@ where
     session(op)
 }
 
+#[derive(Debug, Clone)]
+pub struct WebRequest {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub kind: String,
+    pub defer: bool,
+    pub method: NavigationMethod,
+    pub body: Option<String>,
+    pub content_type: Option<String>,
+    pub parts: Vec<MultipartPart>,
+}
+
 #[derive(Clone, Copy)]
 pub struct FetchBridge {
     data: *mut (),
     function: FetchCall,
 }
 
-pub type FetchCall = unsafe fn(*mut (), &str, &[(String, String)], &str, bool) -> FetchOutcome;
+pub type FetchCall = unsafe fn(*mut (), WebRequest) -> FetchOutcome;
 
 impl FetchBridge {
     pub fn new<F>(fetch: &mut F) -> Self
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
     {
         Self {
             data: fetch as *mut F as *mut (),
@@ -72,29 +84,17 @@ impl FetchBridge {
         }
     }
 
-    pub fn invoke(
-        &self,
-        url: &str,
-        headers: &[(String, String)],
-        kind: &str,
-        defer: bool,
-    ) -> FetchOutcome {
-        unsafe { (self.function)(self.data, url, headers, kind, defer) }
+    pub fn invoke(&self, request: WebRequest) -> FetchOutcome {
+        unsafe { (self.function)(self.data, request) }
     }
 }
 
-unsafe fn call_fetch<F>(
-    data: *mut (),
-    url: &str,
-    headers: &[(String, String)],
-    kind: &str,
-    defer: bool,
-) -> FetchOutcome
+unsafe fn call_fetch<F>(data: *mut (), request: WebRequest) -> FetchOutcome
 where
-    F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+    F: FnMut(WebRequest) -> FetchOutcome,
 {
     let fetch = unsafe { &mut *(data as *mut F) };
-    fetch(url, headers, kind, defer)
+    fetch(request)
 }
 
 #[derive(Default)]

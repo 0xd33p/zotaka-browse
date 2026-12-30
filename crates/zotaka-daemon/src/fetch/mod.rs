@@ -1,3 +1,4 @@
+mod payload;
 mod redirect;
 mod request;
 mod response;
@@ -6,6 +7,7 @@ use zotaka_protocol::{ProtocolError, sanitize_request_headers};
 
 use crate::state::{CookieJar, same_site};
 
+pub use payload::{PreparedBody, prepare_body};
 pub use response::attachment_filename;
 
 pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;

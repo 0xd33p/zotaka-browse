@@ -92,6 +92,9 @@
         case "key":
           result = actionKey(element, args);
           break;
+        case "upload":
+          result = actionUpload(element, args);
+          break;
         default:
           result = actionFail("unsupported", "action is not supported: " + String(op));
       }

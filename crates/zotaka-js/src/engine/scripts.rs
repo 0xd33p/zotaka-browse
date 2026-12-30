@@ -7,7 +7,7 @@ use super::{
     MAX_EXTERNAL_SCRIPTS, NavigateOutcome, PageRuntime, ScriptSettings, internal_error,
     validate_script_resource,
 };
-use crate::host::{FetchBridge, FetchOutcome, FetchedResource, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, FetchedResource, SessionBridge, WebRequest};
 
 impl PageRuntime {
     pub fn load_and_run<F>(
@@ -34,13 +34,10 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
-        let mut adapted =
-            |url: &str, headers: &[(String, String)], _kind: &str, _defer: bool| match fetch(
-                url, headers,
-            ) {
-                Ok(resource) => FetchOutcome::Ready(resource),
-                Err(message) => FetchOutcome::Failed(message),
-            };
+        let mut adapted = |request: WebRequest| match fetch(&request.url, &request.headers) {
+            Ok(resource) => FetchOutcome::Ready(resource),
+            Err(message) => FetchOutcome::Failed(message),
+        };
         let mut no_session =
             |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
         self.load_and_run_seeded_with_session(
@@ -66,7 +63,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<NavigateOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.settings = settings;

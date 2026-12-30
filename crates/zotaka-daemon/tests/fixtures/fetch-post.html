@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Fetch Post Loading</title>
+  </head>
+  <body>
+    <div id="result"></div>
+    <script type="module">
+      const lines = [];
+      const record = async (label, init) => {
+        try {
+          const response = await fetch("/post-echo?tag=" + label, init);
+          const data = await response.json();
+          lines.push(label + ".status=" + response.status);
+          lines.push(label + ".method=" + data.method);
+          lines.push(label + ".contentType=" + data.contentType);
+          lines.push(label + ".body=" + data.body);
+        } catch (error) {
+          lines.push(label + ".error=" + error.name);
+        }
+      };
+      await record("text", { method: "POST", body: "plain body" });
+      const params = new URLSearchParams();
+      params.append("name", "Ada Lovelace");
+      params.append("role", "engineer");
+      await record("urlencoded", { method: "POST", body: params });
+      await record("json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user: "ada", count: 2 }),
+      });
+      await fetch("/fetch-set-cookie");
+      const cookieResponse = await fetch("/echo-headers");
+      const cookieData = await cookieResponse.json();
+      lines.push("cookie=" + cookieData.cookie);
+      lines.push("documentCookie=" + document.cookie);
+      let methodError = "";
+      try {
+        await fetch("/post-echo", { method: "PUT" });
+      } catch (error) {
+        methodError = error.name + ":" + (error.__zotakaKind || "");
+      }
+      lines.push("methodError=" + methodError);
+      let bodyError = "";
+      try {
+        await fetch("/post-echo", { method: "POST", body: new ArrayBuffer(4) });
+      } catch (error) {
+        bodyError = error.name + ":" + (error.__zotakaKind || "");
+      }
+      lines.push("bodyError=" + bodyError);
+      for (const line of lines) {
+        const row = document.createElement("p");
+        row.textContent = line;
+        document.getElementById("result").appendChild(row);
+      }
+      document.title = "Fetch Post Done";
+    </script>
+  </body>
+</html>

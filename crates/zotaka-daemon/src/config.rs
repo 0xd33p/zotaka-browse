@@ -16,6 +16,8 @@ pub const DEFAULT_SETTLE_QUIET_MS: u64 = 25;
 pub const DEFAULT_SETTLE_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_WAIT_TIMEOUT_MS: u64 = 5000;
 pub const DEFAULT_WAIT_POLL_MS: u64 = 25;
+pub const DEFAULT_UPLOAD_MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
+pub const DEFAULT_MAX_REQUEST_BODY_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct DaemonConfig {
@@ -34,6 +36,8 @@ pub struct DaemonConfig {
     pub wait_poll: Duration,
     pub state_dir: Option<PathBuf>,
     pub accept_language: String,
+    pub upload_max_file_bytes: u64,
+    pub max_request_body_bytes: u64,
     pub worker_bin: PathBuf,
 }
 
@@ -55,6 +59,8 @@ impl DaemonConfig {
             wait_poll: Duration::from_millis(DEFAULT_WAIT_POLL_MS),
             state_dir: None,
             accept_language: DEFAULT_ACCEPT_LANGUAGE.to_owned(),
+            upload_max_file_bytes: DEFAULT_UPLOAD_MAX_FILE_BYTES,
+            max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
             worker_bin: resolve_worker_bin(),
         }
     }
@@ -107,6 +113,12 @@ pub fn apply_argument(
             config.wait_poll = Duration::from_millis(parse_number(flag, value)?);
         }
         "--state-dir" => config.state_dir = Some(PathBuf::from(require_value(flag, value)?)),
+        "--upload-max-file-bytes" => {
+            config.upload_max_file_bytes = parse_number(flag, value)?;
+        }
+        "--max-request-body-bytes" => {
+            config.max_request_body_bytes = parse_number(flag, value)?;
+        }
         "--accept-language" => {
             let value = require_value(flag, value)?;
             if value.trim().is_empty() || reqwest::header::HeaderValue::from_str(&value).is_err() {

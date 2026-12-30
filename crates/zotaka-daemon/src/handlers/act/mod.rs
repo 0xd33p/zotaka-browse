@@ -2,6 +2,7 @@ mod action;
 mod event;
 mod navigate;
 pub(crate) mod observe;
+mod upload;
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -92,7 +93,15 @@ impl Daemon {
                             .settle(self.config.settle_quiet, self.config.settle_timeout);
                         settled = settled_now.0;
                         pending = settled_now.1;
-                        push_action_event(&mut session, &op, &reference, None, &Ok(()), started);
+                        push_action_event(
+                            &mut session,
+                            &op,
+                            &reference,
+                            None,
+                            &[],
+                            &Ok(()),
+                            started,
+                        );
                     }
                     Err(error) => {
                         push_action_event(
@@ -100,6 +109,7 @@ impl Daemon {
                             &op,
                             &reference,
                             None,
+                            &[],
                             &Err(error.clone()),
                             started,
                         );
@@ -113,6 +123,7 @@ impl Daemon {
                 Ok(outcome) => {
                     executed = true;
                     let target = outcome.target;
+                    let files = outcome.files;
                     let navigation = if let Some(navigation) = outcome.navigation {
                         Some(navigation)
                     } else if outcome.reload && !session.url.is_empty() {
@@ -143,6 +154,7 @@ impl Daemon {
                                 &op,
                                 &reference,
                                 target,
+                                &files,
                                 &Ok(()),
                                 started,
                             );
@@ -153,6 +165,7 @@ impl Daemon {
                                 &op,
                                 &reference,
                                 target,
+                                &files,
                                 &Err(error.clone()),
                                 started,
                             );
@@ -167,6 +180,7 @@ impl Daemon {
                         &op,
                         &reference,
                         None,
+                        &[],
                         &Err(error.clone()),
                         started,
                     );

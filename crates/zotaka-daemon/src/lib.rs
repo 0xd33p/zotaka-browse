@@ -12,4 +12,5 @@ pub mod sandbox;
 pub mod session;
 pub mod state;
 pub mod transport;
+pub mod uploads;
 pub mod worker;

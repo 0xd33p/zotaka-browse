@@ -114,6 +114,53 @@
       .join("&");
   }
 
+  function formHasFileInput(form) {
+    for (const control of formControls(form)) {
+      if (control.localName === "input" && inputKind(control) === "file") return true;
+    }
+    return false;
+  }
+
+  function serializeFormParts(form, submitter) {
+    const parts = [];
+    for (const control of formControls(form)) {
+      if (jsEffectiveDisabled(control)) continue;
+      const local = control.localName;
+      const name = control.getAttribute("name");
+      if (local === "button" || (local === "input" && submitterKind(control) !== null)) {
+        if (control === submitter && name !== null && name !== "") {
+          const entry = submitterEntry(control);
+          if (entry !== null) parts.push({ name: entry[0], kind: "text", value: entry[1] });
+        }
+        continue;
+      }
+      if (name === null || name === "") continue;
+      if (local === "select") {
+        ensureSelectSelection(control);
+        for (const option of selectOptions(control)) {
+          if (!optionSelected(option) || option.hasAttribute("disabled")) continue;
+          parts.push({ name, kind: "text", value: optionValueOf(option) });
+        }
+        continue;
+      }
+      if (local === "input") {
+        const kind = inputKind(control);
+        if (kind === "file") {
+          for (const file of inputFiles(control)) {
+            parts.push({ name, kind: "file", id: file.__zotakaFileId || 0 });
+          }
+          continue;
+        }
+        if ((kind === "checkbox" || kind === "radio") && !checkedOf(control)) continue;
+        if (kind === "submit" || kind === "reset" || kind === "button") continue;
+        parts.push({ name, kind: "text", value: valueOf(control) });
+        continue;
+      }
+      parts.push({ name, kind: "text", value: valueOf(control) });
+    }
+    return parts;
+  }
+
   function resolveAbsolute(reference) {
     try {
       return native.resolve_url(reference);
@@ -137,16 +184,26 @@
         message: "form action URL is invalid or uses an unsupported scheme",
       };
     }
-    const encoded = formEncode(serializeForm(form, submitter));
     if (method === "post") {
+      const enctype = String(form.getAttribute("enctype") || "").trim().toLowerCase();
+      if (enctype === "multipart/form-data" || formHasFileInput(form)) {
+        return {
+          ok: true,
+          navigation: resolved,
+          method: "POST",
+          contentType: "multipart/form-data",
+          multipart: serializeFormParts(form, submitter),
+        };
+      }
       return {
         ok: true,
         navigation: resolved,
         method: "POST",
-        body: encoded,
+        body: formEncode(serializeForm(form, submitter)),
         contentType: "application/x-www-form-urlencoded",
       };
     }
+    const encoded = formEncode(serializeForm(form, submitter));
     const hashIndex = resolved.indexOf("#");
     const withoutHash = hashIndex >= 0 ? resolved.slice(0, hashIndex) : resolved;
     const queryIndex = withoutHash.indexOf("?");
@@ -167,5 +224,9 @@
         for (const option of selectOptions(control)) delete stateOf(option).selected;
       }
       if (control.localName === "option") delete stateOf(control).selected;
+      if (control.localName === "input" && inputKind(control) === "file") {
+        delete state.files;
+        delete state.fileList;
+      }
     }
   }

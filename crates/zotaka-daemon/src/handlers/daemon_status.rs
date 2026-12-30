@@ -48,6 +48,8 @@ impl Daemon {
                 "idle_timeout_ms": self.config.idle_timeout_ms(),
                 "memory_max_bytes": self.config.memory_max_bytes,
                 "disk_max_bytes": self.config.disk_max_bytes,
+                "upload_max_file_bytes": self.config.upload_max_file_bytes,
+                "max_request_body_bytes": self.config.max_request_body_bytes,
                 "pids_max": self.config.pids_max,
                 "settle_quiet_ms": self.config.settle_quiet.as_millis() as u64,
                 "settle_timeout_ms": self.config.settle_timeout.as_millis() as u64,

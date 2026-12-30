@@ -10,7 +10,7 @@ use zotaka_protocol::{
 use crate::challenge;
 use crate::daemon::Daemon;
 use crate::diagnostics::NetworkCall;
-use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions};
+use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions, prepare_body};
 use crate::handlers::PageErrors;
 use crate::session::Session;
 
@@ -72,7 +72,14 @@ pub(super) fn apply_navigation(
         } else {
             FetchMethod::Get
         };
-        let body = next_target.body.as_deref().map(str::as_bytes);
+        let prepared = prepare_body(
+            method,
+            next_target.body.as_deref(),
+            next_target.content_type.as_deref(),
+            &next_target.parts,
+            &session.uploads,
+            daemon.config.max_request_body_bytes,
+        )?;
         let cookies = FetchCookies {
             jar: session.state.cookies.clone(),
             top_level: true,
@@ -85,8 +92,8 @@ pub(super) fn apply_navigation(
             cookies,
             FetchOptions {
                 method,
-                body,
-                content_type: next_target.content_type.as_deref(),
+                body: prepared.bytes.as_deref(),
+                content_type: prepared.content_type.as_deref(),
                 headers: &[],
                 accept_language: &daemon.config.accept_language,
                 max_body_bytes: None,

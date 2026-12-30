@@ -9,6 +9,7 @@ use crate::diagnostics::{
     Diagnostics, NetworkCall, OBSERVE_EVENT_RETENTION, record_download_entry, record_network_call,
 };
 use crate::state::SessionState;
+use crate::uploads::UploadRegistry;
 use crate::worker::WorkerHandle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +124,7 @@ pub struct Session {
     pub url: String,
     pub title: String,
     pub state: SessionState,
+    pub uploads: UploadRegistry,
     pub disk_bytes: u64,
     pub last_activity: Instant,
     pub created_at: Instant,
@@ -152,6 +154,7 @@ impl Session {
             url: String::new(),
             title: String::new(),
             state: SessionState::default(),
+            uploads: UploadRegistry::default(),
             disk_bytes: 0,
             last_activity: now,
             created_at: now,

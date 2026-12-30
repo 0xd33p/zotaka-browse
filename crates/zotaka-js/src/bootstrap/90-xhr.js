@@ -75,14 +75,15 @@
     }
     send(body) {
       if (this.readyState !== 1) throw new Error("send requires an opened request");
-      if (body !== undefined && body !== null) {
-        this.__settleError("XMLHttpRequest request bodies are not supported (GET only)");
+      if (this.__method !== "GET" && this.__method !== "POST") {
+        this.__settleError(
+          "XMLHttpRequest method is not supported: " + this.__method + " (GET and POST only)",
+        );
         return;
       }
-      if (this.__method !== "GET") {
-        this.__settleError(
-          "XMLHttpRequest method is not supported: " + this.__method + " (GET only)",
-        );
+      const encoded = buildRequestBody(this.__method, body);
+      if (!encoded.ok) {
+        this.__settleError(encoded.message);
         return;
       }
       if (this.__url === null) {
@@ -90,7 +91,12 @@
         return;
       }
       this.__sent = true;
-      const result = native.fetch_request(this.__url, this.__headers, "xhr");
+      const result = native.fetch_request(
+        this.__url,
+        this.__headers,
+        "xhr",
+        JSON.stringify(encoded.request),
+      );
       const self = this;
       Promise.resolve().then(function () {
         if (self.__aborted) return;

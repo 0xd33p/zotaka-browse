@@ -17,7 +17,7 @@ mod loader;
 pub use context::{HostGuard, try_with_host, with_host};
 pub use loader::{
     FetchBridge, FetchOutcome, FetchedResource, LoaderState, MAX_FETCH_REQUESTS, MAX_MODULES,
-    SessionBridge,
+    SessionBridge, WebRequest,
 };
 
 pub const SIGNAL_NONE: u8 = 0;
@@ -117,18 +117,24 @@ impl Host {
         headers: &[(String, String)],
         kind: &str,
     ) -> Result<FetchedResource, String> {
-        let Some(bridge) = self.fetch.get() else {
-            return Err("network access is unavailable".to_owned());
+        let request = WebRequest {
+            url: url.to_owned(),
+            headers: headers.to_vec(),
+            kind: kind.to_owned(),
+            defer: false,
+            method: zotaka_protocol::NavigationMethod::Get,
+            body: None,
+            content_type: None,
+            parts: Vec::new(),
         };
-        let headers = sanitize_request_headers(headers);
-        match bridge.invoke(url, &headers, kind, false) {
+        match self.invoke_fetch(request) {
             FetchOutcome::Ready(resource) => Ok(resource),
             FetchOutcome::Failed(message) => Err(message),
             FetchOutcome::Pending(_) => Err("unexpected deferred fetch".to_owned()),
         }
     }
 
-    pub fn web_fetch(&self, url: &str, headers: &[(String, String)], kind: &str) -> FetchOutcome {
+    pub fn web_fetch(&self, request: WebRequest) -> FetchOutcome {
         let requests = self.fetch_requests.get();
         if requests >= MAX_FETCH_REQUESTS {
             return FetchOutcome::Failed(format!(
@@ -136,12 +142,16 @@ impl Host {
             ));
         }
         self.fetch_requests.set(requests + 1);
+        self.invoke_fetch(request)
+    }
+
+    fn invoke_fetch(&self, mut request: WebRequest) -> FetchOutcome {
         let Some(bridge) = self.fetch.get() else {
             return FetchOutcome::Failed("network access is unavailable".to_owned());
         };
-        let headers = sanitize_request_headers(headers);
-        let defer = self.defer_fetch.get() && kind == "fetch";
-        bridge.invoke(url, &headers, kind, defer)
+        request.headers = sanitize_request_headers(&request.headers);
+        request.defer = self.defer_fetch.get() && request.kind == "fetch";
+        bridge.invoke(request)
     }
 
     pub fn reserve_module_attempt(&self, module_url: &str) -> Result<(), PageError> {

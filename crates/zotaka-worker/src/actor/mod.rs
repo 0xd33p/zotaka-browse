@@ -4,7 +4,7 @@ use std::thread::{self, JoinHandle};
 
 use zotaka_js::{
     ActOutcome, FetchOutcome, NavigateOutcome, PageRuntime, ReadOutcome, ScreenshotOutcome,
-    ScriptSettings, SnapshotOutcome, WaitStepOutcome, Watchdog,
+    ScriptSettings, SnapshotOutcome, WaitStepOutcome, Watchdog, WebRequest,
 };
 use zotaka_protocol::{
     FetchDelivery, ProtocolError, ReadExtract, SessionOp, SessionReply, SnapshotOptions, WaitCheck,
@@ -54,10 +54,7 @@ use bridges::{create_page, session_bridge, subresource_fetch};
 
 pub enum ActorEvent {
     Fetch {
-        url: String,
-        headers: Vec<(String, String)>,
-        kind: String,
-        defer: bool,
+        request: WebRequest,
         reply: SyncSender<FetchOutcome>,
     },
     Session {

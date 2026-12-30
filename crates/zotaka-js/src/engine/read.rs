@@ -1,7 +1,7 @@
 use zotaka_protocol::{ProtocolError, ReadExtract, SessionOp, SessionReply};
 
 use super::{PageRuntime, ReadOutcome};
-use crate::host::{FetchBridge, FetchOutcome, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, SessionBridge, WebRequest};
 
 impl PageRuntime {
     pub fn read<F, S>(
@@ -11,7 +11,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<ReadOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));

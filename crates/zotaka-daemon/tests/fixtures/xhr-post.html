@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>XHR Post Loading</title>
+  </head>
+  <body>
+    <div id="result"></div>
+    <script>
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/post-echo?tag=xhr");
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onload = function () {
+        let data = {};
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch (error) {
+          data = { method: "parse-error" };
+        }
+        const lines = [
+          "status=" + xhr.status,
+          "method=" + data.method,
+          "contentType=" + data.contentType,
+          "body=" + data.body,
+          "cookie=" + data.cookie,
+        ];
+        for (const line of lines) {
+          const row = document.createElement("p");
+          row.textContent = line;
+          document.getElementById("result").appendChild(row);
+        }
+        document.title = "XHR Post Done";
+      };
+      xhr.onerror = function () {
+        document.title = "XHR Post Error";
+      };
+      xhr.send(JSON.stringify({ xhr: "body" }));
+    </script>
+  </body>
+</html>

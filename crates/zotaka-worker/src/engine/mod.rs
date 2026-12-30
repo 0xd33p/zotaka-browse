@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use zotaka_js::{FetchOutcome, ScriptSettings, Watchdog, startup_snapshot_bytes};
+use zotaka_js::{FetchOutcome, ScriptSettings, Watchdog, WebRequest, startup_snapshot_bytes};
 use zotaka_protocol::{
     ErrorCode, SessionOp, SessionReply, WorkerRequest, WorkerResponse, WorkerStatus,
 };
@@ -13,12 +13,7 @@ mod handlers;
 mod page_verbs;
 
 pub enum BridgeRequest {
-    Fetch {
-        url: String,
-        headers: Vec<(String, String)>,
-        kind: String,
-        defer: bool,
-    },
+    Fetch(WebRequest),
     Session(SessionOp),
 }
 
@@ -80,7 +75,7 @@ impl WorkerEngine {
     fn init(&mut self) -> Result<(), String> {
         let mut no_bridge = |request: BridgeRequest| -> BridgeReply {
             match request {
-                BridgeRequest::Fetch { .. } => BridgeReply::Fetch(FetchOutcome::Failed(
+                BridgeRequest::Fetch(_) => BridgeReply::Fetch(FetchOutcome::Failed(
                     "fetch requested during worker initialization".to_owned(),
                 )),
                 BridgeRequest::Session(_) => BridgeReply::Session(SessionReply::Error(
@@ -115,19 +110,8 @@ impl WorkerEngine {
     fn wait_event(&mut self, bridge: BridgeCallback) -> ActorEvent {
         loop {
             match self.actor.events.recv() {
-                Ok(ActorEvent::Fetch {
-                    url,
-                    headers,
-                    kind,
-                    defer,
-                    reply,
-                }) => {
-                    let result = match bridge(BridgeRequest::Fetch {
-                        url,
-                        headers,
-                        kind,
-                        defer,
-                    }) {
+                Ok(ActorEvent::Fetch { request, reply }) => {
+                    let result = match bridge(BridgeRequest::Fetch(request)) {
                         BridgeReply::Fetch(result) => result,
                         BridgeReply::Session(_) => {
                             FetchOutcome::Failed("unexpected session reply during fetch".to_owned())
@@ -208,7 +192,7 @@ impl WorkerEngine {
         let _ = self.actor.commands.send(ActorCommand::Shutdown);
         let mut no_bridge = |request: BridgeRequest| -> BridgeReply {
             match request {
-                BridgeRequest::Fetch { .. } => BridgeReply::Fetch(FetchOutcome::Failed(
+                BridgeRequest::Fetch(_) => BridgeReply::Fetch(FetchOutcome::Failed(
                     "fetch requested during shutdown".to_owned(),
                 )),
                 BridgeRequest::Session(_) => BridgeReply::Session(SessionReply::Error(

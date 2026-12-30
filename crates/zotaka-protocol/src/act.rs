@@ -25,11 +25,33 @@ pub enum NavigationMethod {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MultipartValue {
+    Text(String),
+    File { id: u64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MultipartPart {
+    pub name: String,
+    pub value: MultipartValue,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadFileInfo {
+    pub id: u64,
+    pub name: String,
+    pub size: u64,
+    pub content_type: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NavigationTarget {
     pub url: String,
     pub method: NavigationMethod,
     pub body: Option<String>,
     pub content_type: Option<String>,
+    pub parts: Vec<MultipartPart>,
 }
 
 impl NavigationTarget {
@@ -39,6 +61,7 @@ impl NavigationTarget {
             method: NavigationMethod::Get,
             body: None,
             content_type: None,
+            parts: Vec::new(),
         }
     }
 
@@ -52,6 +75,17 @@ impl NavigationTarget {
             method: NavigationMethod::Post,
             body: Some(body.into()),
             content_type: Some(content_type.into()),
+            parts: Vec::new(),
+        }
+    }
+
+    pub fn post_multipart(url: impl Into<String>, parts: Vec<MultipartPart>) -> Self {
+        Self {
+            url: url.into(),
+            method: NavigationMethod::Post,
+            body: None,
+            content_type: Some("multipart/form-data".to_owned()),
+            parts,
         }
     }
 

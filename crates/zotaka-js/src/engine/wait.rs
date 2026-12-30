@@ -7,7 +7,7 @@ use zotaka_protocol::{
 };
 
 use super::{PageRuntime, WaitStepOutcome, internal_error};
-use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge};
+use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge, WebRequest};
 use crate::isolate::{FetchResolveRun, TruthyRun};
 use crate::watchdog::WatchdogToken;
 
@@ -20,7 +20,7 @@ impl PageRuntime {
         session: &mut S,
     ) -> Result<WaitStepOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
         S: FnMut(SessionOp) -> SessionReply,
     {
         self.host.set_fetch(Some(FetchBridge::new(fetch)));

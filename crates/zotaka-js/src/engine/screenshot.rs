@@ -1,7 +1,7 @@
-use zotaka_protocol::ProtocolError;
+use zotaka_protocol::{NavigationMethod, ProtocolError};
 
 use super::{PageRuntime, ScreenshotOutcome};
-use crate::host::FetchOutcome;
+use crate::host::{FetchOutcome, WebRequest};
 
 impl PageRuntime {
     pub fn screenshot<F>(
@@ -11,10 +11,20 @@ impl PageRuntime {
         fetch: &mut F,
     ) -> Result<ScreenshotOutcome, ProtocolError>
     where
-        F: FnMut(&str, &[(String, String)], &str, bool) -> FetchOutcome,
+        F: FnMut(WebRequest) -> FetchOutcome,
     {
         let mut fetch_image = |url: &str| -> Result<Vec<u8>, String> {
-            match fetch(url, &[], "image", false) {
+            let request = WebRequest {
+                url: url.to_owned(),
+                headers: Vec::new(),
+                kind: "image".to_owned(),
+                defer: false,
+                method: NavigationMethod::Get,
+                body: None,
+                content_type: None,
+                parts: Vec::new(),
+            };
+            match fetch(request) {
                 FetchOutcome::Ready(resource) => {
                     if !(200..300).contains(&resource.status) {
                         return Err(format!(

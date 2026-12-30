@@ -19,8 +19,8 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 
 - 🤖 **Five-verb agent protocol** — `snapshot`, `act`, `wait`, `observe`, `read` plus `find`, `screenshot`, and diagnostics; one JSON message per call over the daemon Unix socket, typed errors, refs that never recycle.
 - 🧠 **Own Rust engine** — `html5ever` DOM, `cssparser`/`selectors`/`stylo` cascade, `taffy` layout, `parley` text with embedded DejaVu Sans; no GTK, WebKit, or Electron.
-- ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
-- 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`, actionability checks, bounded Settle, `revision` + `delta`.
+- ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR with POST bodies and multipart `FormData`, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
+- 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`/`upload`, actionability checks, bounded Settle, `revision` + `delta`.
 - 🔐 **Sandboxed workers** — one process per Session with user/PID/network namespaces, Landlock, seccomp, and cgroup v2; warm spare, crash/OOM retry, quotas.
 - 🍪 **Session state** — cookie jar with SameSite, Web Storage, and history; incognito by default, `--state-dir` opt-in.
 - ⏳ **Wait and observation** — selector/text/state/networkQuiet waits with deferred `fetch()`, `observe --since`, Markdown `read`, `find`, bounded console/network/download logs.
@@ -29,7 +29,7 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 - 🔌 **MCP adapter** — `zotaka-mcp` over stdio and Streamable HTTP with five browser tools, `structuredContent`, a per-request Session header, and a tool selector.
 - 📦 **Packaging** — tarball, `.deb`, and AppImage with desktop entry and icons; clean Ubuntu 24.04 install verified on X11; installed size 67.29 MiB over the 30 MiB budget.
 - 📊 **Benchmark harness** — pinned `chrome-headless-shell`, cold and warm series, PSS, throughput, machine spec in every result.
-- ✅ **Quality gates** — fmt, clippy, 211 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
+- ✅ **Quality gates** — fmt, clippy, 238 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
 
 ## 🧱 Tech stack
 
@@ -120,7 +120,9 @@ Daemon flags (`zotakad --help`):
 | `--max-tabs N` | Tabs per Session | `8` |
 | `--idle-timeout-ms N` | Idle Session reap timeout | `300000` |
 | `--memory-max-bytes N` | cgroup `memory.max` per Worker | `268435456` (256 MiB) |
-| `--disk-max-bytes N` | Per-Session fetched-and-stored bytes quota | `67108864` (64 MiB) |
+| `--disk-max-bytes N` | Per-Session fetched, stored, and uploaded bytes quota | `67108864` (64 MiB) |
+| `--upload-max-file-bytes N` | Per-file upload cap | `8388608` (8 MiB) |
+| `--max-request-body-bytes N` | Fetch/XHR and form request body cap | `16777216` (16 MiB) |
 | `--warm-spares N` | Pre-spawned Workers | `1` |
 | `--pids-max N` | cgroup `pids.max` (Worker has three threads) | `4` |
 | `--script-timeout-ms N` | Script, module, timer, and lifecycle watchdog deadline | `1000` |
