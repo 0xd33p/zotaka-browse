@@ -6,7 +6,8 @@ use zotaka_app::watch::Watcher;
 
 use super::{act_ok, wait_frame};
 use crate::support::{
-    Daemon, FixtureServer, box_of, ref_of, session_status, snapshot, snapshot_line, wait_until,
+    Daemon, FixtureServer, box_of, geometry_snapshot, ref_of, session_status, snapshot_line,
+    wait_until,
 };
 
 #[test]
@@ -33,7 +34,7 @@ fn watcher_lists_sessions_then_renders_timeline_highlight_and_frames() {
     std::thread::sleep(Duration::from_millis(650));
     assert_eq!(session_status(&client, &session)["paints"], 0);
 
-    let snap = snapshot(&client, &session);
+    let snap = geometry_snapshot(&client, &session);
     let button_line = snapshot_line(&snap.snapshot, "button", "Run Action");
     let button_ref = ref_of(button_line);
     let button_box = box_of(button_line);

@@ -70,16 +70,16 @@ fn stdio_initialize_lists_six_tools_and_snapshots_session() {
         tools[3]["inputSchema"]["properties"]["extract"]["enum"],
         json!(["markdown", "text"])
     );
-    let find_props = tools[4]["inputSchema"]["properties"]
+    assert_eq!(
+        tools[4]["inputSchema"]["properties"]["annotate"]["type"],
+        "boolean"
+    );
+    let find_props = tools[5]["inputSchema"]["properties"]
         .as_object()
         .expect("find properties");
     for key in ["query", "role", "max", "context"] {
         assert!(find_props.contains_key(key), "missing {key}");
     }
-    assert_eq!(
-        tools[5]["inputSchema"]["properties"]["annotate"]["type"],
-        "boolean"
-    );
 
     let result = client.tool_result("browser_snapshot", json!({}));
     assert_eq!(result["isError"], false, "{result}");

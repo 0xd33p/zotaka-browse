@@ -81,7 +81,7 @@ ENGINE_CAPABILITY_NOTES = {
         "fetch": True,
         "css_layout": True,
         "forms": True,
-        "snapshot": "protocol:snapshot-v2",
+        "snapshot": "protocol:snapshot",
     },
 }
 
