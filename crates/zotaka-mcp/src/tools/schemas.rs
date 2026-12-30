@@ -92,7 +92,6 @@ fn wait_schema() -> Value {
             },
             "timeoutMs": {
                 "type": "integer",
-                "minimum": 1,
                 "description": "Timeout in milliseconds."
             }
         },
