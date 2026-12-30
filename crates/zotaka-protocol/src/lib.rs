@@ -1,4 +1,5 @@
 pub mod act;
+pub mod charset;
 pub mod diagnostics;
 pub mod error;
 pub mod find;
@@ -18,12 +19,16 @@ pub mod worker;
 pub mod worker_frame;
 
 pub use act::{ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange};
+pub use charset::{content_type_charset, decode_html, decode_text};
 pub use diagnostics::{
     ConsoleEntry, ConsoleResult, DownloadRecord, DownloadResult, NetworkRequest, NetworkResult,
 };
-pub use error::{ErrorCode, ProtocolError};
+pub use error::{ErrorCode, HumanHelp, HumanReason, ProtocolError};
 pub use find::{FindMatch, FindParams, FindResult};
-pub use headers::sanitize_request_headers;
+pub use headers::{
+    DEFAULT_ACCEPT_LANGUAGE, HTML_ACCEPT, default_user_agent, header_value,
+    sanitize_request_headers,
+};
 pub use observe::{ObserveParams, ObserveResult, SessionEvent};
 pub use page::{ConsoleLevel, ConsoleMessage, PageError, PageErrorKind};
 pub use read::{ReadExtract, ReadParams, ReadResult};

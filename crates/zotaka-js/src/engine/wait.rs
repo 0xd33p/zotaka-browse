@@ -2,7 +2,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use serde_json::json;
-use zotaka_protocol::{FetchDelivery, ProtocolError, SessionOp, SessionReply, WaitCheck};
+use zotaka_protocol::{
+    FetchDelivery, ProtocolError, SessionOp, SessionReply, WaitCheck, decode_text, header_value,
+};
 
 use super::{PageRuntime, WaitStepOutcome, internal_error};
 use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge};
@@ -170,7 +172,7 @@ fn delivery_payload(delivery: &FetchDelivery) -> String {
             "status": delivery.status,
             "statusText": delivery.status_text,
             "headers": delivery.headers,
-            "body": String::from_utf8_lossy(&delivery.body),
+            "body": decode_text(&delivery.body, header_value(&delivery.headers, "content-type")),
         })
         .to_string(),
     }

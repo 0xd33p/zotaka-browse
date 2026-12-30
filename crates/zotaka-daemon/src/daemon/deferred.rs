@@ -32,11 +32,17 @@ impl DeferredFetches {
         started: Instant,
         cookie_header: Option<String>,
         headers: Vec<(String, String)>,
+        accept_language: String,
     ) {
         let (sender, receiver) = channel();
         let target = url.clone();
         std::thread::spawn(move || {
-            let result = fetch::fetch_resource(&target, cookie_header.as_deref(), &headers);
+            let result = fetch::fetch_resource(
+                &target,
+                cookie_header.as_deref(),
+                &headers,
+                &accept_language,
+            );
             let _ = sender.send(result);
         });
         self.entries.push(DeferredFetch {

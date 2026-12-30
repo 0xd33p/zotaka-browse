@@ -1,4 +1,6 @@
-use zotaka_protocol::{PageError, PageErrorKind, ProtocolError, SessionOp, SessionReply};
+use zotaka_protocol::{
+    PageError, PageErrorKind, ProtocolError, SessionOp, SessionReply, decode_text, header_value,
+};
 
 use super::script_loader::{inline_source_name, resolve_url};
 use super::{
@@ -18,6 +20,20 @@ impl PageRuntime {
     where
         F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
     {
+        self.load_and_run_with_content_type(url, body, None, settings, fetch)
+    }
+
+    pub fn load_and_run_with_content_type<F>(
+        &mut self,
+        url: &str,
+        body: &[u8],
+        content_type: Option<&str>,
+        settings: ScriptSettings,
+        fetch: &mut F,
+    ) -> Result<NavigateOutcome, ProtocolError>
+    where
+        F: FnMut(&str, &[(String, String)]) -> Result<FetchedResource, String>,
+    {
         let mut adapted =
             |url: &str, headers: &[(String, String)], _kind: &str, _defer: bool| match fetch(
                 url, headers,
@@ -27,13 +43,23 @@ impl PageRuntime {
             };
         let mut no_session =
             |_: SessionOp| SessionReply::Error("session state is unavailable".to_owned());
-        self.load_and_run_seeded_with_session(url, body, settings, 0, &mut adapted, &mut no_session)
+        self.load_and_run_seeded_with_session(
+            url,
+            body,
+            content_type,
+            settings,
+            0,
+            &mut adapted,
+            &mut no_session,
+        )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn load_and_run_seeded_with_session<F, S>(
         &mut self,
         url: &str,
         body: &[u8],
+        content_type: Option<&str>,
         settings: ScriptSettings,
         ref_floor: u64,
         fetch: &mut F,
@@ -46,7 +72,7 @@ impl PageRuntime {
         self.settings = settings;
         {
             let mut page = self.host.page.borrow_mut();
-            page.load_with_ref_floor(url, body, ref_floor)?;
+            page.load_with_ref_floor_and_content_type(url, body, content_type, ref_floor)?;
         }
         self.host.clear_activity();
         self.isolate = None;
@@ -115,7 +141,13 @@ impl PageRuntime {
                     } else {
                         fetched.url
                     };
-                    (String::from_utf8_lossy(&fetched.body).into_owned(), name)
+                    (
+                        decode_text(
+                            &fetched.body,
+                            header_value(&fetched.headers, "content-type"),
+                        ),
+                        name,
+                    )
                 }
                 None => (script.inline.clone(), inline_source_name(url, index)),
             };

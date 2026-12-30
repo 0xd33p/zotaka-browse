@@ -1,4 +1,5 @@
 use v8::{FunctionCallbackArguments, ReturnValue, Value};
+use zotaka_protocol::{decode_text, header_value};
 
 use super::string_arg;
 use crate::host::{FetchOutcome, with_host};
@@ -37,7 +38,10 @@ pub(super) fn fetch_request(
                 scope,
                 object,
                 "body",
-                &String::from_utf8_lossy(&resource.body),
+                &decode_text(
+                    &resource.body,
+                    header_value(&resource.headers, "content-type"),
+                ),
             );
             let headers_array = v8::Array::new(scope, resource.headers.len() as i32);
             for (index, (name, value)) in resource.headers.iter().enumerate() {

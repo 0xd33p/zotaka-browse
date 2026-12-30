@@ -19,6 +19,7 @@ pub enum ErrorCode {
     Unsupported,
     FetchFailed,
     ParseFailed,
+    NeedsHuman,
     MalformedJson,
     MalformedRequest,
     UnknownVerb,
@@ -41,6 +42,7 @@ impl ErrorCode {
             "unsupported" => Some(Self::Unsupported),
             "fetch_failed" => Some(Self::FetchFailed),
             "parse_failed" => Some(Self::ParseFailed),
+            "needs_human" => Some(Self::NeedsHuman),
             "malformed_json" => Some(Self::MalformedJson),
             "malformed_request" => Some(Self::MalformedRequest),
             "unknown_verb" => Some(Self::UnknownVerb),
@@ -56,6 +58,21 @@ impl ErrorCode {
             Self::Timeout | Self::WorkerCrashed | Self::DaemonUnavailable | Self::QuotaExceeded
         )
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HumanReason {
+    Challenge,
+    Takeover,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HumanHelp {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<HumanReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor: Option<String>,
 }
 
 impl fmt::Display for ErrorCode {
@@ -74,6 +91,8 @@ pub struct ProtocolError {
     pub retryable: bool,
     pub session: Option<String>,
     pub generation: u64,
+    #[serde(default, flatten)]
+    pub human: Box<HumanHelp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -94,10 +113,25 @@ impl ProtocolError {
             retryable: code.default_retryable(),
             session: None,
             generation: 0,
+            human: Box::new(HumanHelp::default()),
             retry_after: None,
             state: None,
             pending_requests: None,
         }
+    }
+
+    pub fn challenge(mut self, vendor: impl Into<String>) -> Self {
+        self.human.reason = Some(HumanReason::Challenge);
+        self.human.vendor = Some(vendor.into());
+        self
+    }
+
+    pub fn human_reason(&self) -> Option<HumanReason> {
+        self.human.reason
+    }
+
+    pub fn human_vendor(&self) -> Option<&str> {
+        self.human.vendor.as_deref()
     }
 
     pub fn retryable(mut self, retryable: bool) -> Self {

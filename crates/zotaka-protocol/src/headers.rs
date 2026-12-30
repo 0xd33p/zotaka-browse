@@ -1,3 +1,17 @@
+pub const HTML_ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+pub const DEFAULT_ACCEPT_LANGUAGE: &str = "en-US,en;q=0.9";
+
+pub fn default_user_agent() -> &'static str {
+    concat!("ZotakaBrowse/", env!("CARGO_PKG_VERSION"))
+}
+
+pub fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(header, _)| header.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.as_str())
+}
+
 pub fn sanitize_request_headers(headers: &[(String, String)]) -> Vec<(String, String)> {
     headers
         .iter()
@@ -62,6 +76,7 @@ fn forbidden_request_header(name: &str) -> bool {
             | "trailer"
             | "transfer-encoding"
             | "upgrade"
+            | "user-agent"
             | "via"
     ) || lower.starts_with("proxy-")
         || lower.starts_with("sec-")

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use url::Url;
-use zotaka_protocol::{PageError, PageErrorKind};
+use zotaka_protocol::{PageError, PageErrorKind, decode_text, header_value};
 
 use super::{PageRuntime, validate_script_resource};
 use crate::host::SIGNAL_NONE;
@@ -60,7 +60,10 @@ impl PageRuntime {
                     fetched.url
                 };
                 (
-                    String::from_utf8_lossy(&fetched.body).into_owned(),
+                    decode_text(
+                        &fetched.body,
+                        header_value(&fetched.headers, "content-type"),
+                    ),
                     final_url.clone(),
                     final_url,
                 )

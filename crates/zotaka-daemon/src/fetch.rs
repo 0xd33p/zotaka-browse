@@ -3,20 +3,14 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::blocking::{Client, RequestBuilder, Response};
-use reqwest::header::{HeaderName, HeaderValue};
+use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, HeaderName, HeaderValue, USER_AGENT};
 use reqwest::redirect::Policy;
 use url::Url;
-use zotaka_protocol::{ErrorCode, ProtocolError, sanitize_request_headers};
+use zotaka_protocol::{
+    ErrorCode, HTML_ACCEPT, ProtocolError, default_user_agent, sanitize_request_headers,
+};
 
 pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
-
-pub struct FetchedPage {
-    pub url: String,
-    pub status: u16,
-    pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
-    pub set_cookies: Vec<String>,
-}
 
 pub struct FetchedResource {
     pub url: String,
@@ -27,45 +21,56 @@ pub struct FetchedResource {
     pub set_cookies: Vec<String>,
 }
 
-pub fn fetch(raw_url: &str, cookie_header: Option<&str>) -> Result<FetchedPage, ProtocolError> {
-    let resource = fetch_resource(raw_url, cookie_header, &[])?;
-    let status = resource.status;
-    if !(200..300).contains(&status) {
-        let retryable = status >= 500 || matches!(status, 408 | 429);
-        return Err(fetch_error(
-            format!("fetch failed: http status: {status}"),
-            retryable,
-        ));
-    }
-    Ok(FetchedPage {
-        url: resource.url,
-        status: resource.status,
-        headers: resource.headers,
-        body: resource.body,
-        set_cookies: resource.set_cookies,
-    })
-}
-
 pub fn fetch_resource(
     raw_url: &str,
     cookie_header: Option<&str>,
     request_headers: &[(String, String)],
+    accept_language: &str,
 ) -> Result<FetchedResource, ProtocolError> {
-    fetch_resource_limited(raw_url, cookie_header, request_headers, None)
+    fetch_resource_limited(
+        raw_url,
+        cookie_header,
+        request_headers,
+        accept_language,
+        None,
+    )
 }
 
 pub fn fetch_resource_limited(
     raw_url: &str,
     cookie_header: Option<&str>,
     request_headers: &[(String, String)],
+    accept_language: &str,
     max_body_bytes: Option<usize>,
 ) -> Result<FetchedResource, ProtocolError> {
     let parsed = parse_url(raw_url)?;
+    let sanitized = sanitize_request_headers(request_headers);
+    let has_accept = sanitized
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("accept"));
+    let has_accept_language = sanitized
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("accept-language"));
     let mut request = client()?.get(parsed.as_str());
     if let Some(cookie_header) = cookie_header {
         request = request.header("Cookie", cookie_header);
     }
-    request = apply_headers(request, request_headers)?;
+    request = request.header(USER_AGENT, default_user_agent());
+    if !has_accept {
+        request = request.header(ACCEPT, HTML_ACCEPT);
+    }
+    if !has_accept_language {
+        request = request.header(
+            ACCEPT_LANGUAGE,
+            HeaderValue::from_str(accept_language).map_err(|_| {
+                ProtocolError::new(
+                    ErrorCode::MalformedRequest,
+                    "invalid Accept-Language header value",
+                )
+            })?,
+        );
+    }
+    request = apply_headers(request, &sanitized)?;
     let response = request.send().map_err(map_reqwest_error)?;
     let status = response.status();
     let status_text = status.canonical_reason().unwrap_or_default().to_owned();
@@ -156,14 +161,14 @@ fn apply_headers(
     mut request: RequestBuilder,
     request_headers: &[(String, String)],
 ) -> Result<RequestBuilder, ProtocolError> {
-    for (name, value) in sanitize_request_headers(request_headers) {
+    for (name, value) in request_headers {
         let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
             ProtocolError::new(
                 ErrorCode::MalformedRequest,
                 format!("invalid request header name: {name}"),
             )
         })?;
-        let header_value = HeaderValue::from_str(&value).map_err(|_| {
+        let header_value = HeaderValue::from_str(value).map_err(|_| {
             ProtocolError::new(
                 ErrorCode::MalformedRequest,
                 format!("invalid request header value for {name}"),

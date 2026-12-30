@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
-use zotaka_protocol::{ProtocolError, Request, verbs};
+use zotaka_protocol::{ErrorCode, ProtocolError, Request, verbs};
 
 use super::ToolName;
 use super::validate::{
@@ -158,7 +158,14 @@ fn finish(request: &ToolRequest<'_>, protocol: Request) -> Result<Outcome, Failu
             }
             Ok(success_outcome(request.tool, result))
         }
-        Err(error) => Ok(error_outcome(&error)),
+        Err(error) => {
+            if error.code == ErrorCode::NeedsHuman
+                && let Some(session) = error.session.as_deref()
+            {
+                session::write_last_session(request.socket_path, session);
+            }
+            Ok(error_outcome(&error))
+        }
     }
 }
 

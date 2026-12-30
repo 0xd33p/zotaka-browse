@@ -30,6 +30,7 @@ ab_glyph = { version = "0.2.33", default-features = false, features = ["std"] }
 base64 = "0.22.1"
 cssparser = "0.38.0"
 elsa = "1.11.2"
+encoding_rs = "0.8.44"
 html5ever = "0.40.1"
 parley = { version = "0.14.0", default-features = false, features = ["std"] }
 precomputed-hash = "0.1.1"

@@ -135,3 +135,57 @@ fn snapshot_read_wait_and_screenshot_match_cli_for_same_session() {
     let status = client.wait_exit();
     assert!(status.success());
 }
+
+#[test]
+fn challenge_navigation_surfaces_needs_human_metadata_in_structured_content() {
+    let server = FixtureServer::start();
+    let guard = DaemonGuard::new();
+    let socket = guard.socket_arg();
+    let mut client = StdioClient::spawn(&socket, &[], &[]);
+    client.initialize();
+
+    let result = client.tool_result(
+        "browser_act",
+        json!({
+            "ops": [{ "op": "navigate", "args": { "url": server.url("/challenge/cloudflare") } }]
+        }),
+    );
+    assert_eq!(result["isError"], true, "{result}");
+    let structured = &result["structuredContent"];
+    assert_eq!(structured["code"], "needs_human");
+    assert_eq!(structured["reason"], "challenge");
+    assert_eq!(structured["vendor"], "cloudflare");
+    assert_eq!(structured["retryable"], false);
+    assert_eq!(structured["state"]["title"], "Just a moment...");
+    let session = structured["session"].as_str().expect("session");
+    assert!(
+        result["content"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.starts_with("needs_human: ")),
+        "{result}"
+    );
+
+    let mcp_snapshot = client.tool_result("browser_snapshot", json!({}));
+    assert_eq!(mcp_snapshot["isError"], false, "{mcp_snapshot}");
+    assert_eq!(
+        mcp_snapshot["structuredContent"]["title"],
+        "Just a moment..."
+    );
+    let snapshot = cli_json(&[
+        "snapshot",
+        "--json",
+        "--session",
+        session,
+        "--socket",
+        &socket,
+    ]);
+    assert_eq!(snapshot["title"], "Just a moment...");
+    assert!(
+        snapshot["snapshot"]
+            .as_str()
+            .is_some_and(|text| text.contains("Checking your browser")),
+        "{snapshot}"
+    );
+    let status = client.wait_exit();
+    assert!(status.success());
+}

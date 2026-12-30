@@ -1,4 +1,5 @@
 pub mod cgroup;
+pub mod challenge;
 pub mod config;
 pub mod daemon;
 pub mod diagnostics;

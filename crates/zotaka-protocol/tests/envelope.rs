@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use zotaka_protocol::{ErrorCode, ProtocolError, SnapshotOptions};
+use zotaka_protocol::{ErrorCode, HumanReason, ProtocolError, SnapshotOptions};
 
 #[test]
 fn error_envelope_serializes_required_fields_and_codes() {
@@ -16,6 +16,7 @@ fn error_envelope_serializes_required_fields_and_codes() {
         (ErrorCode::Unsupported, "unsupported"),
         (ErrorCode::FetchFailed, "fetch_failed"),
         (ErrorCode::ParseFailed, "parse_failed"),
+        (ErrorCode::NeedsHuman, "needs_human"),
         (ErrorCode::MalformedJson, "malformed_json"),
         (ErrorCode::MalformedRequest, "malformed_request"),
         (ErrorCode::UnknownVerb, "unknown_verb"),
@@ -33,6 +34,19 @@ fn error_envelope_serializes_required_fields_and_codes() {
         assert_eq!(value["session"], Value::Null);
         assert_eq!(value["generation"], 0);
     }
+}
+
+#[test]
+fn needs_human_error_serializes_structured_challenge_metadata() {
+    let error = ProtocolError::new(ErrorCode::NeedsHuman, "challenge").challenge("cloudflare");
+    assert!(!error.retryable);
+    let value = serde_json::to_value(&error).unwrap();
+    assert_eq!(value["code"], "needs_human");
+    assert_eq!(value["reason"], "challenge");
+    assert_eq!(value["vendor"], "cloudflare");
+    let decoded: ProtocolError = serde_json::from_value(value).unwrap();
+    assert_eq!(decoded.human_reason(), Some(HumanReason::Challenge));
+    assert_eq!(decoded.human_vendor(), Some("cloudflare"));
 }
 
 #[test]

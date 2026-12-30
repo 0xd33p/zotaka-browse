@@ -3,9 +3,11 @@ use std::time::Instant;
 use serde_json::Value;
 use url::Url;
 use zotaka_protocol::{
-    ActionRequest, ErrorCode, ProtocolError, SessionEvent, WorkerRequest, WorkerResponse,
+    ActionRequest, ErrorCode, HumanHelp, HumanReason, ProtocolError, SessionEvent, WorkerRequest,
+    WorkerResponse, header_value,
 };
 
+use crate::challenge;
 use crate::daemon::Daemon;
 use crate::diagnostics::NetworkCall;
 use crate::fetch;
@@ -51,21 +53,15 @@ pub(super) fn apply_navigate(
             .cookie_header(&fetch_url, true, same_site_request);
         let request_id = session.activity.begin(&fetch_url);
         let started = Instant::now();
-        let fetched = fetch::fetch(&fetch_url, cookie_header.as_deref());
+        let fetched = fetch::fetch_resource(
+            &fetch_url,
+            cookie_header.as_deref(),
+            &[],
+            &daemon.config.accept_language,
+        );
         session.activity.finish(request_id);
         let fetched = match fetched {
-            Ok(fetched) => {
-                session.record_network(NetworkCall {
-                    method: "GET",
-                    kind: "document",
-                    url: &fetched.url,
-                    started,
-                    status: fetched.status,
-                    bytes: fetched.body.len() as u64,
-                    error: None,
-                });
-                fetched
-            }
+            Ok(fetched) => fetched,
             Err(error) => {
                 session.record_network(NetworkCall {
                     method: "GET",
@@ -81,7 +77,28 @@ pub(super) fn apply_navigate(
         };
         let final_url = preserve_fragment(&fetch_url, &fetched.url);
         let body_len = fetched.body.len() as u64;
-        if let Some(filename) = fetch::attachment_filename(&fetched.headers, &final_url) {
+        let detected = challenge::detect(fetched.status, &fetched.headers, &fetched.body);
+        let http_failure = !(200..300).contains(&fetched.status) && detected.is_none();
+        session.record_network(NetworkCall {
+            method: "GET",
+            kind: "document",
+            url: &final_url,
+            started,
+            status: fetched.status,
+            bytes: body_len,
+            error: http_failure.then(|| format!("http status: {}", fetched.status)),
+        });
+        if http_failure {
+            let retryable = fetched.status >= 500 || matches!(fetched.status, 408 | 429);
+            return Err(ProtocolError::new(
+                ErrorCode::FetchFailed,
+                format!("fetch failed: http status: {}", fetched.status),
+            )
+            .retryable(retryable));
+        }
+        if detected.is_none()
+            && let Some(filename) = fetch::attachment_filename(&fetched.headers, &final_url)
+        {
             for header in &fetched.set_cookies {
                 session.state.cookies.apply_set_cookie(header, &final_url);
             }
@@ -110,9 +127,11 @@ pub(super) fn apply_navigate(
             session.state.history.push_navigation(&final_url);
         }
         session.url = final_url.clone();
+        let content_type = header_value(&fetched.headers, "content-type").map(str::to_owned);
         let worker_request = WorkerRequest::Navigate {
             url: final_url,
             body: fetched.body,
+            content_type,
             script_timeout_ms: daemon.config.script_timeout_ms,
             heap_max_bytes: daemon.config.js_heap_max_bytes,
             ref_floor: session.ref_floor,
@@ -144,6 +163,18 @@ pub(super) fn apply_navigate(
                     generation,
                 });
                 session.disk_bytes = session.disk_bytes.saturating_add(body_len);
+                if let Some(vendor) = detected {
+                    session.human_help = Some(HumanHelp {
+                        reason: Some(HumanReason::Challenge),
+                        vendor: Some(vendor.to_owned()),
+                    });
+                    return Err(ProtocolError::new(
+                        ErrorCode::NeedsHuman,
+                        format!("human help required: {vendor} challenge detected"),
+                    )
+                    .challenge(vendor));
+                }
+                session.human_help = None;
                 if reload_requested && reload_budget > 0 {
                     reload_budget -= 1;
                     next_url = url;

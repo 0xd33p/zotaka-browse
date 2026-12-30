@@ -130,6 +130,7 @@ Daemon flags (`zotakad --help`):
 | `--wait-timeout-ms N` | Default `wait` bound | `5000` |
 | `--wait-poll-ms N` | `wait` poll interval | `25` |
 | `--state-dir PATH` | Save idle Session state as `<session>.json`; unset keeps sessions incognito and writes nothing | unset |
+| `--accept-language VALUE` | Default `Accept-Language` request header | `en-US,en;q=0.9` |
 
 Environment variables:
 

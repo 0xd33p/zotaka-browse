@@ -67,7 +67,9 @@ Code: `zotaka-core`, `zotaka-daemon`
 | ❌ | Simple React/Vue SPA | Open a local React fixture that fetches JSON and routes | Rendered list and route change visible in snapshot |
 | ❌ | TLS/HTTP2 parity | Compare ClientHello and HTTP/2 settings against pinned Chrome | Cipher suites, ALPN, stream counts, and header order match Chrome's profile |
 | ❌ | CSP/CORS | Open fixtures with CSP headers, CORS preflight, COOP/COEP | Same pass/fail as Chrome for the tested fixtures; blocked resources reported |
-| ❌ | Anti-bot reporting | Open a Cloudflare-challenged page | Snapshot reports the challenge and does not claim success |
+| ✅ | Legacy charset decoding | Open the windows-1252, ISO-8859-1, UTF-16LE, meta-only, fallback and invalid-UTF-8 fixtures; open a page whose external script and `fetch` response use windows-1252 | Titles, Snapshot, and `read` show decoded text (`€`, `é`, `ï`, `ç`, and `U+FFFD` for malformed UTF-8) without `parse_failed`; subresource script and fetch text decode by BOM/Content-Type charset with UTF-8 fallback; a normal page mentioning CDN/CAPTCHA vendors loads as content |
+| ✅ | Honest request headers | Open `/request-headers` and a page that fetches `/echo-headers`; restart the daemon with `--accept-language fr-FR,fr;q=0.8` | Navigation and subresource requests carry `User-Agent: ZotakaBrowse/<version>`, `Accept: text/html,...`, and `Accept-Language: en-US,en;q=0.9` (or the flag value); no Chrome/Mozilla/Safari identity is claimed |
+| ✅ | Anti-bot reporting | Open Cloudflare/Turnstile, DataDome, Akamai, HUMAN/PerimeterX and reCAPTCHA challenge fixtures on 200/403/429, non-challenge 403/429 fixtures, ordinary login/article pages with CAPTCHA widgets or vendor mentions, and a Cloudflare-hosted beacon page | Challenge fixtures return typed `needs_human` with `reason: "challenge"` and the vendor in CLI JSON and MCP `structuredContent`, and leave the Page inspectable via Snapshot; non-challenge 403/429 stay `fetch_failed`; ordinary login/article/beacon pages load as content; no stealth, UA spoofing, or CAPTCHA solving |
 | ❌ | Chrome compatibility backend | Start daemon with the opt-in backend and open a page failing on the own engine | Page served by `chrome-headless-shell`, clearly labelled, not default, never silently |
 | ❌ | Service worker omission | Open a site that registers a service worker | Typed "not supported" error in page errors, rest of the page usable |
 
@@ -130,6 +132,9 @@ Code: repository root
 - [ ] `zotaka-app` opens on Wayland and X11, lists sessions, shows the rendered page, the action timeline, and the highlight of the last action. (X11 visually verified; Wayland visual check blocked on the dev host with no Wayland compositor.)
 - [ ] Packaging installs and launches from the desktop menu on Ubuntu 24.04. (Clean Ubuntu 24.04 container `.deb` install and desktop-entry launch verified on X11 with Daemon auto-start; tarball and AppImage run on X11; Wayland visual check blocked on the dev host; installed size 67.29 MiB over the 30 MiB budget.)
 - [x] `bench --json` produces reproducible numbers against pinned `chrome-headless-shell`; the machine spec is in every result.
+- [x] Legacy windows-1252, ISO-8859-1 and UTF-16LE fixtures decode without `parse_failed`; Snapshot and `read` show the correct text, and malformed UTF-8 decodes with replacement characters.
+- [x] Navigation and subresource requests carry `User-Agent: ZotakaBrowse/<version>`, an HTML `Accept`, and a configurable `Accept-Language` default without claiming a Chrome identity.
+- [x] Cloudflare/Turnstile, DataDome, Akamai, HUMAN/PerimeterX and reCAPTCHA challenge fixtures return typed `needs_human` with `reason: challenge` and vendor metadata, keep the Page inspectable, and non-challenge 403/429 stay `fetch_failed`.
 - [ ] WPT subset, differential harness, and fuzz targets run in CI and publish their results.
 - [x] MCP adapter exposes the five tools over stdio and Streamable HTTP with structured content, per-session header, and tool selector; results match the CLI for the same Session state.
 - [ ] CDP endpoint runs a Playwright smoke script.

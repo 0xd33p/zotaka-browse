@@ -17,19 +17,16 @@ impl WorkerEngine {
         &mut self,
         url: &str,
         body: &[u8],
-        script_timeout_ms: u32,
-        heap_max_bytes: u64,
+        content_type: Option<&str>,
+        settings: ScriptSettings,
         ref_floor: u64,
         bridge: BridgeCallback,
     ) -> WorkerResponse {
-        let settings = ScriptSettings {
-            timeout_ms: script_timeout_ms,
-            heap_max_bytes,
-        };
         let command = ActorCommand::Navigate {
             page: self.active,
             url: url.to_owned(),
             body: body.to_vec(),
+            content_type: content_type.map(str::to_owned),
             settings,
             ref_floor,
         };

@@ -85,7 +85,17 @@ fn open(
         ]
     });
     let response = client.send(&Request::new(verbs::ACT, session, params))?;
-    let act: ActResult = response.into_result()?;
+    let act: ActResult = match response.into_result() {
+        Ok(act) => act,
+        Err(error) => {
+            if error.code == ErrorCode::NeedsHuman
+                && let Some(session) = error.session.as_deref()
+            {
+                write_last_session(socket_path, session);
+            }
+            return Err(error);
+        }
+    };
     write_last_session(socket_path, &act.session);
     snapshot_with_client(&client, act.session)
 }

@@ -95,6 +95,7 @@ impl Daemon {
                     .with_context(Some(session_id), generation_before));
             };
             let disk_max_bytes = self.config.disk_max_bytes;
+            let accept_language = self.config.accept_language.clone();
             let origin = *session_created;
             let mut bridge = |call: BridgeCall| -> BridgeReply {
                 match call {
@@ -118,6 +119,7 @@ impl Daemon {
                                 Instant::now(),
                                 cookie_header,
                                 headers,
+                                accept_language.clone(),
                             );
                             return BridgeReply::Fetch(FetchReply::Pending);
                         }
@@ -131,7 +133,13 @@ impl Daemon {
                             page_url: &*page_url,
                             origin,
                         };
-                        match fetch_subresource(&mut context, &url, &headers, &kind) {
+                        match fetch_subresource(
+                            &mut context,
+                            &url,
+                            &headers,
+                            &kind,
+                            &accept_language,
+                        ) {
                             Ok(resource) => BridgeReply::Fetch(FetchReply::Ready(resource)),
                             Err(message) => BridgeReply::Fetch(FetchReply::Failed(message)),
                         }

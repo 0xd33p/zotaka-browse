@@ -1,4 +1,4 @@
-use zotaka_protocol::{ActionTarget, ErrorCode, ProtocolError, ScreenshotBox, SnapshotOptions};
+use zotaka_protocol::{ActionTarget, ProtocolError, ScreenshotBox, SnapshotOptions, decode_html};
 
 use crate::actionability;
 use crate::css::{self, StyleMap};
@@ -60,13 +60,18 @@ impl Page {
         body: &[u8],
         ref_floor: u64,
     ) -> Result<(), ProtocolError> {
-        let html = std::str::from_utf8(body).map_err(|error| {
-            ProtocolError::new(
-                ErrorCode::ParseFailed,
-                format!("response body is not valid UTF-8: {error}"),
-            )
-        })?;
-        let dom = parse_html(html);
+        self.load_with_ref_floor_and_content_type(url, body, None, ref_floor)
+    }
+
+    pub fn load_with_ref_floor_and_content_type(
+        &mut self,
+        url: &str,
+        body: &[u8],
+        content_type: Option<&str>,
+        ref_floor: u64,
+    ) -> Result<(), ProtocolError> {
+        let html = decode_html(body, content_type);
+        let dom = parse_html(&html);
         self.url = url.to_owned();
         self.generation += 1;
         self.dom = dom;
