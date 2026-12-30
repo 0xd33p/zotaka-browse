@@ -86,7 +86,7 @@ Code: `zotaka-app`
 
 ## Agent surfaces
 
-Code: `zotaka-cli`, `zotaka-daemon`
+Code: `zotaka-cli`, `zotaka-daemon`, `zotaka-mcp`
 
 | | Feature | Try it | Accept when |
 | --- | --- | --- | --- |
