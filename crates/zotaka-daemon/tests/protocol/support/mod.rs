@@ -33,6 +33,15 @@ impl DaemonProcess {
         Self::start_with_config(socket_path, args, &[])
     }
 
+    pub fn start_with_state(socket_path: &Path, state_dir: &Path, args: &[&str]) -> Self {
+        let state_arg = state_dir.to_string_lossy().into_owned();
+        let mut full_args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        full_args.push("--state-dir".to_owned());
+        full_args.push(state_arg);
+        let refs = full_args.iter().map(String::as_str).collect::<Vec<_>>();
+        Self::start_with_args(socket_path, &refs)
+    }
+
     pub fn start_with_config(socket_path: &Path, args: &[&str], env: &[(&str, &str)]) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_zotakad"));
         command
@@ -160,11 +169,6 @@ pub fn start_daemon_with_state(args: &[&str]) -> (TempDir, DaemonProcess, PathBu
     let dir = tempfile::tempdir().expect("tempdir");
     let socket_path = dir.path().join("zotakad.sock");
     let state_dir = dir.path().join("state");
-    let state_arg = state_dir.to_string_lossy().into_owned();
-    let mut full_args = args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
-    full_args.push("--state-dir".to_owned());
-    full_args.push(state_arg);
-    let refs = full_args.iter().map(String::as_str).collect::<Vec<_>>();
-    let daemon = DaemonProcess::start_with_args(&socket_path, &refs);
+    let daemon = DaemonProcess::start_with_state(&socket_path, &state_dir, args);
     (dir, daemon, state_dir)
 }

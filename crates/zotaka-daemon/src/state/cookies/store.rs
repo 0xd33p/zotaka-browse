@@ -1,11 +1,49 @@
 use std::net::IpAddr;
 
 use url::Url;
+use zotaka_protocol::CookieInfo;
 
-use super::parse::{ParsedCookie, default_path, parse_cookie_string};
+use super::parse::{ParsedCookie, default_path, parse_cookie_string, valid_cookie_name};
 use super::{Cookie, CookieJar, MAX_COOKIES, SameSite, is_secure_context, now_unix};
 
 impl CookieJar {
+    pub fn import_info(&mut self, info: &CookieInfo) -> bool {
+        if !valid_cookie_name(&info.name)
+            || info.value.bytes().any(|byte| byte < 0x20 || byte == 0x7f)
+            || !info.path.starts_with('/')
+        {
+            return false;
+        }
+        let same_site = match info.same_site.to_ascii_lowercase().as_str() {
+            "strict" => SameSite::Strict,
+            "lax" => SameSite::Lax,
+            "none" => SameSite::None,
+            _ => return false,
+        };
+        let Ok(url) = Url::parse(&format!("https://{}/", info.domain)) else {
+            return false;
+        };
+        if url.host_str() != Some(info.domain.to_ascii_lowercase().as_str()) {
+            return false;
+        }
+        let parsed = ParsedCookie {
+            name: info.name.clone(),
+            value: info.value.clone(),
+            path: Some(info.path.clone()),
+            domain: (!info.host_only).then(|| info.domain.to_ascii_lowercase()),
+            expires: info.expires,
+            max_age: None,
+            secure: info.secure,
+            http_only: info.http_only,
+            same_site: Some(same_site),
+        };
+        if !prefix_allowed(&parsed, &url) {
+            return false;
+        }
+        self.store_parsed(parsed, &url, false);
+        true
+    }
+
     pub fn apply_set_cookie(&mut self, header: &str, request_url: &str) {
         let Some(parsed) = parse_cookie_string(header) else {
             return;

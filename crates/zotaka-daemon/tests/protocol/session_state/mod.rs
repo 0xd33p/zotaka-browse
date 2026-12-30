@@ -11,7 +11,9 @@ use crate::support::{
 mod cookies;
 mod history;
 mod history_navigation;
+mod persistence;
 mod storage;
+mod transfer;
 
 fn paragraph<'a>(snapshot_text: &'a str, prefix: &str) -> &'a str {
     snapshot_text

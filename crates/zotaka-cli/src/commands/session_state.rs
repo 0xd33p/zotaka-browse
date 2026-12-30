@@ -1,8 +1,10 @@
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
 use serde_json::Value;
-use zotaka_protocol::verbs;
-use zotaka_protocol::{ProtocolError, Request};
+use zotaka_protocol::{ErrorCode, ProtocolError, Request, verbs};
 
 use super::{CommandOutput, resolve_session};
 use crate::client::Client;
@@ -51,6 +53,100 @@ pub(super) fn storage(
         json: result,
         human,
     })
+}
+
+pub(super) fn state_export(
+    socket_path: &Path,
+    out: Option<String>,
+    session: Option<String>,
+) -> Result<CommandOutput, ProtocolError> {
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    let response = client.send(&Request::new(
+        verbs::STATE_EXPORT,
+        Some(session_id),
+        Value::Null,
+    ))?;
+    let result: Value = response.into_result()?;
+    let human = match out {
+        Some(path) => {
+            let bytes = serde_json::to_vec_pretty(&result).map_err(|error| {
+                ProtocolError::new(
+                    ErrorCode::Internal,
+                    format!("failed to encode state document: {error}"),
+                )
+            })?;
+            write_private(Path::new(&path), &bytes).map_err(|error| {
+                ProtocolError::new(
+                    ErrorCode::Internal,
+                    format!("failed to write state file {path}: {error}"),
+                )
+            })?;
+            format!("wrote {path}")
+        }
+        None => serde_json::to_string_pretty(&result).map_err(|error| {
+            ProtocolError::new(
+                ErrorCode::Internal,
+                format!("failed to encode state document: {error}"),
+            )
+        })?,
+    };
+    Ok(CommandOutput {
+        json: result,
+        human,
+    })
+}
+
+pub(super) fn state_import(
+    socket_path: &Path,
+    path: String,
+    session: Option<String>,
+) -> Result<CommandOutput, ProtocolError> {
+    let bytes = fs::read(&path).map_err(|error| {
+        let code = if error.kind() == std::io::ErrorKind::NotFound {
+            ErrorCode::NotFound
+        } else {
+            ErrorCode::Internal
+        };
+        ProtocolError::new(code, format!("cannot read state file {path}: {error}"))
+    })?;
+    let document: Value = serde_json::from_slice(&bytes).map_err(|error| {
+        ProtocolError::new(
+            ErrorCode::MalformedJson,
+            format!("invalid state file {path}: {error}"),
+        )
+    })?;
+    let session_id = resolve_session(socket_path, session)?;
+    ensure_daemon(socket_path)?;
+    let client = Client::new(socket_path.to_path_buf());
+    let response = client.send(&Request::new(
+        verbs::STATE_IMPORT,
+        Some(session_id),
+        document,
+    ))?;
+    let result: Value = response.into_result()?;
+    let human = format!(
+        "imported {} cookies and {} localStorage origins into {}",
+        result["cookies"].as_u64().unwrap_or(0),
+        result["local_storage_origins"].as_u64().unwrap_or(0),
+        result["session"].as_str().unwrap_or(""),
+    );
+    Ok(CommandOutput {
+        json: result,
+        human,
+    })
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)?;
+    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    file.write_all(bytes)
 }
 
 fn format_cookie(cookie: &Value) -> String {

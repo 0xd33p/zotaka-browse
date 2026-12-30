@@ -14,6 +14,8 @@ pub const USAGE: &str = "usage:
   zotaka download [--json] [--session ID] [--socket PATH]
   zotaka cookies [--json] [--session ID] [--socket PATH]
   zotaka storage [--json] [--session ID] [--socket PATH]
+  zotaka state export [--out PATH] [--json] [--session ID] [--socket PATH]
+  zotaka state import (PATH | --in PATH) [--json] [--session ID] [--socket PATH]
   zotaka daemon stop [--json] [--socket PATH]";
 
 pub struct Options {
@@ -75,6 +77,14 @@ pub enum Command {
         session: Option<String>,
     },
     Storage {
+        session: Option<String>,
+    },
+    StateExport {
+        out: Option<String>,
+        session: Option<String>,
+    },
+    StateImport {
+        path: String,
         session: Option<String>,
     },
     DaemonStop,

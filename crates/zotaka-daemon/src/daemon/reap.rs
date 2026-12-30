@@ -30,9 +30,7 @@ impl Daemon {
             if !still_registered {
                 continue;
             }
-            if let Some(state_dir) = &self.config.state_dir {
-                let _ = session.state.save(state_dir, &id);
-            }
+            self.save_session_state(&mut session, &id);
             if let Some(mut worker) = session.worker.take() {
                 worker.terminate();
             }

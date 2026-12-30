@@ -43,6 +43,7 @@ impl Daemon {
             "pool": &pool,
             "metrics": &metrics,
             "sessions": session_summaries,
+            "warnings": self.warnings(),
             "quotas": {
                 "max_tabs": self.config.max_tabs,
                 "idle_timeout_ms": self.config.idle_timeout_ms(),

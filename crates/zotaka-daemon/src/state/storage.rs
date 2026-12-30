@@ -106,14 +106,45 @@ impl SessionStorage {
         Ok(())
     }
 
-    fn total_bytes(&self) -> usize {
-        [&self.local, &self.session]
-            .into_iter()
-            .flat_map(|store| store.values())
-            .flat_map(|origin_map| origin_map.iter())
-            .map(|(key, value)| key.len() + value.len())
-            .sum()
+    pub fn import_local(
+        &mut self,
+        origins: &BTreeMap<String, BTreeMap<String, String>>,
+    ) -> Result<(), String> {
+        let mut next = self.local.clone();
+        for (origin, entries) in origins {
+            let canonical = origin_of(&format!("{origin}/"))?;
+            if canonical != *origin {
+                return Err(format!("invalid origin: {origin}"));
+            }
+            if entries.is_empty() {
+                continue;
+            }
+            let target = next.entry(origin.clone()).or_default();
+            for (key, value) in entries {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+        let total = bytes_of(&next).saturating_add(bytes_of(&self.session));
+        if total > MAX_STORAGE_BYTES {
+            return Err(format!(
+                "storage quota exceeded: {total} bytes over limit {MAX_STORAGE_BYTES}"
+            ));
+        }
+        self.local = next;
+        Ok(())
     }
+
+    fn total_bytes(&self) -> usize {
+        bytes_of(&self.local).saturating_add(bytes_of(&self.session))
+    }
+}
+
+fn bytes_of(store: &BTreeMap<String, BTreeMap<String, String>>) -> usize {
+    store
+        .values()
+        .flat_map(|origin_map| origin_map.iter())
+        .map(|(key, value)| key.len() + value.len())
+        .sum()
 }
 
 pub fn origin_of(url: &str) -> Result<String, String> {
