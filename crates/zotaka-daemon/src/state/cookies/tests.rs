@@ -8,15 +8,15 @@ fn parsing_attributes_and_matching_respect_scope() {
         "http://www.example.test/app/page",
     );
     assert_eq!(
-        jar.matching_header("http://www.example.test/app/next", false, true),
+        jar.matching_header("http://www.example.test/app/next", false, true, true),
         Some("sid=alpha".to_owned())
     );
     assert!(
-        jar.matching_header("http://www.example.test/app/next", false, false)
+        jar.matching_header("http://www.example.test/app/next", false, false, true)
             .is_none()
     );
     assert!(
-        jar.matching_header("http://www.example.test/other/next", false, true)
+        jar.matching_header("http://www.example.test/other/next", false, true, true)
             .is_none()
     );
     assert_eq!(
@@ -44,15 +44,19 @@ fn expiry_and_samesite_filtering_work() {
             .all(|cookie| cookie.name != "gone")
     );
     assert_eq!(
-        jar.matching_header("http://127.0.0.1/", false, false),
+        jar.matching_header("http://127.0.0.1/", false, false, true),
         Some("none=1".to_owned())
     );
     assert_eq!(
-        jar.matching_header("http://127.0.0.1/", true, false),
+        jar.matching_header("http://127.0.0.1/", true, false, true),
         Some("lax=1; none=1".to_owned())
     );
     assert_eq!(
-        jar.matching_header("http://127.0.0.1/", false, true),
+        jar.matching_header("http://127.0.0.1/", true, false, false),
+        Some("none=1".to_owned())
+    );
+    assert_eq!(
+        jar.matching_header("http://127.0.0.1/", false, true, true),
         Some("lax=1; none=1; strict=1".to_owned())
     );
     assert_eq!(

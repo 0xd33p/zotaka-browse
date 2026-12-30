@@ -1,35 +1,6 @@
 use super::*;
 
 #[test]
-fn post_form_submit_fires_submit_then_returns_typed_unsupported_with_state() {
-    let server = FixtureServer::start();
-    let (_dir, daemon) = start_daemon();
-    let opened = open(&daemon, &server.url("/actions-post.html"));
-    let text = snapshot_of(&daemon, &opened.session);
-    let send = find_ref(&text, "button", "Send");
-    let error = error_of(act(
-        &daemon,
-        &opened.session,
-        json!([{ "op": "click", "ref": send }]),
-    ));
-    assert_eq!(error.code, ErrorCode::Unsupported);
-    assert!(error.message.contains("POST"), "{}", error.message);
-    let state = state_of(&error);
-    assert_eq!(state.url, server.url("/actions-post.html"));
-    assert_eq!(state.generation, 1);
-    assert!(
-        state
-            .delta
-            .changed
-            .iter()
-            .any(|change| change.after.contains("submit-event-fired")),
-        "{:?}",
-        state.delta
-    );
-    assert!(snapshot_of(&daemon, &opened.session).contains("paragraph \"submit-event-fired\""));
-}
-
-#[test]
 fn malformed_actions_and_arguments_return_typed_errors() {
     let server = FixtureServer::start();
     let (_dir, daemon) = start_daemon();

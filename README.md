@@ -187,7 +187,7 @@ M1 is implemented and verified ticket by ticket, with these published shortfalls
 - Installed size is 67.29 MiB against the 30 MiB budget, dominated by the 53.07 MiB static-V8 Worker; release binaries total 101.50 MiB and distribution-profile binaries 67.28 MiB ([Architecture §9](docs/ARCHITECTURE.md#9-roadmap--budgets)).
 - The one-run mini benchmark trails Chrome on static throughput (47 vs 69 pages/s) and sits above the 20 MB idle PSS p50 target (24.6–27.9 MiB); pinned-host baseline still open.
 - Wayland visual verification is blocked on the development host (no Wayland compositor); both Wayland and X11 backends build, and X11 is verified on the host, clean Ubuntu 24.04 `.deb`, tarball, and AppImage.
-- Remaining ❌/🟡 rows in [docs/FEATURES.md](docs/FEATURES.md) are not built yet: shadow DOM and `MutationObserver`, snapshot compaction CLI flags, login SSR/MPA fixture and form POST, `zotaka watch` CLI, CDP endpoint, WPT/differential/fuzzing.
+- Remaining ❌/🟡 rows in [docs/FEATURES.md](docs/FEATURES.md) are not built yet: shadow DOM and `MutationObserver`, snapshot compaction CLI flags, `zotaka watch` CLI, CDP endpoint, WPT/differential/fuzzing.
 
 ## 📚 Documentation
 

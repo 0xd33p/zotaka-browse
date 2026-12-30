@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use url::Url;
 
 use super::parse::{ParsedCookie, default_path, parse_cookie_string};
-use super::{Cookie, CookieJar, MAX_COOKIES, SameSite, now_unix};
+use super::{Cookie, CookieJar, MAX_COOKIES, SameSite, is_secure_context, now_unix};
 
 impl CookieJar {
     pub fn apply_set_cookie(&mut self, header: &str, request_url: &str) {
@@ -13,6 +13,9 @@ impl CookieJar {
         let Ok(url) = Url::parse(request_url) else {
             return;
         };
+        if !prefix_allowed(&parsed, &url) {
+            return;
+        }
         self.store_parsed(parsed, &url, false);
     }
 
@@ -23,6 +26,9 @@ impl CookieJar {
         let Ok(url) = Url::parse(document_url) else {
             return;
         };
+        if !prefix_allowed(&parsed, &url) {
+            return;
+        }
         self.store_parsed(parsed, &url, true);
     }
 
@@ -108,4 +114,17 @@ impl CookieJar {
             },
         );
     }
+}
+
+fn prefix_allowed(parsed: &ParsedCookie, url: &Url) -> bool {
+    if parsed.name.starts_with("__Secure-") {
+        return parsed.secure && is_secure_context(url);
+    }
+    if parsed.name.starts_with("__Host-") {
+        return parsed.secure
+            && is_secure_context(url)
+            && parsed.domain.is_none()
+            && parsed.path.as_deref() == Some("/");
+    }
+    true
 }

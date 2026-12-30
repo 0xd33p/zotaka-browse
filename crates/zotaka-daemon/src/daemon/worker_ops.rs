@@ -6,8 +6,8 @@ use zotaka_protocol::{ErrorCode, ProtocolError, WorkerRequest, WorkerResponse};
 use super::Daemon;
 use super::bridge::{FetchContext, apply_session_op, fetch_subresource};
 use super::deferred::DeferredFetches;
+use crate::fetch::FetchCookies;
 use crate::session::{Session, StartKind};
-use crate::state::same_site;
 use crate::worker::{BridgeCall, BridgeReply, FetchReply, WorkerCallError, WorkerHandle};
 
 impl Daemon {
@@ -107,9 +107,11 @@ impl Daemon {
                         defer,
                     } => {
                         if defer && let Some(deferred) = deferred.as_deref_mut() {
-                            let same_site_request =
-                                !page_url.is_empty() && same_site(page_url, &url);
-                            let cookie_header = state.cookie_header(&url, false, same_site_request);
+                            let cookies = FetchCookies {
+                                jar: state.cookies.clone(),
+                                top_level: false,
+                                site_source: page_url.clone(),
+                            };
                             let activity_id = activity.begin(&url);
                             deferred.spawn(
                                 request_id,
@@ -117,7 +119,7 @@ impl Daemon {
                                 url,
                                 kind,
                                 Instant::now(),
-                                cookie_header,
+                                cookies,
                                 headers,
                                 accept_language.clone(),
                             );

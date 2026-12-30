@@ -35,10 +35,6 @@ struct SavedState<'a> {
 }
 
 impl SessionState {
-    pub fn cookie_header(&mut self, url: &str, top_level: bool, same_site: bool) -> Option<String> {
-        self.cookies.matching_header(url, top_level, same_site)
-    }
-
     pub fn document_cookies(&mut self, url: &str) -> String {
         self.cookies.document_cookies(url)
     }

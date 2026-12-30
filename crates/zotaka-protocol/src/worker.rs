@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::act::ActionTarget;
+use crate::act::{ActionTarget, NavigationTarget};
 use crate::error::ErrorCode;
 use crate::page::{ConsoleMessage, PageError};
 use crate::read::ReadExtract;
@@ -9,7 +9,7 @@ use crate::screenshot::{ScreenshotAnnotation, ScreenshotBox};
 use crate::session::{SessionOp, SessionReply};
 use crate::wait::WaitCheck;
 
-pub const WORKER_PROTOCOL_VERSION: u32 = 9;
+pub const WORKER_PROTOCOL_VERSION: u32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkerRequest {
@@ -81,7 +81,7 @@ pub enum WorkerResponse {
         console: Vec<ConsoleMessage>,
     },
     Acted {
-        navigation: Option<String>,
+        navigation: Option<NavigationTarget>,
         reload: bool,
         page_errors: Vec<PageError>,
         target: Option<ActionTarget>,

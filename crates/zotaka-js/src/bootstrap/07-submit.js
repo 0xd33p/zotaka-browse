@@ -127,13 +127,6 @@
     form.dispatchEvent(event);
     if (event.defaultPrevented) return { ok: true, navigation: null };
     const method = String(form.getAttribute("method") || "get").trim().toLowerCase();
-    if (method === "post") {
-      return {
-        ok: false,
-        code: "unsupported",
-        message: "form POST submission is not supported (GET only)",
-      };
-    }
     const action = form.getAttribute("action");
     const base = action === null || action.trim() === "" ? native.location_info().href : action;
     const resolved = resolveAbsolute(base);
@@ -145,6 +138,15 @@
       };
     }
     const encoded = formEncode(serializeForm(form, submitter));
+    if (method === "post") {
+      return {
+        ok: true,
+        navigation: resolved,
+        method: "POST",
+        body: encoded,
+        contentType: "application/x-www-form-urlencoded",
+      };
+    }
     const hashIndex = resolved.indexOf("#");
     const withoutHash = hashIndex >= 0 ? resolved.slice(0, hashIndex) : resolved;
     const queryIndex = withoutHash.indexOf("?");

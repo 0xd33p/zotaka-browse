@@ -6,9 +6,9 @@ pub(crate) mod observe;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use serde_json::json;
 use zotaka_protocol::{
-    ActParams, ActResult, ActionRequest, ErrorCode, ProtocolError, Request, Response,
+    ActParams, ActResult, ActionRequest, ErrorCode, NavigationTarget, ProtocolError, Request,
+    Response,
 };
 
 use crate::daemon::{Daemon, lock_session, parse_params};
@@ -113,28 +113,21 @@ impl Daemon {
                 Ok(outcome) => {
                     executed = true;
                     let target = outcome.target;
-                    let navigation = if let Some(target_url) = outcome.navigation {
-                        Some(target_url)
+                    let navigation = if let Some(navigation) = outcome.navigation {
+                        Some(navigation)
                     } else if outcome.reload && !session.url.is_empty() {
-                        Some(session.url.clone())
+                        Some(NavigationTarget::get(session.url.clone()))
                     } else {
                         None
                     };
                     let step = match navigation {
-                        Some(target_url) => {
-                            let navigate_action = ActionRequest {
-                                op: "navigate".to_owned(),
-                                reference: None,
-                                args: json!({ "url": target_url }),
-                            };
-                            navigate::apply_navigate(
-                                self,
-                                session_id,
-                                &mut session,
-                                navigate_action,
-                                &mut errors,
-                            )
-                        }
+                        Some(target) => navigate::apply_navigation(
+                            self,
+                            session_id,
+                            &mut session,
+                            target,
+                            &mut errors,
+                        ),
                         None => Ok(()),
                     };
                     match step {
