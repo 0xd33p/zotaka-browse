@@ -4,6 +4,7 @@ mod support;
 mod act;
 mod timeout;
 mod verbs;
+mod wait;
 
 use serde_json::Value;
 

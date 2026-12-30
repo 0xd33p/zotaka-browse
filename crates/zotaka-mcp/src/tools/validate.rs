@@ -13,9 +13,11 @@ pub fn argument_object(arguments: &Value) -> Result<Map<String, Value>, Failure>
 }
 
 pub fn reject_unknown(args: &Map<String, Value>, tool: ToolName) -> Result<(), Failure> {
-    let allowed = allowed_keys(tool);
+    let schema = tool.input_schema();
+    let allowed = schema["properties"].as_object();
     for key in args.keys() {
-        if !allowed.contains(&key.as_str()) {
+        let known = allowed.is_some_and(|properties| properties.contains_key(key));
+        if !known {
             return Err(invalid(format!("unknown argument: {key}")));
         }
     }
@@ -63,21 +65,4 @@ pub fn invalid(detail: impl AsRef<str>) -> Failure {
         INVALID_PARAMS,
         format!("Invalid arguments: {}", detail.as_ref()),
     )
-}
-
-fn allowed_keys(tool: ToolName) -> &'static [&'static str] {
-    match tool {
-        ToolName::Snapshot => &["interactive", "visible", "compact", "depth", "scope"],
-        ToolName::Act => &["ops"],
-        ToolName::Wait => &[
-            "selector",
-            "text",
-            "textGone",
-            "state",
-            "networkQuiet",
-            "timeoutMs",
-        ],
-        ToolName::Read => &["extract"],
-        ToolName::Screenshot => &["annotate"],
-    }
 }

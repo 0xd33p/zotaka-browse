@@ -107,6 +107,31 @@ fn snapshot_read_wait_and_screenshot_match_cli_for_same_session() {
         "{content:?}"
     );
 
+    let plain_out = dir.path().join("plain.png");
+    let plain_arg = plain_out.to_string_lossy().into_owned();
+    let mut cli_plain = cli_json(&[
+        "screenshot",
+        "--out",
+        &plain_arg,
+        "--json",
+        "--socket",
+        &socket,
+    ]);
+    cli_plain
+        .as_object_mut()
+        .expect("screenshot object")
+        .remove("path");
+    let mcp_plain = client.tool_result("browser_screenshot", json!({}));
+    assert_eq!(mcp_plain["isError"], false, "{mcp_plain}");
+    assert_eq!(mcp_plain["structuredContent"], cli_plain);
+    assert!(
+        mcp_plain["structuredContent"]["annotations"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+    );
+    assert!(mcp_plain["structuredContent"].get("highlightBox").is_none());
+    assert_eq!(mcp_plain["content"][0]["type"], "image");
+
     let status = client.wait_exit();
     assert!(status.success());
 }

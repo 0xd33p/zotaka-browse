@@ -151,3 +151,24 @@ fn http_concurrent_requests_route_and_sigint_stops_cleanly() {
         mcp.stderr_lines()
     );
 }
+
+#[test]
+fn http_sigterm_stops_cleanly() {
+    let guard = DaemonGuard::empty();
+    let socket = guard.socket_arg();
+    let mut mcp = HttpServer::spawn(&socket, &[]);
+    mcp.signal(libc::SIGTERM);
+    let status = mcp
+        .wait_for_exit(Duration::from_secs(3))
+        .expect("zotaka-mcp should stop on SIGTERM");
+    assert!(status.success(), "{status}");
+    assert_eq!(status.code(), Some(0));
+    assert!(mcp.stdout_lines().is_empty(), "{:?}", mcp.stdout_lines());
+    assert!(
+        mcp.stderr_lines()
+            .iter()
+            .any(|line| line.contains("listening on http://")),
+        "{:?}",
+        mcp.stderr_lines()
+    );
+}

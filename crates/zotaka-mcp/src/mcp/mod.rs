@@ -136,6 +136,19 @@ impl Server {
         headers: &HttpHeaders,
     ) -> HttpOutcome {
         if method == "initialize" {
+            if let Some(version) = headers.protocol_version.as_deref()
+                && !LEGACY_VERSIONS.contains(&version)
+            {
+                return HttpOutcome::json(
+                    400,
+                    jsonrpc::error_response(
+                        id,
+                        jsonrpc::INVALID_PARAMS,
+                        &format!("Unsupported protocol version: {version}"),
+                        Some(serde_json::json!({ "supported": LEGACY_VERSIONS })),
+                    ),
+                );
+            }
             return match legacy::initialize(&params) {
                 Ok((result, negotiated)) => {
                     let state = ConnState {

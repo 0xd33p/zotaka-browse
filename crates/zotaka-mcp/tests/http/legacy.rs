@@ -22,6 +22,13 @@ fn http_legacy_handshake_lists_tools_and_routes_sessions_by_header() {
     assert!(mcp.url().starts_with("http://127.0.0.1:"));
     assert!(mcp.url().ends_with("/mcp"));
 
+    let bad_initialize = mcp.post_json(
+        &[("MCP-Protocol-Version", "1999-01-01")],
+        &crate::initialize_body(),
+    );
+    assert_eq!(bad_initialize.status, 400);
+    assert_eq!(bad_initialize.json()["error"]["code"], -32602);
+
     let (mcp_session, init_body) = legacy_initialize(&mcp);
     assert_eq!(init_body["result"]["protocolVersion"], "2025-11-25");
     assert_eq!(init_body["result"]["serverInfo"]["name"], "zotaka-browse");
