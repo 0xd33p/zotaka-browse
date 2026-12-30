@@ -76,8 +76,7 @@
     for (const option of options) {
       stateOf(option).selected = chosen.includes(option);
     }
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
+    trustedInputChange(element);
     return actionOk();
   }
 
@@ -100,8 +99,7 @@
     const before = checkedOf(element);
     setChecked(element, desired);
     if (checkedOf(element) !== before) {
-      element.dispatchEvent(new Event("input", { bubbles: true }));
-      element.dispatchEvent(new Event("change", { bubbles: true }));
+      trustedInputChange(element);
     }
     return actionOk();
   }

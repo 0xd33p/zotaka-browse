@@ -34,6 +34,7 @@ mod blocked;
 mod delta;
 mod errors;
 mod events;
+mod fidelity;
 mod form;
 mod refs;
 mod settle;

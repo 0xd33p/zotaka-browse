@@ -7,6 +7,10 @@ const SAMESITE_SAME_HTML: &str = include_str!("../../fixtures/samesite-same.html
 const SAMESITE_CROSS_HTML: &str = include_str!("../../fixtures/samesite-cross.html");
 const HISTORY_HTML: &str = include_str!("../../fixtures/history.html");
 const HISTORY_ERRORS_HTML: &str = include_str!("../../fixtures/history-errors.html");
+const HISTORY_DOC_A_HTML: &str = include_str!("../../fixtures/history-doc-a.html");
+const HISTORY_DOC_B_HTML: &str = include_str!("../../fixtures/history-doc-b.html");
+const HISTORY_RESET_A_HTML: &str = include_str!("../../fixtures/history-reset-a.html");
+const HISTORY_RESET_B_HTML: &str = include_str!("../../fixtures/history-reset-b.html");
 const COOKIE_EDGE_HTML: &str = include_str!("../../fixtures/cookie-edge.html");
 const STORAGE_HTML: &str = include_str!("../../fixtures/storage.html");
 const STORAGE_PROBE_HTML: &str = include_str!("../../fixtures/storage-probe.html");
@@ -62,6 +66,20 @@ pub fn respond(
         }
         "/history.html" => html(HISTORY_HTML),
         "/history-errors.html" => html(HISTORY_ERRORS_HTML),
+        "/history-doc-a.html" => RouteResponse::Response(FixtureResponse {
+            status: "200 OK",
+            content_type: "text/html; charset=utf-8",
+            body: HISTORY_DOC_A_HTML.as_bytes().to_vec(),
+            extra_headers: "Set-Cookie: hist=from-a; Path=/\r\n".to_owned(),
+        }),
+        "/history-doc-b.html" => RouteResponse::Response(FixtureResponse {
+            status: "200 OK",
+            content_type: "text/html; charset=utf-8",
+            body: HISTORY_DOC_B_HTML.as_bytes().to_vec(),
+            extra_headers: "Set-Cookie: histb=from-b; Path=/\r\n".to_owned(),
+        }),
+        "/history-reset-a.html" => html(HISTORY_RESET_A_HTML),
+        "/history-reset-b.html" => html(HISTORY_RESET_B_HTML),
         "/cookie-edge.html" => RouteResponse::Response(FixtureResponse {
             status: "200 OK",
             content_type: "text/html; charset=utf-8",

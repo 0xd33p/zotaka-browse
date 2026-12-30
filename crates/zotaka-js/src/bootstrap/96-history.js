@@ -1,5 +1,5 @@
   function popStateEvent(state) {
-    return new PopStateEvent("popstate", { state });
+    return trustedEvent(PopStateEvent, "popstate", { state });
   }
 
   globalThis.onpopstate = null;

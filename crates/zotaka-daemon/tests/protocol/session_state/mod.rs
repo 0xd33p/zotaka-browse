@@ -10,6 +10,7 @@ use crate::support::{
 
 mod cookies;
 mod history;
+mod history_navigation;
 mod storage;
 
 fn paragraph<'a>(snapshot_text: &'a str, prefix: &str) -> &'a str {

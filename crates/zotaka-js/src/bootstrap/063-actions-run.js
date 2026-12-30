@@ -40,7 +40,7 @@
       windowScrollX = Math.max(0, Number(x) || 0);
       windowScrollY = Math.max(0, Number(y) || 0);
     }
-    globalThis.dispatchEvent(new Event("scroll", { bubbles: false, cancelable: false }));
+    globalThis.dispatchEvent(trustedEvent(Event, "scroll", { bubbles: false, cancelable: false }));
   };
 
   globalThis.scrollBy = function scrollBy(x, y) {
@@ -51,7 +51,7 @@
       windowScrollX = Math.max(0, windowScrollX + (Number(x) || 0));
       windowScrollY = Math.max(0, windowScrollY + (Number(y) || 0));
     }
-    globalThis.dispatchEvent(new Event("scroll", { bubbles: false, cancelable: false }));
+    globalThis.dispatchEvent(trustedEvent(Event, "scroll", { bubbles: false, cancelable: false }));
   };
 
   defineRuntime("__zotakaRunAction", function __zotakaRunAction(op, handle, argsJson) {

@@ -170,7 +170,11 @@
   }
 
   function submitForm(form, submitter) {
-    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter });
+    const event = trustedEvent(SubmitEvent, "submit", {
+      bubbles: true,
+      cancelable: true,
+      submitter,
+    });
     form.dispatchEvent(event);
     if (event.defaultPrevented) return { ok: true, navigation: null };
     const method = String(form.getAttribute("method") || "get").trim().toLowerCase();
@@ -213,7 +217,7 @@
   }
 
   function resetForm(form) {
-    const event = new Event("reset", { bubbles: true, cancelable: true });
+    const event = trustedEvent(Event, "reset", { bubbles: true, cancelable: true });
     form.dispatchEvent(event);
     if (event.defaultPrevented) return;
     for (const control of formControls(form)) {

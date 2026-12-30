@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>History Doc B</title>
+  </head>
+  <body>
+    <h1>History Doc B</h1>
+    <button id="on-b" type="button">On B</button>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        line("page=B");
+        line("url=" + location.pathname + location.search);
+        line("cookie=" + document.cookie);
+        line("session=" + sessionStorage.getItem("trail"));
+        line("local=" + localStorage.getItem("trail"));
+        line("state=" + JSON.stringify(history.state));
+        line("length=" + history.length);
+        sessionStorage.setItem("trail", "b");
+        document.title = "History Doc B";
+      })();
+    </script>
+  </body>
+</html>
