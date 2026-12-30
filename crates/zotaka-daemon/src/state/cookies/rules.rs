@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use url::Url;
 use zotaka_protocol::CookieInfo;
 
-use super::{Cookie, CookieJar, SameSite};
+use super::{Cookie, CookieJar, SameSite, is_secure_context};
 
 impl CookieJar {
     pub fn matching_header(
@@ -11,6 +11,7 @@ impl CookieJar {
         url: &str,
         top_level: bool,
         same_site: bool,
+        method_safe: bool,
     ) -> Option<String> {
         self.purge_expired();
         let parsed = Url::parse(url).ok()?;
@@ -20,7 +21,7 @@ impl CookieJar {
         } else {
             parsed.path()
         };
-        let secure = parsed.scheme() == "https";
+        let secure = is_secure_context(&parsed);
         let mut matching = self
             .entries
             .values()
@@ -30,7 +31,7 @@ impl CookieJar {
                     && (!cookie.secure || secure)
                     && match cookie.same_site {
                         SameSite::Strict => same_site,
-                        SameSite::Lax => same_site || top_level,
+                        SameSite::Lax => same_site || (top_level && method_safe),
                         SameSite::None => true,
                     }
             })
@@ -52,7 +53,7 @@ impl CookieJar {
         } else {
             parsed.path()
         };
-        let secure = parsed.scheme() == "https";
+        let secure = is_secure_context(&parsed);
         let mut matching = self
             .entries
             .values()

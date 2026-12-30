@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 mod parse;
 mod rules;
@@ -62,6 +63,16 @@ pub(super) fn now_unix() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())
         .unwrap_or(0)
+}
+
+pub(super) fn is_secure_context(url: &Url) -> bool {
+    if url.scheme().eq_ignore_ascii_case("https") {
+        return true;
+    }
+    url.host_str().is_some_and(|host| {
+        let host = host.to_ascii_lowercase();
+        host == "localhost" || host.ends_with(".localhost")
+    })
 }
 
 #[cfg(test)]

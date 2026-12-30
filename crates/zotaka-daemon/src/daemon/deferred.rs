@@ -4,7 +4,7 @@ use std::time::Instant;
 use zotaka_protocol::{FetchDelivery, ProtocolError};
 
 use crate::daemon::bridge::{FetchContext, finish_subresource_fetch};
-use crate::fetch::{self, FetchedResource};
+use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions, FetchedResource};
 use crate::session::Session;
 
 pub struct DeferredFetch {
@@ -30,7 +30,7 @@ impl DeferredFetches {
         url: String,
         kind: String,
         started: Instant,
-        cookie_header: Option<String>,
+        cookies: FetchCookies,
         headers: Vec<(String, String)>,
         accept_language: String,
     ) {
@@ -39,9 +39,15 @@ impl DeferredFetches {
         std::thread::spawn(move || {
             let result = fetch::fetch_resource(
                 &target,
-                cookie_header.as_deref(),
-                &headers,
-                &accept_language,
+                cookies,
+                FetchOptions {
+                    method: FetchMethod::Get,
+                    body: None,
+                    content_type: None,
+                    headers: &headers,
+                    accept_language: &accept_language,
+                    max_body_bytes: None,
+                },
             );
             let _ = sender.send(result);
         });

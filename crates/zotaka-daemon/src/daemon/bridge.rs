@@ -3,9 +3,11 @@ use std::time::Instant;
 use zotaka_protocol::{ProtocolError, SessionEvent, SessionOp, SessionReply};
 
 use crate::diagnostics::{Diagnostics, NetworkCall, record_download_entry, record_network_call};
-use crate::fetch::{self, FetchedResource, attachment_filename};
+use crate::fetch::{
+    self, FetchCookies, FetchMethod, FetchOptions, FetchedResource, attachment_filename,
+};
 use crate::session::NetworkActivity;
-use crate::state::{SessionState, same_site};
+use crate::state::SessionState;
 use crate::worker::FetchedSubresource;
 
 pub(super) struct FetchContext<'a> {
@@ -26,17 +28,25 @@ pub(super) fn fetch_subresource(
     kind: &str,
     accept_language: &str,
 ) -> Result<FetchedSubresource, String> {
-    let same_site = !ctx.page_url.is_empty() && same_site(ctx.page_url, url);
-    let cookie_header = ctx.state.cookie_header(url, false, same_site);
+    let cookies = FetchCookies {
+        jar: ctx.state.cookies.clone(),
+        top_level: false,
+        site_source: ctx.page_url.to_owned(),
+    };
     let request_id = ctx.activity.begin(url);
     let started = Instant::now();
     let max_body = (kind == "image").then_some(fetch::MAX_IMAGE_BYTES);
-    let fetched = fetch::fetch_resource_limited(
+    let fetched = fetch::fetch_resource(
         url,
-        cookie_header.as_deref(),
-        headers,
-        accept_language,
-        max_body,
+        cookies,
+        FetchOptions {
+            method: FetchMethod::Get,
+            body: None,
+            content_type: None,
+            headers,
+            accept_language,
+            max_body_bytes: max_body,
+        },
     );
     ctx.activity.finish(request_id);
     finish_subresource_fetch(ctx, url, kind, started, fetched)
@@ -105,8 +115,10 @@ pub(super) fn finish_subresource_fetch(
                 ));
             }
             *ctx.disk_bytes = ctx.disk_bytes.saturating_add(body_len);
-            for header in &fetched.set_cookies {
-                ctx.state.cookies.apply_set_cookie(header, &fetched.url);
+            for cookie in &fetched.set_cookies {
+                ctx.state
+                    .cookies
+                    .apply_set_cookie(&cookie.header, &cookie.url);
             }
             Ok(FetchedSubresource {
                 url: fetched.url,

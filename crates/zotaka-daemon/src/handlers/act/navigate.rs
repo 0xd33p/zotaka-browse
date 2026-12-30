@@ -3,17 +3,16 @@ use std::time::Instant;
 use serde_json::Value;
 use url::Url;
 use zotaka_protocol::{
-    ActionRequest, ErrorCode, HumanHelp, HumanReason, ProtocolError, SessionEvent, WorkerRequest,
-    WorkerResponse, header_value,
+    ActionRequest, ErrorCode, HumanHelp, HumanReason, NavigationTarget, ProtocolError,
+    SessionEvent, WorkerRequest, WorkerResponse, header_value,
 };
 
 use crate::challenge;
 use crate::daemon::Daemon;
 use crate::diagnostics::NetworkCall;
-use crate::fetch;
+use crate::fetch::{self, FetchCookies, FetchMethod, FetchOptions};
 use crate::handlers::PageErrors;
 use crate::session::Session;
-use crate::state::same_site;
 
 pub(super) fn apply_navigate(
     daemon: &Daemon,
@@ -32,10 +31,32 @@ pub(super) fn apply_navigate(
             ProtocolError::new(ErrorCode::MalformedRequest, "navigate requires args.url")
         })?
         .to_owned();
-    let mut next_url = url;
+    apply_navigation(
+        daemon,
+        session_id,
+        session,
+        NavigationTarget::get(url),
+        errors,
+    )
+}
+
+pub(super) fn apply_navigation(
+    daemon: &Daemon,
+    session_id: &str,
+    session: &mut Session,
+    target: NavigationTarget,
+    errors: &mut PageErrors,
+) -> Result<(), ProtocolError> {
+    let mut next_target = target;
     let mut reload_budget = 1u32;
     loop {
-        let (fetch_url, reload) = session.state.history.resolve_navigation(&next_url);
+        let requested_url = next_target.url.clone();
+        let is_post = next_target.is_post();
+        let (fetch_url, reload) = if is_post {
+            (requested_url, false)
+        } else {
+            session.state.history.resolve_navigation(&requested_url)
+        };
         let previous_page_url = if session.url.is_empty() {
             session
                 .state
@@ -46,25 +67,37 @@ pub(super) fn apply_navigate(
         } else {
             session.url.clone()
         };
-        let same_site_request =
-            !previous_page_url.is_empty() && same_site(&previous_page_url, &fetch_url);
-        let cookie_header = session
-            .state
-            .cookie_header(&fetch_url, true, same_site_request);
+        let method = if is_post {
+            FetchMethod::Post
+        } else {
+            FetchMethod::Get
+        };
+        let body = next_target.body.as_deref().map(str::as_bytes);
+        let cookies = FetchCookies {
+            jar: session.state.cookies.clone(),
+            top_level: true,
+            site_source: previous_page_url,
+        };
         let request_id = session.activity.begin(&fetch_url);
         let started = Instant::now();
         let fetched = fetch::fetch_resource(
             &fetch_url,
-            cookie_header.as_deref(),
-            &[],
-            &daemon.config.accept_language,
+            cookies,
+            FetchOptions {
+                method,
+                body,
+                content_type: next_target.content_type.as_deref(),
+                headers: &[],
+                accept_language: &daemon.config.accept_language,
+                max_body_bytes: None,
+            },
         );
         session.activity.finish(request_id);
         let fetched = match fetched {
             Ok(fetched) => fetched,
             Err(error) => {
                 session.record_network(NetworkCall {
-                    method: "GET",
+                    method: method.as_str(),
                     kind: "document",
                     url: &fetch_url,
                     started,
@@ -75,12 +108,18 @@ pub(super) fn apply_navigate(
                 return Err(error);
             }
         };
+        for cookie in &fetched.set_cookies {
+            session
+                .state
+                .cookies
+                .apply_set_cookie(&cookie.header, &cookie.url);
+        }
         let final_url = preserve_fragment(&fetch_url, &fetched.url);
         let body_len = fetched.body.len() as u64;
         let detected = challenge::detect(fetched.status, &fetched.headers, &fetched.body);
         let http_failure = !(200..300).contains(&fetched.status) && detected.is_none();
         session.record_network(NetworkCall {
-            method: "GET",
+            method: method.as_str(),
             kind: "document",
             url: &final_url,
             started,
@@ -99,9 +138,6 @@ pub(super) fn apply_navigate(
         if detected.is_none()
             && let Some(filename) = fetch::attachment_filename(&fetched.headers, &final_url)
         {
-            for header in &fetched.set_cookies {
-                session.state.cookies.apply_set_cookie(header, &final_url);
-            }
             session.record_download(&final_url, filename, fetched.status, body_len, started);
             return Ok(());
         }
@@ -117,9 +153,6 @@ pub(super) fn apply_navigate(
                     daemon.config.disk_max_bytes
                 ),
             ));
-        }
-        for header in &fetched.set_cookies {
-            session.state.cookies.apply_set_cookie(header, &final_url);
         }
         if reload {
             session.state.history.reload_commit(&final_url);
@@ -177,7 +210,7 @@ pub(super) fn apply_navigate(
                 session.human_help = None;
                 if reload_requested && reload_budget > 0 {
                     reload_budget -= 1;
-                    next_url = url;
+                    next_target = NavigationTarget::get(url);
                     continue;
                 }
                 return Ok(());

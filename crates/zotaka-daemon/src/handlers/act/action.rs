@@ -1,5 +1,6 @@
 use zotaka_protocol::{
-    ActionRequest, ActionTarget, ErrorCode, ProtocolError, WorkerRequest, WorkerResponse,
+    ActionRequest, ActionTarget, ErrorCode, NavigationTarget, ProtocolError, WorkerRequest,
+    WorkerResponse,
 };
 
 use crate::daemon::Daemon;
@@ -7,7 +8,7 @@ use crate::handlers::PageErrors;
 use crate::session::Session;
 
 pub(super) struct ActionOutcome {
-    pub navigation: Option<String>,
+    pub navigation: Option<NavigationTarget>,
     pub reload: bool,
     pub target: Option<ActionTarget>,
 }

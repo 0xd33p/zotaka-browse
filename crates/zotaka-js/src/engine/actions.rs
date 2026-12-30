@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 use zotaka_core::dom::NodeId;
-use zotaka_protocol::{ErrorCode, ProtocolError, SessionOp, SessionReply};
+use zotaka_protocol::{ErrorCode, NavigationTarget, ProtocolError, SessionOp, SessionReply};
 
 use super::{ActOutcome, PageRuntime, internal_error};
 use crate::host::{FetchBridge, FetchOutcome, SIGNAL_NONE, SessionBridge};
@@ -175,7 +175,7 @@ impl PageRuntime {
 }
 
 struct ActionResult {
-    navigation: Option<String>,
+    navigation: Option<NavigationTarget>,
 }
 
 fn parse_action_result(json: &str) -> Result<ActionResult, ProtocolError> {
@@ -199,9 +199,23 @@ fn parse_action_result(json: &str) -> Result<ActionResult, ProtocolError> {
             .to_owned();
         return Err(ProtocolError::new(code, message));
     }
-    let navigation = value
-        .get("navigation")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
+    let navigation = value.get("navigation").and_then(Value::as_str).map(|url| {
+        let method = value.get("method").and_then(Value::as_str).unwrap_or("GET");
+        if method.eq_ignore_ascii_case("POST") {
+            let body = value
+                .get("body")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let content_type = value
+                .get("contentType")
+                .and_then(Value::as_str)
+                .unwrap_or("application/x-www-form-urlencoded")
+                .to_owned();
+            NavigationTarget::post(url, body, content_type)
+        } else {
+            NavigationTarget::get(url)
+        }
+    });
     Ok(ActionResult { navigation })
 }

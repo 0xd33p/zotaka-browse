@@ -109,7 +109,11 @@ fn worker_messages_round_trip_through_frames() {
             console: Vec::new(),
         },
         WorkerResponse::Acted {
-            navigation: Some("http://example.test/next".to_owned()),
+            navigation: Some(zotaka_protocol::NavigationTarget::post(
+                "http://example.test/next",
+                "field=value",
+                "application/x-www-form-urlencoded",
+            )),
             reload: false,
             page_errors: Vec::new(),
             target: Some(zotaka_protocol::ActionTarget {

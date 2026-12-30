@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>SameSite Post</title>
+  </head>
+  <body>
+    <form id="post-form" action="http://localhost:0/echo-post-cookie" method="post">
+      <input type="hidden" name="marker" value="post">
+      <button type="submit">Post cross-site</button>
+    </form>
+    <script>
+      (function () {
+        document
+          .getElementById("post-form")
+          .setAttribute("action", "http://localhost:" + location.port + "/echo-post-cookie");
+      })();
+    </script>
+  </body>
+</html>

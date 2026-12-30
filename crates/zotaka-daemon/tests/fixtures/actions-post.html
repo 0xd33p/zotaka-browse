@@ -12,8 +12,10 @@
         <label for="note">Note</label>
         <input id="note" name="note" type="text">
       </p>
+      <input type="hidden" name="token" value="secret">
+      <input type="hidden" name="ignored" value="x" disabled>
       <p>
-        <button id="send" type="submit">Send</button>
+        <button id="send" name="send" value="send-1" type="submit">Send</button>
       </p>
     </form>
     <script>

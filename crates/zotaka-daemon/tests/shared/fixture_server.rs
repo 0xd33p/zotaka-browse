@@ -1,10 +1,10 @@
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
-#[path = "routes.rs"]
+#[path = "routes/mod.rs"]
 mod routes;
 
 use routes::{RouteResponse, respond};
@@ -83,12 +83,23 @@ fn serve(mut stream: TcpStream) -> std::io::Result<()> {
         .find(|(name, _)| name == "cookie")
         .map(|(_, value)| value.clone())
         .unwrap_or_default();
-    let raw_path = request_line.split_whitespace().nth(1).unwrap_or("/");
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("GET").to_ascii_uppercase();
+    let raw_path = parts.next().unwrap_or("/");
     let (path, query) = match raw_path.split_once('?') {
         Some((path, query)) => (path, query),
         None => (raw_path, ""),
     };
-    let response = match respond(path, query, &cookie, &headers) {
+    let content_length = headers
+        .iter()
+        .find(|(name, _)| name == "content-length")
+        .and_then(|(_, value)| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut body = vec![0u8; content_length];
+    if content_length > 0 {
+        reader.read_exact(&mut body)?;
+    }
+    let response = match respond(&method, path, query, &cookie, &headers, &body) {
         RouteResponse::Close => return Ok(()),
         RouteResponse::Response(response) => response,
     };

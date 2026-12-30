@@ -108,3 +108,42 @@ fn form_batch_fills_checks_selects_and_submits_returning_delta_and_state() {
     assert!(after.snapshot.contains("- paragraph \"first=Ada\""));
     assert!(after.snapshot.contains("- paragraph \"newsletter=on\""));
 }
+
+#[test]
+fn post_form_submits_urlencoded_body_with_hidden_and_submitter_fields() {
+    let server = FixtureServer::start();
+    let (_dir, daemon) = start_daemon();
+    let opened = open(&daemon, &server.url("/actions-post.html"));
+    let text = snapshot_of(&daemon, &opened.session);
+    let note = find_ref(&text, "textbox", "Note");
+    let send = find_ref(&text, "button", "Send");
+    let result = act_ok(
+        &daemon,
+        &opened.session,
+        json!([
+            { "op": "type", "ref": note, "args": { "text": "Hello world" } },
+            { "op": "click", "ref": send }
+        ]),
+    );
+    assert_eq!(result.title, "Actions Result");
+    assert_eq!(result.url, server.url("/actions-result"));
+    assert_eq!(result.generation, 2);
+    assert!(result.page_errors.is_empty(), "{:?}", result.page_errors);
+    let after = snapshot(&daemon, &opened.session);
+    for expected in [
+        "- paragraph \"note=Hello world\"",
+        "- paragraph \"token=secret\"",
+        "- paragraph \"send=send-1\"",
+    ] {
+        assert!(
+            after.snapshot.contains(expected),
+            "missing {expected} in snapshot:\n{}",
+            after.snapshot
+        );
+    }
+    assert!(
+        !after.snapshot.contains("ignored="),
+        "disabled control was submitted:\n{}",
+        after.snapshot
+    );
+}
