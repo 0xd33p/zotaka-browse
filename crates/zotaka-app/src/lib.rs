@@ -1,5 +1,6 @@
 pub mod args;
 pub mod client;
+pub mod daemon;
 pub mod frame;
 pub mod model;
 pub mod ui;

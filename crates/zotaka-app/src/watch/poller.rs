@@ -1,14 +1,17 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use zotaka_protocol::{ErrorCode, ObserveResult, ProtocolError};
 
 use super::{SESSION_POLL, SharedState, TICK, WATCH_POLL, lock};
 use crate::client::Client;
+use crate::daemon::ensure_daemon;
 use crate::frame::{FrameSlot, decode_screenshot};
-use crate::model::{Timeline, WatchStatus, WatchView};
+use crate::model::{DaemonStatus, Timeline, WatchStatus, WatchView};
+
+const AUTOSTART_COOLDOWN: Duration = Duration::from_secs(5);
 
 struct Poller {
     client: Client,
@@ -21,6 +24,7 @@ struct Poller {
     need_screenshot: bool,
     timeline: Timeline,
     view: WatchView,
+    last_autostart: Option<Instant>,
 }
 
 impl Poller {
@@ -55,15 +59,36 @@ impl Poller {
         *lock(&self.shared.watch) = self.view.clone();
     }
 
-    fn poll_sessions(&self) {
+    fn publish_status(&self, status: DaemonStatus) {
+        *lock(&self.shared.sessions) = status.sessions;
+        *lock(&self.shared.daemon_error) = None;
+    }
+
+    fn publish_error(&self, error: &ProtocolError) {
+        *lock(&self.shared.daemon_error) = Some(format!("{}: {}", error.code, error.message));
+    }
+
+    fn autostart_due(&self) -> bool {
+        self.last_autostart
+            .is_none_or(|attempt| attempt.elapsed() >= AUTOSTART_COOLDOWN)
+    }
+
+    fn poll_sessions(&mut self) {
         match self.client.daemon_status() {
-            Ok(status) => {
-                *lock(&self.shared.sessions) = status.sessions;
-                *lock(&self.shared.daemon_error) = None;
-            }
+            Ok(status) => self.publish_status(status),
             Err(error) => {
-                *lock(&self.shared.daemon_error) =
-                    Some(format!("{}: {}", error.code, error.message));
+                if self.autostart_due() {
+                    self.last_autostart = Some(Instant::now());
+                    if let Err(start_error) = ensure_daemon(self.client.socket_path()) {
+                        self.publish_error(&start_error);
+                        return;
+                    }
+                    if let Ok(status) = self.client.daemon_status() {
+                        self.publish_status(status);
+                        return;
+                    }
+                }
+                self.publish_error(&error);
             }
         }
     }
@@ -167,6 +192,7 @@ pub(super) fn run_loop(
         need_screenshot: false,
         timeline: Timeline::default(),
         view: WatchView::default(),
+        last_autostart: None,
     };
     let mut next_sessions = Instant::now();
     let mut next_watch = Instant::now();
