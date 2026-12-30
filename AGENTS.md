@@ -24,6 +24,7 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 
 ## Documentation
 
+- [README.md](README.md) — project front door: feature highlights, quick start, configuration, and checks.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture, protocol contract, performance budgets, roadmap, and domain language.
 - [docs/FEATURES.md](docs/FEATURES.md) — feature-by-feature acceptance checklist and current status.
 - [docs/research/](docs/research) — dated research reports (engine landscape, competitors, architecture/reliability, performance budgets, Linux GUI shell).
@@ -37,6 +38,7 @@ Build Zotaka Browse on a Linux-only Rust foundation: the fastest, lightest, most
 
 | Document | Owns |
 | --- | --- |
+| `README.md` | Project front door: value, feature highlights, quick start, configuration, checks, doc links |
 | `docs/ARCHITECTURE.md` | System architecture, protocol contract, operations, security, performance budgets, domain language, durable decisions |
 | `docs/FEATURES.md` | Feature-by-feature acceptance checklist and current status |
 | `docs/research/*.md` | Dated research reports with sources |
