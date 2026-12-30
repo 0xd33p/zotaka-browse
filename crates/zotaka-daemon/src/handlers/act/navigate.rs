@@ -108,12 +108,7 @@ pub(super) fn apply_navigation(
                 return Err(error);
             }
         };
-        for cookie in &fetched.set_cookies {
-            session
-                .state
-                .cookies
-                .apply_set_cookie(&cookie.header, &cookie.url);
-        }
+        fetched.apply_cookies(&mut session.state.cookies);
         let final_url = preserve_fragment(&fetch_url, &fetched.url);
         let body_len = fetched.body.len() as u64;
         let detected = challenge::detect(fetched.status, &fetched.headers, &fetched.body);

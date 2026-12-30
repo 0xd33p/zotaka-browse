@@ -18,10 +18,16 @@ pub struct ActionRequest {
     pub args: Value,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NavigationMethod {
+    Get,
+    Post,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NavigationTarget {
     pub url: String,
-    pub method: String,
+    pub method: NavigationMethod,
     pub body: Option<String>,
     pub content_type: Option<String>,
 }
@@ -30,7 +36,7 @@ impl NavigationTarget {
     pub fn get(url: impl Into<String>) -> Self {
         Self {
             url: url.into(),
-            method: "GET".to_owned(),
+            method: NavigationMethod::Get,
             body: None,
             content_type: None,
         }
@@ -43,18 +49,14 @@ impl NavigationTarget {
     ) -> Self {
         Self {
             url: url.into(),
-            method: "POST".to_owned(),
+            method: NavigationMethod::Post,
             body: Some(body.into()),
             content_type: Some(content_type.into()),
         }
     }
 
     pub fn is_post(&self) -> bool {
-        self.method.eq_ignore_ascii_case("POST")
-    }
-
-    pub fn method_name(&self) -> &'static str {
-        if self.is_post() { "POST" } else { "GET" }
+        self.method == NavigationMethod::Post
     }
 }
 

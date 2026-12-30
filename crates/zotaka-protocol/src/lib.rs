@@ -19,7 +19,8 @@ pub mod worker;
 pub mod worker_frame;
 
 pub use act::{
-    ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange, NavigationTarget,
+    ActParams, ActResult, ActionRequest, ActionTarget, Delta, DeltaChange, NavigationMethod,
+    NavigationTarget,
 };
 pub use charset::{content_type_charset, decode_html, decode_text};
 pub use diagnostics::{

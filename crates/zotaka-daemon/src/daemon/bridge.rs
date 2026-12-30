@@ -115,11 +115,7 @@ pub(super) fn finish_subresource_fetch(
                 ));
             }
             *ctx.disk_bytes = ctx.disk_bytes.saturating_add(body_len);
-            for cookie in &fetched.set_cookies {
-                ctx.state
-                    .cookies
-                    .apply_set_cookie(&cookie.header, &cookie.url);
-            }
+            fetched.apply_cookies(&mut ctx.state.cookies);
             Ok(FetchedSubresource {
                 url: fetched.url,
                 status: fetched.status,
