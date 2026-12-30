@@ -20,16 +20,16 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 - 🤖 **Five-verb agent protocol** — `snapshot`, `act`, `wait`, `observe`, `read` plus `find`, `screenshot`, and diagnostics; one JSON message per call over the daemon Unix socket, typed errors, refs that never recycle.
 - 🧠 **Own Rust engine** — `html5ever` DOM, `cssparser`/`selectors`/`stylo` cascade, `taffy` layout, `parley` text with embedded DejaVu Sans; no GTK, WebKit, or Electron.
 - ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR with POST bodies and multipart `FormData`, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
-- 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`/`upload`, actionability checks, bounded Settle, `revision` + `delta`.
+- 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`/`upload` plus ref-less `back`/`forward`/`reload`, trusted user-order input events, actionability checks, bounded Settle, `revision` + `delta`.
 - 🔐 **Sandboxed workers** — one process per Session with user/PID/network namespaces, Landlock, seccomp, and cgroup v2; warm spare, crash/OOM retry, quotas.
-- 🍪 **Session state** — cookie jar with SameSite, Web Storage, and history; incognito by default, `--state-dir` opt-in.
+- 🍪 **Session state** — cookie jar with SameSite, Web Storage, and single-document history; cookies and session storage survive `back`/`forward`/`reload`; incognito by default, `--state-dir` opt-in.
 - ⏳ **Wait and observation** — selector/text/state/networkQuiet waits with deferred `fetch()`, `observe --since`, Markdown `read`, `find`, bounded console/network/download logs.
 - 🖼️ **Screenshots** — `1280×800` PNG via `tiny-skia`, annotated refs, images fetched only during screenshot; agent verbs never paint.
 - 🪟 **Watch window** — `zotaka-app` Session list, rendered viewport, action timeline, and highlight; auto-starts the daemon.
 - 🔌 **MCP adapter** — `zotaka-mcp` over stdio and Streamable HTTP with five browser tools, `structuredContent`, a per-request Session header, and a tool selector.
 - 📦 **Packaging** — tarball, `.deb`, and AppImage with desktop entry and icons; clean Ubuntu 24.04 install verified on X11; installed size 67.29 MiB over the 30 MiB budget.
 - 📊 **Benchmark harness** — pinned `chrome-headless-shell`, cold and warm series, PSS, throughput, machine spec in every result.
-- ✅ **Quality gates** — fmt, clippy, 238 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
+- ✅ **Quality gates** — fmt, clippy, 242 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
 
 ## 🧱 Tech stack
 

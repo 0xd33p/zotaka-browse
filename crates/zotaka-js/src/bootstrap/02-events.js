@@ -1,5 +1,15 @@
   const listenersByNode = new WeakMap();
   const inlineHandlers = new WeakMap();
+  const trustedEvents = new WeakSet();
+
+  function markTrusted(event) {
+    trustedEvents.add(event);
+    return event;
+  }
+
+  function trustedEvent(Constructor, type, init) {
+    return markTrusted(new Constructor(type, init));
+  }
 
   class Event {
     constructor(type, init) {
@@ -27,6 +37,12 @@
       this.__immediateStopped = true;
     }
   }
+  Object.defineProperty(Event.prototype, "isTrusted", {
+    get() {
+      return trustedEvents.has(this);
+    },
+    configurable: true,
+  });
   globalThis.Event = Event;
 
   class CustomEvent extends Event {
@@ -59,6 +75,7 @@
       this.screenY = this.clientY;
       this.button = Number(options.button || 0);
       this.buttons = Number(options.buttons || 0);
+      this.detail = Number(options.detail || 0);
       this.relatedTarget = options.relatedTarget === undefined ? null : options.relatedTarget;
       this.altKey = !!options.altKey;
       this.ctrlKey = !!options.ctrlKey;
@@ -67,6 +84,21 @@
     }
   }
   globalThis.MouseEvent = MouseEvent;
+
+  class PointerEvent extends MouseEvent {
+    constructor(type, init) {
+      super(type, init);
+      const options = init || {};
+      this.pointerId = Number(options.pointerId === undefined ? 1 : options.pointerId);
+      this.pointerType =
+        options.pointerType === undefined ? "mouse" : String(options.pointerType);
+      this.isPrimary = options.isPrimary === undefined ? true : !!options.isPrimary;
+      this.width = Number(options.width === undefined ? 1 : options.width);
+      this.height = Number(options.height === undefined ? 1 : options.height);
+      this.pressure = Number(options.pressure || 0);
+    }
+  }
+  globalThis.PointerEvent = PointerEvent;
 
   class KeyboardEvent extends Event {
     constructor(type, init) {

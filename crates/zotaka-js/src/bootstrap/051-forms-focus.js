@@ -1,25 +1,28 @@
   let activeElement = null;
-  function dispatchFocusEvent(element, type, bubbles) {
-    element.dispatchEvent(new Event(type, { bubbles, cancelable: false }));
+  function dispatchFocusEvent(element, type, bubbles, trusted) {
+    const event = trusted ? trustedEvent(Event, type, { bubbles, cancelable: false }) : new Event(type, { bubbles, cancelable: false });
+    element.dispatchEvent(event);
   }
 
-  function focusElement(element) {
+  function focusElement(element, trusted) {
     if (activeElement === element) return;
     const previous = activeElement;
+    const isTrusted = trusted === true;
     if (previous !== null) {
-      dispatchFocusEvent(previous, "blur", false);
-      dispatchFocusEvent(previous, "focusout", true);
+      dispatchFocusEvent(previous, "blur", false, isTrusted);
+      dispatchFocusEvent(previous, "focusout", true, isTrusted);
     }
     activeElement = element;
-    dispatchFocusEvent(element, "focus", false);
-    dispatchFocusEvent(element, "focusin", true);
+    dispatchFocusEvent(element, "focus", false, isTrusted);
+    dispatchFocusEvent(element, "focusin", true, isTrusted);
   }
 
-  function blurElement(element) {
+  function blurElement(element, trusted) {
     if (activeElement !== element) return;
     activeElement = null;
-    dispatchFocusEvent(element, "blur", false);
-    dispatchFocusEvent(element, "focusout", true);
+    const isTrusted = trusted === true;
+    dispatchFocusEvent(element, "blur", false, isTrusted);
+    dispatchFocusEvent(element, "focusout", true, isTrusted);
   }
 
   function currentActiveElement() {

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>History Doc A</title>
+  </head>
+  <body>
+    <h1>History Doc A</h1>
+    <div id="out"></div>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        function line(text) {
+          const item = document.createElement("p");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        if (sessionStorage.getItem("trail") === null) {
+          sessionStorage.setItem("trail", "a");
+        }
+        if (localStorage.getItem("trail") === null) {
+          localStorage.setItem("trail", "local-a");
+        }
+        line("page=A");
+        line("url=" + location.pathname + location.search);
+        line("cookie=" + document.cookie);
+        line("session=" + sessionStorage.getItem("trail"));
+        line("local=" + localStorage.getItem("trail"));
+        line("state=" + JSON.stringify(history.state));
+        line("length=" + history.length);
+        document.title = "History Doc A";
+      })();
+    </script>
+  </body>
+</html>

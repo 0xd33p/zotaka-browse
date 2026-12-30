@@ -13,7 +13,6 @@
     }
     const files = args.files.map((entry) => fileFromMeta(entry || {}));
     setInputFiles(element, files);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
+    trustedInputChange(element);
     return actionOk();
   }

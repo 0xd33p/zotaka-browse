@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Events Order</title>
+  </head>
+  <body>
+    <h1>Events Order</h1>
+    <p>
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text">
+    </p>
+    <button id="clicker" type="button">Click me</button>
+    <p>
+      <label for="color">Color</label>
+      <select id="color" name="color">
+        <option value="red">Red</option>
+        <option value="blue">Blue</option>
+      </select>
+    </p>
+    <p>
+      <label><input id="agree" name="agree" type="checkbox"> Agree</label>
+    </p>
+    <p>
+      <label><input id="r1" name="pick" type="radio" value="one"> First</label>
+    </p>
+    <p>
+      <label><input id="r2" name="pick" type="radio" value="two"> Second</label>
+    </p>
+    <form id="enter-form" action="/events-order-result.html" method="get">
+      <p>
+        <label for="q">Query</label>
+        <input id="q" name="q" type="text">
+      </p>
+      <button id="go" type="submit">Go</button>
+    </form>
+    <p id="probe">probe</p>
+    <ul id="log"></ul>
+    <script>
+      (function () {
+        const out = document.getElementById("log");
+        function record(text) {
+          let stored = [];
+          try {
+            stored = JSON.parse(sessionStorage.getItem("eventsLog") || "[]");
+          } catch (error) {
+            stored = [];
+          }
+          stored.push(text);
+          sessionStorage.setItem("eventsLog", JSON.stringify(stored));
+          const item = document.createElement("li");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        function describe(prefix, element, event) {
+          let text = prefix + ":" + event.type + ":" + (event.isTrusted ? "T" : "F");
+          if (event.type === "input" || event.type === "change") {
+            if (element.type === "checkbox" || element.type === "radio") {
+              text += ":" + element.checked;
+            } else if (element.localName === "select") {
+              text += ":" + element.value;
+            } else if (element.localName === "input") {
+              text += ":" + element.value;
+            }
+          } else if (
+            event.type === "keydown" ||
+            event.type === "keypress" ||
+            event.type === "keyup"
+          ) {
+            text += ":" + event.key;
+          }
+          return text;
+        }
+        function listen(prefix, element, names) {
+          for (const name of names) {
+            element.addEventListener(name, function (event) {
+              record(describe(prefix, element, event));
+            });
+          }
+        }
+        const name = document.getElementById("name");
+        listen("name", name, [
+          "focus",
+          "focusin",
+          "blur",
+          "focusout",
+          "input",
+          "change",
+          "keydown",
+          "keypress",
+          "keyup",
+        ]);
+        const clicker = document.getElementById("clicker");
+        listen("clicker", clicker, [
+          "pointerover",
+          "pointerenter",
+          "mouseover",
+          "mouseenter",
+          "pointerdown",
+          "mousedown",
+          "focus",
+          "focusin",
+          "blur",
+          "focusout",
+          "pointerup",
+          "mouseup",
+          "click",
+        ]);
+        const color = document.getElementById("color");
+        listen("color", color, ["input", "change"]);
+        const agree = document.getElementById("agree");
+        listen("agree", agree, [
+          "pointerover",
+          "pointerenter",
+          "mouseover",
+          "mouseenter",
+          "pointerdown",
+          "mousedown",
+          "focus",
+          "focusin",
+          "blur",
+          "focusout",
+          "pointerup",
+          "mouseup",
+          "click",
+          "input",
+          "change",
+        ]);
+        const r1 = document.getElementById("r1");
+        const r2 = document.getElementById("r2");
+        listen("r1", r1, ["click", "input", "change"]);
+        listen("r2", r2, ["click", "input", "change"]);
+        r2.addEventListener("click", function () {
+          record("r2-group:" + r1.checked + ":" + r2.checked);
+        });
+        const q = document.getElementById("q");
+        listen("q", q, [
+          "focus",
+          "focusin",
+          "blur",
+          "focusout",
+          "input",
+          "change",
+          "keydown",
+          "keypress",
+          "keyup",
+        ]);
+        const form = document.getElementById("enter-form");
+        form.addEventListener("submit", function (event) {
+          record("form:submit:" + (event.isTrusted ? "T" : "F"));
+        });
+        const probe = document.getElementById("probe");
+        probe.addEventListener("probe", function (event) {
+          record("probe:probe:" + (event.isTrusted ? "T" : "F"));
+        });
+        probe.dispatchEvent(new Event("probe"));
+        document.title = "Events Order";
+      })();
+    </script>
+  </body>
+</html>

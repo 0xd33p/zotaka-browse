@@ -26,6 +26,8 @@ const ACTIONS_BLOCKED_HTML: &str = include_str!("../../fixtures/actions-blocked.
 const ACTIONS_DELTA_HTML: &str = include_str!("../../fixtures/actions-delta.html");
 const ACTIONS_SLOW_HTML: &str = include_str!("../../fixtures/actions-slow.html");
 const ACTIONS_POST_HTML: &str = include_str!("../../fixtures/actions-post.html");
+const EVENTS_ORDER_HTML: &str = include_str!("../../fixtures/events-order.html");
+const EVENTS_ORDER_RESULT_HTML: &str = include_str!("../../fixtures/events-order-result.html");
 const WAIT_HTML: &str = include_str!("../../fixtures/wait.html");
 const WAIT_NETWORK_HTML: &str = include_str!("../../fixtures/wait-network.html");
 const ARTICLE_HTML: &str = include_str!("../../fixtures/article.html");
@@ -51,6 +53,8 @@ pub fn respond(
         "/actions-delta.html" => html(ACTIONS_DELTA_HTML),
         "/actions-slow.html" => html(ACTIONS_SLOW_HTML),
         "/actions-post.html" => html(ACTIONS_POST_HTML),
+        "/events-order.html" => html(EVENTS_ORDER_HTML),
+        "/events-order-result.html" => html(EVENTS_ORDER_RESULT_HTML),
         "/actions-result" => {
             let source = if method == "POST" {
                 String::from_utf8_lossy(body).into_owned()

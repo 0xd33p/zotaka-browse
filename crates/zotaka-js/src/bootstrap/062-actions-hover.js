@@ -1,22 +1,6 @@
-  let hoveredElement = null;
-
   function actionHover(element, args) {
     if (!(element instanceof Element)) return actionFail("stale_ref", "hover requires an element ref");
-    const point = centerPoint(element);
-    const base = { clientX: point.clientX, clientY: point.clientY };
-    const previous = hoveredElement;
-    if (previous !== null && previous !== element) {
-      const outInit = Object.assign({}, base, { relatedTarget: element });
-      previous.dispatchEvent(mouseEvent("mouseout", true, true, outInit));
-      previous.dispatchEvent(mouseEvent("mouseleave", false, false, outInit));
-    }
-    if (previous !== element) {
-      const overInit = Object.assign({}, base, { relatedTarget: previous });
-      element.dispatchEvent(mouseEvent("mouseover", true, true, overInit));
-      element.dispatchEvent(mouseEvent("mouseenter", false, false, overInit));
-    }
-    element.dispatchEvent(mouseEvent("mousemove", true, true, base));
-    hoveredElement = element;
+    moveHover(element, true);
     return actionOk();
   }
 
@@ -44,7 +28,7 @@
       }
       if (x.present) windowScrollX = Math.max(0, x.value);
       if (y.present) windowScrollY = Math.max(0, y.value);
-      globalThis.dispatchEvent(new Event("scroll", { bubbles: false, cancelable: false }));
+      globalThis.dispatchEvent(trustedEvent(Event, "scroll", { bubbles: false, cancelable: false }));
       return actionOk();
     }
     if (!(element instanceof Element)) {
@@ -54,7 +38,7 @@
       const rect = element.getBoundingClientRect();
       windowScrollX = Math.max(0, rect.x);
       windowScrollY = Math.max(0, rect.y);
-      globalThis.dispatchEvent(new Event("scroll", { bubbles: false, cancelable: false }));
+      globalThis.dispatchEvent(trustedEvent(Event, "scroll", { bubbles: false, cancelable: false }));
       return actionOk();
     }
     if (!x.present && !y.present) {
@@ -63,8 +47,17 @@
     const state = stateOf(element);
     if (x.present) state.scrollLeft = Math.max(0, x.value);
     if (y.present) state.scrollTop = Math.max(0, y.value);
-    element.dispatchEvent(new Event("scroll", { bubbles: false, cancelable: false }));
+    element.dispatchEvent(trustedEvent(Event, "scroll", { bubbles: false, cancelable: false }));
     return actionOk();
+  }
+
+  function enterSubmitsForm(target, args) {
+    if (args.key !== "Enter" || !(target instanceof Element)) return null;
+    if (target.localName !== "input") return null;
+    if (!isEditableElement(target)) return null;
+    const form = nearestForm(target);
+    if (form === null) return null;
+    return submitForm(form, null);
   }
 
   function actionKey(element, args) {
@@ -85,15 +78,31 @@
       shiftKey: !!args.shiftKey,
       repeat: !!args.repeat,
     };
-    const down = new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, base));
-    target.dispatchEvent(down);
-    if (!down.defaultPrevented) {
-      target.dispatchEvent(
-        new KeyboardEvent("keypress", Object.assign({ bubbles: true, cancelable: true }, base)),
-      );
-    }
-    target.dispatchEvent(
-      new KeyboardEvent("keyup", Object.assign({ bubbles: true, cancelable: true }, base)),
+    const down = trustedEvent(
+      KeyboardEvent,
+      "keydown",
+      Object.assign({ bubbles: true, cancelable: true }, base),
     );
+    target.dispatchEvent(down);
+    let defaultPrevented = down.defaultPrevented;
+    if (!defaultPrevented) {
+      const press = trustedEvent(
+        KeyboardEvent,
+        "keypress",
+        Object.assign({ bubbles: true, cancelable: true }, base),
+      );
+      target.dispatchEvent(press);
+      defaultPrevented = press.defaultPrevented;
+    }
+    let submit = null;
+    if (!defaultPrevented) submit = enterSubmitsForm(target, args);
+    target.dispatchEvent(
+      trustedEvent(
+        KeyboardEvent,
+        "keyup",
+        Object.assign({ bubbles: true, cancelable: true }, base),
+      ),
+    );
+    if (submit !== null) return submit;
     return actionOk();
   }

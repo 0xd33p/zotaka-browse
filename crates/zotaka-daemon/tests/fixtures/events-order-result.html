@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Events Order Result</title>
+  </head>
+  <body>
+    <h1>Events Order Result</h1>
+    <p id="query"></p>
+    <ul id="out"></ul>
+    <script>
+      (function () {
+        const out = document.getElementById("out");
+        document.getElementById("query").textContent = "query=" + location.search;
+        let events = [];
+        try {
+          events = JSON.parse(sessionStorage.getItem("eventsLog") || "[]");
+        } catch (error) {
+          events = [];
+        }
+        for (const text of events) {
+          const item = document.createElement("li");
+          item.textContent = text;
+          out.appendChild(item);
+        }
+        document.title = "Events Order Result";
+      })();
+    </script>
+  </body>
+</html>

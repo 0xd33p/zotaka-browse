@@ -1,5 +1,6 @@
 mod action;
 mod event;
+mod history;
 mod navigate;
 pub(crate) mod observe;
 mod upload;
@@ -81,9 +82,21 @@ impl Daemon {
             let started = Instant::now();
             let op = action.op.clone();
             let reference = action.reference.clone();
-            if op == "navigate" {
-                let outcome =
-                    navigate::apply_navigate(self, session_id, &mut session, action, &mut errors);
+            if matches!(op.as_str(), "navigate" | "back" | "forward" | "reload") {
+                let outcome = match op.as_str() {
+                    "back" => history::apply_back(self, session_id, &mut session, &mut errors),
+                    "forward" => {
+                        history::apply_forward(self, session_id, &mut session, &mut errors)
+                    }
+                    "reload" => history::apply_reload(self, session_id, &mut session, &mut errors),
+                    _ => navigate::apply_navigate(
+                        self,
+                        session_id,
+                        &mut session,
+                        action,
+                        &mut errors,
+                    ),
+                };
                 match outcome {
                     Ok(()) => {
                         executed = true;

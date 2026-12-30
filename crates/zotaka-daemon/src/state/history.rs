@@ -11,6 +11,10 @@ pub struct HistoryEntry {
 pub struct History {
     pub entries: Vec<HistoryEntry>,
     pub index: Option<usize>,
+    #[serde(default)]
+    pub documents: Vec<String>,
+    #[serde(default)]
+    pub document_index: Option<usize>,
 }
 
 impl History {
@@ -28,29 +32,72 @@ impl History {
     }
 
     pub fn push_navigation(&mut self, url: &str) {
-        let index = self.index.unwrap_or(0);
-        if self.entries.is_empty() {
-            self.entries.clear();
-        } else {
-            self.entries.truncate(index + 1);
-        }
+        self.push_document(url);
+        self.entries.clear();
         self.entries.push(HistoryEntry {
             url: url.to_owned(),
             document_url: url.to_owned(),
             state: "null".to_owned(),
         });
-        self.index = Some(self.entries.len() - 1);
+        self.index = Some(0);
+    }
+
+    fn push_document(&mut self, url: &str) {
+        match self.document_index {
+            Some(index) => self.documents.truncate(index + 1),
+            None => self.documents.clear(),
+        }
+        self.documents.push(url.to_owned());
+        self.document_index = Some(self.documents.len() - 1);
     }
 
     pub fn reload_commit(&mut self, url: &str) {
+        if let Some(document_index) = self.document_index
+            && let Some(document) = self.documents.get_mut(document_index)
+        {
+            *document = url.to_owned();
+        }
         let Some(index) = self.index else {
-            self.push_navigation(url);
+            self.entries.clear();
+            self.entries.push(HistoryEntry {
+                url: url.to_owned(),
+                document_url: url.to_owned(),
+                state: "null".to_owned(),
+            });
+            self.index = Some(0);
             return;
         };
         if let Some(entry) = self.entries.get_mut(index) {
             entry.url = url.to_owned();
             entry.document_url = url.to_owned();
         }
+    }
+
+    pub fn back_target(&self) -> Option<(usize, String)> {
+        let index = self.document_index?;
+        let target = index.checked_sub(1)?;
+        self.documents.get(target).map(|url| (target, url.clone()))
+    }
+
+    pub fn forward_target(&self) -> Option<(usize, String)> {
+        let index = self.document_index?;
+        let target = index + 1;
+        self.documents.get(target).map(|url| (target, url.clone()))
+    }
+
+    pub fn commit_traversal(&mut self, target: usize, url: &str) {
+        if target >= self.documents.len() {
+            return;
+        }
+        self.documents[target] = url.to_owned();
+        self.document_index = Some(target);
+        self.entries.clear();
+        self.entries.push(HistoryEntry {
+            url: url.to_owned(),
+            document_url: url.to_owned(),
+            state: "null".to_owned(),
+        });
+        self.index = Some(0);
     }
 
     pub fn push(&mut self, url: &str, state: &str) {

@@ -17,27 +17,25 @@
     return editable !== null && editable.trim().toLowerCase() !== "false";
   }
 
-  function centerPoint(element) {
-    const rect = element.getBoundingClientRect();
-    return { clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2 };
-  }
-
-  function focusIfFocusable(element) {
-    if (jsEffectiveDisabled(element)) return;
-    const local = element.localName;
-    const focusable =
-      local === "input" ||
-      local === "select" ||
-      local === "textarea" ||
-      local === "button" ||
-      (local === "a" && element.hasAttribute("href")) ||
-      (element.getAttribute("contenteditable") !== null &&
-        element.getAttribute("contenteditable").trim().toLowerCase() !== "false");
-    if (focusable) focusElement(element);
-  }
-
-  function mouseEvent(type, bubbles, cancelable, init) {
-    return new MouseEvent(type, Object.assign({ bubbles, cancelable }, init || {}));
+  function focusIfFocusable(element, trusted) {
+    if (!jsEffectiveDisabled(element)) {
+      const local = element.localName;
+      const focusable =
+        local === "input" ||
+        local === "select" ||
+        local === "textarea" ||
+        local === "button" ||
+        (local === "a" && element.hasAttribute("href")) ||
+        (element.getAttribute("contenteditable") !== null &&
+          element.getAttribute("contenteditable").trim().toLowerCase() !== "false");
+      if (focusable) {
+        focusElement(element, trusted === true);
+        return;
+      }
+    }
+    if (trusted === true && activeElement !== null) {
+      blurElement(activeElement, true);
+    }
   }
 
   function checkedGroupSnapshot(element) {
@@ -59,24 +57,27 @@
   }
 
   function actionClick(element, args) {
-    focusIfFocusable(element);
-    const point = centerPoint(element);
-    const init = { clientX: point.clientX, clientY: point.clientY, button: 0, buttons: 1 };
-    element.dispatchEvent(mouseEvent("mousedown", true, true, init));
-    element.dispatchEvent(mouseEvent("mouseup", true, true, init));
+    const base = moveHover(element, false);
+    const downInit = Object.assign({}, base, { button: 0, buttons: 1, detail: 1 });
+    element.dispatchEvent(trustedPointer("pointerdown", true, true, Object.assign({}, downInit, { pressure: 0.5 })));
+    const down = trustedMouse("mousedown", true, true, downInit);
+    element.dispatchEvent(down);
+    if (!down.defaultPrevented) focusIfFocusable(element, true);
+    const upInit = Object.assign({}, base, { button: 0, buttons: 0, detail: 1 });
+    element.dispatchEvent(trustedPointer("pointerup", true, true, upInit));
+    element.dispatchEvent(trustedMouse("mouseup", true, true, upInit));
     const snapshot = checkedGroupSnapshot(element);
     if (snapshot !== null) {
       if (inputKind(element) === "checkbox") setChecked(element, !checkedOf(element));
       else setChecked(element, true);
     }
-    const click = mouseEvent("click", true, true, init);
+    const click = trustedMouse("click", true, true, Object.assign({}, upInit, { detail: 1 }));
     element.dispatchEvent(click);
     if (snapshot !== null) {
       if (click.defaultPrevented) {
         restoreCheckedGroup(snapshot);
       } else {
-        element.dispatchEvent(new Event("input", { bubbles: true }));
-        element.dispatchEvent(new Event("change", { bubbles: true }));
+        trustedInputChange(element);
       }
       return actionOk();
     }
@@ -149,13 +150,10 @@
     const editableText = local !== "input" && local !== "textarea";
     const current = replace ? "" : editableText ? String(element.textContent || "") : valueOf(element);
     const next = current + text;
-    focusIfFocusable(element);
+    focusIfFocusable(element, true);
     if (editableText) element.textContent = next;
     else setValueOf(element, next);
     const inputType = replace ? "insertReplacementText" : "insertText";
-    element.dispatchEvent(
-      new InputEvent("input", { bubbles: true, cancelable: false, data: text, inputType }),
-    );
-    element.dispatchEvent(new Event("change", { bubbles: true }));
+    trustedInputChange(element, text, inputType);
     return actionOk();
   }

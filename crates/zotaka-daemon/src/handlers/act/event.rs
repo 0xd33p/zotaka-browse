@@ -13,7 +13,7 @@ pub(super) fn push_action_event(
     result: &Result<(), ProtocolError>,
     started: Instant,
 ) {
-    let (role, name) = if op == "navigate" {
+    let (role, name) = if matches!(op, "navigate" | "back" | "forward" | "reload") {
         let name = if session.title.is_empty() {
             session.url.clone()
         } else {
