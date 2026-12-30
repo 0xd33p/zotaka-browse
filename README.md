@@ -17,36 +17,31 @@ Build the fastest, lightest, most reliable browser for AI agents on a Linux-only
 
 ## ✨ Features
 
-| Area | What you get |
-| --- | --- |
-| 🤖 Agent protocol | Five agent verbs (`snapshot`, `act`, `wait`, `observe`, `read`) plus `find`, `screenshot`, `console`, `network`, `download`, `cookies`, `storage`, and admin verbs over one JSON message per call on the daemon Unix socket; typed errors with `code`, `message`, `retryable`, `session`, `generation` and optional `retry_after`, `state`, or `pendingRequests`; refs `eN` never recycle across navigation or Worker respawn and fail typed as `stale_ref`, `covered`, `disabled`, or `malformed_request` |
-| 🧠 Own Rust engine | `html5ever` parse into an arena DOM, `cssparser`/`selectors`/`stylo` cascade, `taffy` layout, `parley` text with an embedded DejaVu Sans face, `accesskit` snapshot base; fixed `1280×800` viewport; no GTK, WebKit, or Electron runtime |
-| ⚡ Page JavaScript | V8 15.8 through the pinned `v8` crate from an embedded build-time startup snapshot, one isolate per Page and a fresh context per navigation; timers and microtasks; ES modules, import maps, `import.meta`, `fetch`/XHR/`AbortController` through the daemon broker; layout APIs, `ResizeObserver`, `IntersectionObserver`, `requestAnimationFrame`, `matchMedia`; DOM events, form controls, and GET form submission; script watchdog (`--script-timeout-ms`), heap cap (`--js-heap-max-bytes`), and typed `pageErrors` (`exception`, `syntax_error`, `timeout`, `heap_limit`, `network`, `unsupported`) |
-| 🎯 Actions, settle, delta | `click`, `type`, `select`, `check`, `hover`, `scroll`, `key`, `navigate` by ref; actionability checks before dispatch; bounded Settle after every action (quiet window 25 ms, timeout 5000 ms) returning `settled` and `pendingRequests`; `revision` with bounded `delta` diffs; batches stop on the first error with the reached state in `error.state` |
-| 🔐 Isolation and sandbox | One Worker process per Session under user, PID, and network namespaces (`clone(CLONE_NEWUSER\|CLONE_NEWPID\|CLONE_NEWNET)`), Landlock with an empty filesystem allowlist, a seccomp-bpf denylist, and a cgroup v2 leaf (`memory.max`, `pids.max`, `memory.swap.max=0`); warm spare pool; crash or OOM returns retryable `worker_crashed` with `retry_after` and the next request respawns; tab, idle, memory, and disk quotas; ignored 1000-session soak test |
-| 🍪 Session state | Per-Session cookie jar with `Path`/`Domain`/`Expires`/`Max-Age`/`Secure`/`HttpOnly`/`SameSite` (default `Lax`, 256-cookie cap), `localStorage`/`sessionStorage` (64 KiB per-Session cap), and single-document history with `pushState`/`replaceState`/`popstate`; incognito by default, nothing written to disk unless `--state-dir` is set (saved on idle reap, never loaded automatically) |
-| ⏳ Wait and observation | `wait` on selector, text, textGone, state, or networkQuiet with bounded polling and deferred page `fetch()`; timeout is retryable `timeout` carrying `pendingRequests`; `observe --since` returns delta, events (200-entry log), and 50 retained revision baselines; `read` renders Markdown or visible text without refs; `find` searches snapshot lines by query/role with context; bounded diagnostics (console 100, network 100, downloads 20) |
-| 🖼️ Screenshots | `1280×800` PNG rasterized with `tiny-skia` and `ab_glyph` from cached layout; `--annotate` draws numbered badges mapped to refs in `annotations`; `<img>` bytes fetched only during screenshot (PNG, 2 MiB cap, 32 URLs); agent verbs never paint (`paints` counters stay at 0); `highlightRef` returns `highlightBox` for the watch window |
-| 🪟 Watch window | `zotaka-app` on eframe/egui 0.38 with `wgpu`; Session list, rendered viewport, action timeline (role/name, URL, status, duration), last-action highlight; never persists window state; auto-starts `zotakad` when the socket is missing; Wayland and X11 backends built (X11 visually verified) |
-| 🔌 MCP adapter | `zotaka-mcp` over stdio and Streamable HTTP (`--http HOST:PORT`, loopback only, `/mcp`); MCP protocol `2025-11-25` handshake (also `2025-06-18`, `2025-03-26`) and modern `2026-07-28`; five default tools (`browser_snapshot`, `browser_act`, `browser_wait`, `browser_read`, `browser_screenshot`); `structuredContent` equals the CLI `--json` protocol result; `X-Zotaka-Session` selects a Session per request; `--tools` exposes a subset; protocol errors return `isError: true` typed envelopes |
-| 📦 Packaging | `packaging/build.sh` builds with `[profile.dist]` and writes a tarball, `.deb`, and AppImage under `.dist/`; desktop entry and hicolor icons share the `app_id` `zotaka-app`; no GTK, WebKit, or Electron dependencies; installs and launches from the desktop entry on clean Ubuntu 24.04 on X11; installed size is 67.29 MiB against the 30 MiB budget (published shortfall) |
-| 📊 Benchmark harness | Root `bench` launcher and `benches/` fixtures (static, article, SPA, form, 5000-node DOM) with pinned `chrome-headless-shell` 159.0.8154.112, sha256 downloads, cold and warm page-cache series, PSS of the process tree via `smaps_rollup`, throughput rounds, machine spec in every result, budgets in `benches/budgets.json`, and recorded results in `benches/results/` |
-| ✅ Quality gates | Rust fmt, clippy, and tests (211 tests plus an ignored soak) in `.github/workflows/rust.yml`; commit header lint in `.github/workflows/commitlint.yml`; 40 Python bench tests; `packaging/verify.sh` artifact, dependency, desktop, and size checks |
+- 🤖 **Five-verb agent protocol** — `snapshot`, `act`, `wait`, `observe`, `read` plus `find`, `screenshot`, and diagnostics; one JSON message per call over the daemon Unix socket, typed errors, refs that never recycle.
+- 🧠 **Own Rust engine** — `html5ever` DOM, `cssparser`/`selectors`/`stylo` cascade, `taffy` layout, `parley` text with embedded DejaVu Sans; no GTK, WebKit, or Electron.
+- ⚡ **Page JavaScript** — V8 15.8 from an embedded startup snapshot, ES modules, import maps, `fetch`/XHR, layout APIs, events and forms; watchdog, heap cap, typed `pageErrors`.
+- 🎯 **Actions, settle, delta** — ref-based `click`/`type`/`select`/`check`/`hover`/`scroll`/`key`/`navigate`, actionability checks, bounded Settle, `revision` + `delta`.
+- 🔐 **Sandboxed workers** — one process per Session with user/PID/network namespaces, Landlock, seccomp, and cgroup v2; warm spare, crash/OOM retry, quotas.
+- 🍪 **Session state** — cookie jar with SameSite, Web Storage, and history; incognito by default, `--state-dir` opt-in.
+- ⏳ **Wait and observation** — selector/text/state/networkQuiet waits with deferred `fetch()`, `observe --since`, Markdown `read`, `find`, bounded console/network/download logs.
+- 🖼️ **Screenshots** — `1280×800` PNG via `tiny-skia`, annotated refs, images fetched only during screenshot; agent verbs never paint.
+- 🪟 **Watch window** — `zotaka-app` Session list, rendered viewport, action timeline, and highlight; auto-starts the daemon.
+- 🔌 **MCP adapter** — `zotaka-mcp` over stdio and Streamable HTTP with five browser tools, `structuredContent`, a per-request Session header, and a tool selector.
+- 📦 **Packaging** — tarball, `.deb`, and AppImage with desktop entry and icons; clean Ubuntu 24.04 install verified on X11; installed size 67.29 MiB over the 30 MiB budget.
+- 📊 **Benchmark harness** — pinned `chrome-headless-shell`, cold and warm series, PSS, throughput, machine spec in every result.
+- ✅ **Quality gates** — fmt, clippy, 211 tests plus soak, 40 bench tests, packaging verification, Commitlint and Rust CI.
 
 ## 🧱 Tech stack
 
-| Layer | Stack |
-| --- | --- |
-| Workspace | Rust 1.100.1 (edition 2024), eight crates: `zotaka-protocol`, `zotaka-core`, `zotaka-js`, `zotaka-daemon`, `zotaka-worker`, `zotaka-cli`, `zotaka-app`, `zotaka-mcp` |
-| Engine | `html5ever` 0.40, `cssparser` 0.38, `selectors` 0.44, `stylo` 0.26, `taffy` 0.17, `parley` 0.14, `accesskit`, embedded DejaVu Sans |
-| JavaScript | V8 15.8 (`v8` 158.1.0) with a build-time startup snapshot, single-threaded platform, watchdog, heap cap |
-| Daemon | Rust, Unix socket, `reqwest` 0.12 with `rustls`, `postcard` worker frames, cgroup v2, Linux namespaces, Landlock, seccomp-bpf |
-| Rendering | `tiny-skia` 0.12, `ab_glyph` 0.2, PNG decode/encode, `base64` |
-| Desktop app | eframe/egui 0.38.1, `wgpu`, `wayland` and `x11` features, `tiny-skia` screenshot decode |
-| MCP | `zotaka-mcp` stdio JSON-RPC and Streamable HTTP, schema 2020-12 tool inputs |
-| Packaging | bash, `dpkg-deb`, AppImage `appimagetool` 1.9.1 and `type2-runtime` 20251108, hicolor icons |
-| Benchmark | Python 3 `bench` harness, pinned `chrome-headless-shell` |
-| Tooling | Bun, Lefthook, Commitlint, GitHub Actions |
+- **Language:** Rust 1.100.1 (edition 2024), eight-crate workspace
+- **Engine:** `html5ever`, `cssparser`, `selectors`, `stylo`, `taffy`, `parley`, `accesskit`
+- **JavaScript:** V8 15.8 (`v8` 158.1.0) with a build-time startup snapshot
+- **Daemon:** Unix socket, `reqwest` + `rustls`, namespaces, Landlock, seccomp-bpf, cgroup v2
+- **Rendering:** `tiny-skia`, `ab_glyph`, `base64`
+- **Desktop app:** eframe/egui 0.38.1, `wgpu`, Wayland and X11
+- **MCP:** `zotaka-mcp` stdio JSON-RPC and Streamable HTTP
+- **Packaging:** bash, `dpkg-deb`, `appimagetool` 1.9.1, `type2-runtime`
+- **Tooling:** Bun, Lefthook, Commitlint, GitHub Actions, Python bench harness
 
 ## 🚀 Quick start
 
