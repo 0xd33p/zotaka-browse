@@ -14,8 +14,8 @@ const TOOL_NAMES: [&str; 6] = [
     "browser_act",
     "browser_wait",
     "browser_read",
-    "browser_find",
     "browser_screenshot",
+    "browser_find",
 ];
 
 fn initialize_body() -> Value {

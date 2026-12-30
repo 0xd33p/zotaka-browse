@@ -22,8 +22,8 @@ impl ToolName {
         ToolName::Act,
         ToolName::Wait,
         ToolName::Read,
-        ToolName::Find,
         ToolName::Screenshot,
+        ToolName::Find,
     ];
 
     pub fn name(self) -> &'static str {

@@ -97,10 +97,11 @@ fn snapshot_read_wait_and_screenshot_match_cli_for_same_session() {
     assert_eq!(unknown_find_arg["error"]["code"], -32602);
 
     open_json(&socket, &server.url("/wait.html"));
+    let condition = "document.getElementById('temp') === null";
     let cli_wait = cli_json(&[
         "wait",
-        "--selector",
-        "#late",
+        "--state",
+        condition,
         "--timeout-ms",
         "3000",
         "--json",
@@ -109,7 +110,7 @@ fn snapshot_read_wait_and_screenshot_match_cli_for_same_session() {
     ]);
     let mcp_wait = client.tool_result(
         "browser_wait",
-        json!({ "selector": "#late", "timeoutMs": 3000 }),
+        json!({ "state": condition, "timeoutMs": 3000 }),
     );
     assert_eq!(mcp_wait["isError"], false, "{mcp_wait}");
     assert_eq!(mcp_wait["structuredContent"], cli_wait);

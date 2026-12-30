@@ -36,7 +36,7 @@ impl Line {
 pub(crate) fn dedupe(lines: Vec<Line>) -> Vec<Line> {
     let mut output: Vec<Line> = Vec::with_capacity(lines.len());
     let mut last_at_depth: Vec<Option<usize>> = Vec::new();
-    for line in lines {
+    for mut line in lines {
         let depth = line.depth as usize;
         last_at_depth.truncate(depth + 1);
         while last_at_depth.len() <= depth {
@@ -52,10 +52,13 @@ pub(crate) fn dedupe(lines: Vec<Line>) -> Vec<Line> {
             && !line.name.is_empty()
             && output[parent_index].name == line.name
         {
-            if line.role.is_some() {
-                output[parent_index].name.clear();
-            } else {
+            if line.role.is_none() {
                 continue;
+            }
+            if output[parent_index].interactive {
+                line.name.clear();
+            } else {
+                output[parent_index].name.clear();
             }
         }
         let index = output.len();
